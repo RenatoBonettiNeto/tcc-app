@@ -1,10 +1,14 @@
 const { syncDatabase } = require('./config/database')
+const usuarioRoute = require('./config/routes/routesUsuarios');
 const express = require('express');
 const path = require('path');
 const app = express();
 const PORT = 3000;
 
 app.use(express.static(path.join(__dirname, '../public')));
+app.use(express.json());
+
+app.use('/api/usuarios', usuarioRoute);
 
 
 app.get('/', (req, res) => {

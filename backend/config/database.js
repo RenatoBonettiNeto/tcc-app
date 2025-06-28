@@ -1,4 +1,5 @@
-require('dotenv').config({path: './config/.env'});
+const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 
 const { Pool } = require('pg');
 
@@ -12,7 +13,6 @@ const pool = new Pool({
 
 const query = (text, params) => pool.query(text,params);
 const fs = require('fs');
-const path = require('path');
 
 const syncDatabase = async() => {
     try {

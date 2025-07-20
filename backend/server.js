@@ -12,7 +12,7 @@ app.use('/api/usuarios', usuarioRoute);
 
 
 app.get('/', (req, res) => {
-    res.redirect('pages/homepage.html');
+    res.redirect('pages/login.html');
 });
 
 syncDatabase().then(() => {

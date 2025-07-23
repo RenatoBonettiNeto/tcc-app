@@ -4,7 +4,7 @@ document.getElementById('login-form').addEventListener('submit', async (event) =
     event.preventDefault();
 
     const login = document.getElementById('login').value.trim();
-    const senhausuario = document.getElementById('senha').value.trim();
+    const senhausuario = document.getElementById('password').value.trim();
 
     try{
         const response = await fetch('/api/usuarios/login', {

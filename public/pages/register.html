@@ -1,0 +1,25 @@
+<html>
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <link rel="stylesheet" href="../assets/styles/register.css">
+        <title>Register</title>
+    </head>
+    <body>
+        <div id="register-box">
+            <h1>Bem vindo!</h1>
+            <form id="register-form">
+                <input type="text" name="nome" id="nome" placeholder="Nome do Usuário:">
+                <input type="text" name="email" id="email" placeholder="E-mail:">
+                <input type="password" name="password" id="senha" placeholder="Senha:">
+                <input type="password" name="confirm-password" id="confirm-password" placeholder="Confirme a senha:">
+                <button type="submit">Registrar-se</button>
+                <button type="button" class="login-return" onclick="window.location.href='./login.html'">Já possui usuário? Faça login!</button>
+            </form>
+        </div>
+
+
+
+        <script type="module" src="../assets/scripts/register.js"></script>
+    </body>
+</html>

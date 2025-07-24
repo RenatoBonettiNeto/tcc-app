@@ -2,6 +2,7 @@ const { syncDatabase } = require('./config/database')
 const usuarioRoute = require('./config/routes/routesUsuarios');
 const express = require('express');
 const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, './config/.env') });
 const app = express();
 const PORT = 3000;
 

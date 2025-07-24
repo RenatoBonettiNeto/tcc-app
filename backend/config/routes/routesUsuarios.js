@@ -25,8 +25,8 @@ router.post('/register', async (req, res) => {
         const hashSenhaUsuario = await bcrypt.hash(senhausuario, 10);
 
         const result = await pool.query(
-            `INSERT INTO usuarios (nomeusuario, emailusuario, senhausuario)
-                VALUES ($1, $2, $3)
+            `INSERT INTO usuarios (nomeusuario, emailusuario, senhausuario, tpusuario, usuarioativo)
+                VALUES ($1, $2, $3, 'R', 'S')
                     RETURNING *`,
                     [nomeusuario, emailusuario, hashSenhaUsuario]
         );

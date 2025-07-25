@@ -2,7 +2,7 @@ const express = require('express');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 
-const { pool } = require('../database');
+const { pool } = require('../config/database');
 
 
 const router = express.Router();

@@ -1,15 +1,15 @@
 const { syncDatabase } = require('./src/config/database')
-// const usuarioRoute = require('./src/routes/routesUsuarios');
+const usuarioRoutes = require('./src/routes/usuarioRoute');
 const express = require('express');
 const path = require('path');
-require('dotenv').config({ path: path.resolve(__dirname, './.env') });
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 const app = express();
 const PORT = 3000;
 
 app.use(express.static(path.join(__dirname, '../public')));
 app.use(express.json());
 
-// app.use('/api/usuarios', usuarioRoute);
+app.use('/api/usuarios', usuarioRoutes);
 
 
 app.get('/', (req, res) => {

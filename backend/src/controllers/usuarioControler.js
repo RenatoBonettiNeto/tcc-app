@@ -1,4 +1,4 @@
-const usuarioService = require('../services/usuarioService');
+const usuariouService = require('../services/usuarioService');
 
 module.exports = {
   async register(req, res) {
@@ -16,7 +16,7 @@ module.exports = {
 
   async login(req, res) {
     try {
-      const { usuario, token } = await UserService.login(req.body);
+      const { usuario, token } = await usuariouService.login(req.body);
       res.cookie('token', token, { httpOnly: true, secure: false });
       res.json({ usuario });
     } catch (error) {

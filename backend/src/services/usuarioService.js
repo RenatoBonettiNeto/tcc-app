@@ -1,5 +1,6 @@
 const bcrypt = require('bcrypt');
-const { Usuarios, db } = require('../config/database');
+const jwt = require('jsonwebtoken');
+const { Usuarios } = require('../config/database');
 const { Op } = require('sequelize');
 
 module.exports = {
@@ -33,18 +34,21 @@ module.exports = {
   },
 
   async login({ login, senhausuario }) {
-    const result = await pool.query(
-      'SELECT * FROM usuarios WHERE nomeusuario = $1 OR emailusuario = $1',
-      [login]
-    );
+    const usuario = await Usuarios.findOne({
+      where: {
+        [Op.or]: [
+          { nomeusuario: login },
+          { emailusuario: login }
+        ]
+      }
+    });
 
-    if (result.rows.length === 0) {
+    if (!usuario) {
       const err = new Error('Usuário não encontrado.');
       err.status = 401;
       throw err;
     }
 
-    const usuario = result.rows[0];
     const senhaCorreta = await bcrypt.compare(senhausuario, usuario.senhausuario);
 
     if (!senhaCorreta) {

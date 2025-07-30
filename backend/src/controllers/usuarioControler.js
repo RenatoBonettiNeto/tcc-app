@@ -1,4 +1,4 @@
-const usuariouService = require('../services/usuarioService');
+const usuarioService = require('../services/usuarioService');
 
 module.exports = {
   async register(req, res) {
@@ -16,7 +16,7 @@ module.exports = {
 
   async login(req, res) {
     try {
-      const { usuario, token } = await usuariouService.login(req.body);
+      const { usuario, token } = await usuarioService.login(req.body);
       res.cookie('token', token, { httpOnly: true, secure: false });
       res.json({ usuario });
     } catch (error) {
@@ -24,4 +24,25 @@ module.exports = {
       res.status(error.status || 500).json({ error: error.message || 'Erro interno do servidor.' });
     }
   },
+
+  async alterUser(req, res) {
+    try {
+      const { nomeusuario, emailusuario, senhausuario } = req.body;
+      const id_usuario = req.user.id;
+
+      const usuarioAtualizado = await usuarioService.alterUser({
+        id_usuario,
+        nomeusuario,
+        emailusuario,
+        senhausuario
+      });
+
+      res.status(200).json(usuarioAtualizado);
+    } catch (error) {
+      console.error('Erro ao alterar usuário:', error);
+      res.status(error.status || 500).json({ 
+        error: error.message || 'Erro interno do servidor.',
+      });
+    }
+  }
 };

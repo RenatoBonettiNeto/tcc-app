@@ -65,4 +65,50 @@ module.exports = {
 
     return { usuario, token };
   },
+
+  async alterUser({ id_usuario, nomeusuario, emailusuario, senhausuario}) {
+    const usuario = await Usuarios.findByPk(id_usuario);
+
+    if (!usuario){
+      const err = new Error('Usuario não encontrado');
+      err.status = 404;
+      throw err;
+    }
+
+    if (nomeusuario || emailusuario) {
+      const existeUsuario = await Usuarios.findOne({
+        where: {
+        [Op.or]: [
+          nomeusuario ? {nomeusuario} : null,
+          emailusuario ? { emailusuario} : null
+        ],
+        id_usuario: { [Op.ne]: id_usuario }
+        }
+      });
+
+      if (existeUsuario) {
+        const err = new Error('Nome de usuário ou e-mail já estão em uso.');
+        err.status = 409;
+        throw err;
+      }
+    }
+
+    if (nomeusuario) usuario.nomeusuario = nomeusuario;
+    if (emailusuario) usuario.emailusuario = emailusuario;
+    if (senhausuario) {
+      const hashSenha = await bcrypt.hash(senhausuario, 10);
+      usuario.senhausuario = hashSenha;
+    }
+
+    await usuario.save();
+
+    return {
+      mensagem: 'Usuário atualizado com sucesso.',
+      usuario: {
+        id: usuario.id_usuario,
+        nomeusuario: usuario.nomeusuario,
+        emailusuario: usuario.emailusuario
+      }
+    };
+  }
 };

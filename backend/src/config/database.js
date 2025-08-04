@@ -1,5 +1,5 @@
 const path = require('path');
-require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
+require('dotenv').config({ path: path.resolve(__dirname, '../../../.env') });
 
 const { Sequelize } = require('sequelize');
 const UsuarioModel = require('../models/usuario');
@@ -9,13 +9,23 @@ const db = new Sequelize(
     process.env.DB_USER,
     process.env.DB_PASSWORD, {
         host: process.env.DB_HOST,
-        dialect: 'postgres'
+        dialect: 'postgres',
+        dialectOptions: {
+            ssl: false
+        },
+        pool: {
+        max: 5,
+        min: 0,
+        acquire: 30000,
+        idle: 10000
+    }
     });;
 
 const Usuarios = UsuarioModel(db, Sequelize);
 
 const syncDatabase = async() => {
     try {
+        await db.authenticate();
         await db.sync({ alter: true});
         console.log('Banco de dados sincronizado com sucesso!')
     } catch (error){

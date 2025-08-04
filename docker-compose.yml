@@ -1,25 +1,35 @@
-version: '3.8'
-
 services:
   backend:
-    build: .
+    build: ./backend
     ports:
-      - "3000:3000"
+      - "8000:8000"
     volumes:
-      - .:/app
+      - ./backend:/app
       - /app/node_modules
     environment:
       - DB_NAME=${DB_NAME}
       - DB_USER=${DB_USER}
       - DB_PASSWORD=${DB_PASSWORD}
-      - DB_HOST=db
-      - PORT=${PORT}
+      - DB_HOST=${DB_HOST}
+      - PORT=${DB_PORT}
     depends_on:
-      - db
+       - db
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:3000"
+    volumes:
+     - ./frontend:/app
+     - /app/node_modules
+    depends_on:
+      - backend
 
   db:
     image: postgres:15
     restart: always
+    ports:
+      - "5432:5432"
     environment:
       POSTGRES_DB: ${DB_NAME}
       POSTGRES_USER: ${DB_USER}

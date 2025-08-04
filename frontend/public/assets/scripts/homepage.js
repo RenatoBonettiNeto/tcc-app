@@ -1,0 +1,1 @@
+import { mensagem } from './padrao.js';

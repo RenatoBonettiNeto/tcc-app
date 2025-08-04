@@ -1,0 +1,26 @@
+{
+  "name": "tcc",
+  "version": "1.0.0",
+  "description": "Desenvolvimento do TCC.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon backend/server.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RenatoBonettiNeto/TCC.git"
+  },
+  "author": "Renato Bonetti Neto",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/RenatoBonettiNeto/TCC/issues"
+  },
+  "homepage": "https://github.com/RenatoBonettiNeto/TCC#readme",
+  "dependencies": {
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+  }
+}

@@ -19,6 +19,10 @@ document.addEventListener('DOMContentLoaded', function(){
             mensagem('alerta', 'Email é obrigatório!');
             return;
         }
+        if(emailusuario.length < 5 || !emailusuario.includes('@')){
+            mensagem('alerta', 'E-mail invalido!')
+                return;     
+        }
         if(!senhausuario){
             mensagem('alerta', 'Senha é obrigatório!');
             return;
@@ -50,8 +54,10 @@ document.addEventListener('DOMContentLoaded', function(){
                 setTimeout(() => {
                     window.location.href = './login.html';
                 }, 1800);            
+            } else if (response.status === 409 && data && data.message) {
+                mensagem('alerta', data.message);
             } else {
-                mensagem('erro', 'Falha no login. Verifique suas credenciais.');
+                mensagem('erro', 'Falha no registro. Verifique os dados informados.');
             }
         } catch (error){
             console.error('Erro ao registrar o usuário:', error);

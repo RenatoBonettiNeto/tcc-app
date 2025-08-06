@@ -8,9 +8,10 @@ module.exports = {
       res.status(201).json(usuario);
     } catch (error) {
       console.error('Erro ao cadastrar usuário:', error);
-      res.status(error.status || 500).json({ 
-        error: error.message || 'Erro interno do servidor.',
-      });
+      if (error.status === 409) {
+        return res.status(409).json({ message: error.message });
+      }
+      res.status(500).json({ message: 'Erro ao cadastrar usuário.' });
     }
   },
 

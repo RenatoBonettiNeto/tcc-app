@@ -5,3 +5,6 @@ const loadHeader = async () => {
 };
 
 loadHeader();
+
+import { voltarLogin } from './padrao.js';
+window.voltarLogin = voltarLogin;

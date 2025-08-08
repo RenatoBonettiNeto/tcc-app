@@ -1,5 +1,3 @@
-
-
 const { syncDatabase } = require('./src/config/database')
 const usuarioRoutes = require('./src/routes/usuarioRoute');
 const express = require('express');
@@ -14,7 +12,7 @@ const PORT = 8000;
 app.use(express.json());
 
 app.use(cors({
-  origin: 'http://localhost:3000',
+  origin: ['http://localhost:3000', 'http://192.168.10.5:3000'],
   methods: ['GET', 'POST', 'PUT', 'DELETE'],
   credentials: true
 }));

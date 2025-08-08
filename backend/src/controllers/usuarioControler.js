@@ -45,5 +45,10 @@ module.exports = {
         error: error.message || 'Erro interno do servidor.',
       });
     }
+  },
+
+  async logout(req, res){
+    res.clearCookie('token', { httpOnly: true, secure: false, sameSite: 'lax' });
+    res.json({ mensagem: 'Logout realizado com sucesso.' });
   }
 };

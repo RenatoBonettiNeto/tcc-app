@@ -21,4 +21,13 @@ export function mensagem(resultado, mensagem) {
             document.innerText = '';
         }, 500);
     }, 2000);
+};
+
+export function voltarLogin() {
+    localStorage.removeItem('usuario');
+    localStorage.removeItem('tipo');
+    fetch('http://localhost:8000/api/usuarios/logout', { method: 'POST', credentials: 'include' })
+        .finally(() => {
+            window.location.href = '/pages/login.html';
+        });
 }

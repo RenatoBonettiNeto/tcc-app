@@ -17,7 +17,6 @@ document.getElementById('login-form').addEventListener('submit', async (event) =
         });
         const data = await response.json();
         if (response.ok){
-            localStorage.setItem('usuario', JSON.stringify(data.usuario));
             window.location.href = 'homepage.html';
         } else {
             mensagem('erro', 'Falha no login. Verifique suas credenciais.');

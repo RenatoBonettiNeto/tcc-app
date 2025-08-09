@@ -1,4 +1,5 @@
 import { mensagem } from './padrao.js';
+import { apiFetch } from './api/apiFetch.js';
 
 document.addEventListener('DOMContentLoaded', function(){
     const form = document.getElementById('register-form');
@@ -40,7 +41,7 @@ document.addEventListener('DOMContentLoaded', function(){
             return;
         }
         try {
-            const response = await fetch('http://localhost:8000/api/usuarios/register', {
+            const response = await apiFetch('/usuarios/register', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'

@@ -1,4 +1,5 @@
 import { mensagem } from "./padrao.js";
+import { apiFetch } from './api/apiFetch.js';
 
 document.getElementById('login-form').addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -6,14 +7,13 @@ document.getElementById('login-form').addEventListener('submit', async (event) =
     const login = document.getElementById('login').value.trim();
     const senhausuario = document.getElementById('password').value.trim();
 
-    try{
-        const response = await fetch('http://localhost:8000/api/usuarios/login', {
+    try {
+        const response = await apiFetch('/usuarios/login', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
             },
-            credentials: 'include',
-            body: JSON.stringify({login, senhausuario})
+            body: JSON.stringify({ login, senhausuario })
         });
         const data = await response.json();
         if (response.ok){

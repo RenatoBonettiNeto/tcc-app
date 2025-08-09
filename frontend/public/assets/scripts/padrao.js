@@ -1,3 +1,5 @@
+import { apiFetch } from './api/apiFetch.js';
+
 let tempomensagem;
 export function mensagem(resultado, mensagem) {
     const documento = document.getElementById('mensagem')
@@ -26,7 +28,7 @@ export function mensagem(resultado, mensagem) {
 export function voltarLogin() {
     localStorage.removeItem('usuario');
     localStorage.removeItem('tipo');
-    fetch('http://localhost:8000/api/usuarios/logout', { method: 'POST', credentials: 'include' })
+    apiFetch('/usuarios/logout', { method: 'POST', credentials: 'include' })
         .finally(() => {
             window.location.href = '/pages/login.html';
         });

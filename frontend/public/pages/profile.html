@@ -1,16 +1,30 @@
 <html>
-    <head>
-        <meta charset="UTF-8">
-        <title>Profile</title>
-        <link rel="stylesheet" href="../assets/styles/profile.css">
-        <link rel="stylesheet" href="../assets/styles/header.css" />
-    </head>
-    <body>
-        <div id="mensagem"></div>
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="../assets/styles/profile.css">
+    <link rel="stylesheet" href="../assets/styles/padrao.css">
+    <title>Perfil</title>
+  </head>
+  <body>
+    <div id="conteudo">
+      <div id="mensagem" style="display:none;"></div>
+      <h1>Meu Perfil</h1>
 
-        
+      <section id="upload-sec">
+        <h2>Enviar currículo</h2>
+        <form id="upload-form">
+          <input type="file" id="curriculo" name="arquivo" accept=".pdf,.doc,.docx" />
+          <button type="submit">Enviar</button>
+        </form>
+      </section>
 
-        <script type="module" src="../assets/scripts/profile.js"></script>
-        <script type="module" src="../assets/scripts/header.js"></script>
-    </body>
+      <section id="lista-sec">
+        <h2>Meus arquivos</h2>
+        <ul id="arquivos-lista"></ul>
+      </section>
+    </div>
+
+    <script type="module" src="../assets/scripts/profile.js"></script>
+  </body>
 </html>

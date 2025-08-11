@@ -3,6 +3,7 @@ require('dotenv').config({ path: path.resolve(__dirname, '../../../.env') });
 
 const { Sequelize } = require('sequelize');
 const UsuarioModel = require('../models/usuario');
+const ArquivoModel = require('../models/arquivo');
 
 const db = new Sequelize(
     process.env.DB_NAME,
@@ -22,6 +23,10 @@ const db = new Sequelize(
     });;
 
 const Usuarios = UsuarioModel(db, Sequelize);
+const Arquivos = ArquivoModel(db, Sequelize);
+
+Arquivos.belongsTo(Usuarios, { foreignKey: 'id_usuario' });
+Usuarios.hasMany(Arquivos, { foreignKey: 'id_usuario' });
 
 const syncDatabase = async() => {
     try {
@@ -36,6 +41,7 @@ const syncDatabase = async() => {
 
 module.exports = {
     Usuarios,
+    Arquivos,
     syncDatabase,
     db
 }

@@ -4,12 +4,12 @@ const { Usuarios } = require('../config/database');
 const { Op } = require('sequelize');
 
 module.exports = {
-  async register({ nomeusuario, emailusuario, senhausuario }) {
+  async register({ nome, email, senha }) {
     const existeUsuario = await Usuarios.findOne({
       where: {
         [Op.or]: [
-          { nomeusuario },
-          { emailusuario }
+          { nome },
+          { email }
         ]
       }
     });
@@ -20,25 +20,25 @@ module.exports = {
       throw err;
     }
 
-    const hashSenhaUsuario = await bcrypt.hash(senhausuario, 10);
+    const hashSenhaUsuario = await bcrypt.hash(senha, 10);
 
     const usuario = await Usuarios.create({
-      nomeusuario,
-      emailusuario,
-      senhausuario: hashSenhaUsuario,
-      tpusuario: 'R',
-      usuarioativo: 'S'
+      nome,
+      email,
+      senha: hashSenhaUsuario,
+      tipo: 'R',
+      situacao: 'S'
     });
 
     return usuario;
   },
 
-  async login({ login, senhausuario }) {
+  async login({ login, senha }) {
     const usuario = await Usuarios.findOne({
       where: {
         [Op.or]: [
-          { nomeusuario: login },
-          { emailusuario: login }
+          { nome: login },
+          { email: login }
         ]
       }
     });
@@ -49,7 +49,7 @@ module.exports = {
       throw err;
     }
 
-    const senhaCorreta = await bcrypt.compare(senhausuario, usuario.senhausuario);
+    const senhaCorreta = await bcrypt.compare(senha, usuario.senha);
 
     if (!senhaCorreta) {
       const err = new Error('Usuário ou senha inválidos.');
@@ -58,7 +58,7 @@ module.exports = {
     }
 
     const token = jwt.sign(
-      { id: usuario.id_usuario, nome: usuario.nomeusuario, email: usuario.emailusuario },
+      { id: usuario.id_usuario, nome: usuario.nome, email: usuario.email },
       process.env.JWT_SECRET,
       { expiresIn: '1h' }
     );
@@ -66,7 +66,7 @@ module.exports = {
     return { usuario, token };
   },
 
-  async alterUser({ id_usuario, nomeusuario, emailusuario, senhausuario}) {
+  async alterUser({ id_usuario, nomeu, email, senha}) {
     const usuario = await Usuarios.findByPk(id_usuario);
 
     if (!usuario){
@@ -75,12 +75,12 @@ module.exports = {
       throw err;
     }
 
-    if (nomeusuario || emailusuario) {
+    if (nome || email) {
       const existeUsuario = await Usuarios.findOne({
         where: {
         [Op.or]: [
-          nomeusuario ? {nomeusuario} : null,
-          emailusuario ? { emailusuario} : null
+          nomeu ? {nome} : null,
+          email ? { email} : null
         ],
         id_usuario: { [Op.ne]: id_usuario }
         }
@@ -93,11 +93,11 @@ module.exports = {
       }
     }
 
-    if (nomeusuario) usuario.nomeusuario = nomeusuario;
-    if (emailusuario) usuario.emailusuario = emailusuario;
-    if (senhausuario) {
-      const hashSenha = await bcrypt.hash(senhausuario, 10);
-      usuario.senhausuario = hashSenha;
+    if (nome) usuario.nome = nome;
+    if (email) usuario.email = email;
+    if (senha) {
+      const hashSenha = await bcrypt.hash(senha, 10);
+      usuario.senha = hashSenha;
     }
 
     await usuario.save();
@@ -106,8 +106,8 @@ module.exports = {
       mensagem: 'Usuário atualizado com sucesso.',
       usuario: {
         id: usuario.id_usuario,
-        nomeusuario: usuario.nomeusuario,
-        emailusuario: usuario.emailusuario
+        nome: usuario.nome,
+        email: usuario.email
       }
     };
   }

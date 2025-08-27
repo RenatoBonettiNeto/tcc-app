@@ -7,26 +7,26 @@ module.exports = (sequelize, DataTypes) => {
       autoIncrement: true,
       primaryKey: true,
     },
-    nomeusuario: {
+    nome: {
       type: DataTypes.STRING(50),
       allowNull: false,
     },
-    emailusuario: {
+    email: {
       type: DataTypes.STRING(255),
       allowNull: false,
     },
-    senhausuario: {
+    senha: {
       type: DataTypes.STRING(255),
       allowNull: false,
     },
-    tpusuario: {
+    tipo: {
       type: DataTypes.CHAR(1),
       allowNull: false,
       validate: {
         isIn: [['C', 'R']], // Candidato, Recrutador
       },
     },
-    usuarioativo: {
+    situacao: {
       type: DataTypes.CHAR(1),
       allowNull: false,
       validate: {

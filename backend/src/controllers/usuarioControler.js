@@ -28,14 +28,14 @@ module.exports = {
 
   async alterUser(req, res) {
     try {
-      const { nomeusuario, emailusuario, senhausuario } = req.body;
+      const { nome, email, senha } = req.body;
       const id_usuario = req.user.id;
 
       const usuarioAtualizado = await usuarioService.alterUser({
         id_usuario,
-        nomeusuario,
-        emailusuario,
-        senhausuario
+        nome,
+        email,
+        senha
       });
 
       res.status(200).json(usuarioAtualizado);
@@ -46,9 +46,20 @@ module.exports = {
       });
     }
   },
+  
+  async me(req, res) {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: 'Não autenticado.' });
+      }
+      res.json({ usuario: req.user });
+    } catch (error) {
+      res.status(500).json({ message: 'Erro ao buscar usuário logado.' });
+    }
+  },
 
   async logout(req, res){
     res.clearCookie('token', { httpOnly: true, secure: false, sameSite: 'lax' });
     res.json({ mensagem: 'Logout realizado com sucesso.' });
-  }
+  },
 };

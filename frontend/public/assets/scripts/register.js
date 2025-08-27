@@ -7,28 +7,28 @@ document.addEventListener('DOMContentLoaded', function(){
     form.addEventListener('submit', async function(event) {
         event.preventDefault();
 
-        const nomeusuario = document.getElementById('nome').value.trim();
-        const emailusuario = document.getElementById('email').value.trim();
-        const senhausuario = document.getElementById('password').value.trim();
+        const nome = document.getElementById('nome').value.trim();
+        const email = document.getElementById('email').value.trim();
+        const senha = document.getElementById('password').value.trim();
         const confirmasenha = document.getElementById('confirm-password').value.trim();
 
-        if(!nomeusuario){
+        if(!nome){
             mensagem('alerta', 'Nome de usuário é obrigatório!');
             return;
         }
-        if(!emailusuario){
+        if(!email){
             mensagem('alerta', 'Email é obrigatório!');
             return;
         }
-        if(emailusuario.length < 5 || !emailusuario.includes('@')){
+        if(email.length < 5 || !email.includes('@')){
             mensagem('alerta', 'E-mail invalido!')
                 return;     
         }
-        if(!senhausuario){
+        if(!senha){
             mensagem('alerta', 'Senha é obrigatório!');
             return;
         }
-        if(senhausuario.length < 8){
+        if(senha.length < 8){
             mensagem('alerta', 'A senha deve ter pelo menos 8 caracteres!');
             return;
         }
@@ -36,7 +36,7 @@ document.addEventListener('DOMContentLoaded', function(){
             mensagem('alerta', 'Confirmação da senha é obrigatória!');
             return;
         }
-        if (senhausuario !== confirmasenha){
+        if (senha !== confirmasenha){
             mensagem('alerta', 'As senhas não coincidem!');
             return;
         }
@@ -46,7 +46,7 @@ document.addEventListener('DOMContentLoaded', function(){
                 headers: {
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify({nomeusuario, emailusuario, senhausuario })
+                body: JSON.stringify({nome, email, senha })
             });
 
             const data = await response.json();

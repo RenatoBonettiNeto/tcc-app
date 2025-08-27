@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Publicação de Vagas Internas</title>
+    <link rel="stylesheet" href="../assets/styles/header.css">
+    <link rel="stylesheet" href="../assets/styles/vacancies.css">
+</head>
+<body>
+    <main>
+        <section class="vacancy-form-section">
+            <h2>Publicar Nova Vaga</h2>
+            <form id="vacancy-form">
+                <input type="text" name="titulo" id="titulo" placeholder="Título da Vaga:" required>
+                <input type="text" name="departamento" id="departamento" placeholder="Departamento:" required>
+                <textarea name="descricao" id="descricao" placeholder="Descrição:" required></textarea>
+                <textarea name="requisitos" id="requisitos" placeholder="Requisitos:" required></textarea>
+                <textarea name="diferenciais" id="diferenciais" placeholder="Diferenciais:"></textarea>
+                <input type="text" name="local" id="local" placeholder="Local:">
+                <input type="text" name="cargahoraria" id="cargahoraria" placeholder="Carga Horária:">
+                <input type="text" name="nivel" id="nivel" placeholder="Nível:">
+                <input type="date" name="prazocandidatura" id="prazocandidatura" placeholder="Prazo para candidatura:">
+                <input type="text" name="gestorresponsavel" id="gestorresponsavel" placeholder="Gestor Responsável:">
+                <input type="text" name="tags" id="tags" placeholder="Tags (separadas por vírgula):">
+                <select name="situacao" id="situacao">
+                    <option value="true">Ativa</option>
+                    <option value="false">Inativa</option>
+                </select>
+                <button type="submit">Publicar Vaga</button>
+            </form>
+        </section>
+        <section class="vacancy-list-section">
+            <h2>Vagas Disponíveis</h2>
+            <table id="vacancy-table">
+                <thead>
+                    <tr>
+                        <th>Título</th>
+                        <th>Departamento</th>
+                        <th>Descrição</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                </tbody>
+            </table>
+        </section>
+    </main>
+
+    <script type="module" src="../assets/scripts/header.js"></script>
+    <script defer src="../assets/scripts/vacancies.js"></script>
+</body>
+</html>

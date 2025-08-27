@@ -66,7 +66,7 @@ module.exports = {
     return { usuario, token };
   },
 
-  async alterUser({ id_usuario, nomeu, email, senha}) {
+  async alterUser({ id_usuario, nome, email, senha}) {
     const usuario = await Usuarios.findByPk(id_usuario);
 
     if (!usuario){

@@ -5,7 +5,7 @@ document.getElementById('login-form').addEventListener('submit', async (event) =
     event.preventDefault();
 
     const login = document.getElementById('login').value.trim();
-    const senhausuario = document.getElementById('password').value.trim();
+    const senha = document.getElementById('password').value.trim();
 
     try {
         const response = await apiFetch('/usuarios/login', {
@@ -13,7 +13,7 @@ document.getElementById('login-form').addEventListener('submit', async (event) =
             headers: {
                 'Content-Type': 'application/json'
             },
-            body: JSON.stringify({ login, senhausuario })
+            body: JSON.stringify({ login, senha })
         });
         const data = await response.json();
         if (response.ok){

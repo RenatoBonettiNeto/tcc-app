@@ -1,6 +1,7 @@
 const { syncDatabase } = require('./src/config/database')
 const usuarioRoutes = require('./src/routes/usuarioRoute');
 const arquivoRoutes = require('./src/routes/arquivoRoute');
+const vagaRoutes = require('./src/routes/vagaRoute');
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const path = require('path');
@@ -20,6 +21,7 @@ app.use(cors({
 
 app.use('/api/usuarios', usuarioRoutes);
 app.use('/api/arquivos', arquivoRoutes);
+app.use('/api/vagas', vagaRoutes);
 
 
 syncDatabase().then(() => {

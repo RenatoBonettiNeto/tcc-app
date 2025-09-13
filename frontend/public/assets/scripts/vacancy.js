@@ -1,5 +1,5 @@
-import { mensagem } from "./padrao";
-import { apiFetch } from "./api/apiFetch";
+import { mensagem } from "./padrao.js";
+import { apiFetch } from "./api/apiFetch.js";
 
 document.addEventListener('DOMContentLoaded', function(){
     const form = document.getElementById('vacancy-form');

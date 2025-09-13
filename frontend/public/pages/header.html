@@ -1,12 +1,22 @@
 <header class="main-header">
-    <div class="logo">
-        <img src="../assets/images/logo.png" alt="Logo" />
+  <div class="logo">
+    <a href="./homepage.html" class="brand">
+      <img src="../assets/images/logo.png" alt="Logo" />
+      <span class="brand-name">Intranet</span>
+    </a>
+  </div>
+  <nav class="menu">
+    <ul>
+      <li><a class="nav-link" href="./homepage.html">Início</a></li>
+      <li><a class="nav-link" href="./profile.html">Perfil</a></li>
+      <li><a class="nav-link" href="#">Configurações</a></li>
+    </ul>
+  </nav>
+  <div class="actions">
+    <a class="btn btn-outline" href="./vacancy.html">Publicar Vaga</a>
+    <div class="user-area">
+      <span id="user-info" class="user-name"></span>
+      <button class="btn btn-ghost" onclick="voltarLogin()">Sair</button>
     </div>
-    <nav class="menu">
-        <ul>
-            <li><a href="./profile.html">Perfil</a></li>
-            <li><a href="#">Configurações</a></li>
-            <li><div onclick="voltarLogin()">Sair</div></li>
-        </ul>
-    </nav>
+  </div>
 </header>

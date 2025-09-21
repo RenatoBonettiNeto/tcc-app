@@ -17,4 +17,19 @@ router.get(
    vagaController.list
 );
 
+router.get(
+  '/:id',
+  authMiddleware, 
+  vagaController.show);
+
+router.put(
+  '/:id', 
+  authMiddleware, 
+  vagaController.update);
+
+router.delete(
+  '/:id', 
+  authMiddleware, 
+  vagaController.remove);
+
 module.exports = router;

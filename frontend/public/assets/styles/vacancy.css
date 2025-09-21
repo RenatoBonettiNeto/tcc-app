@@ -37,6 +37,36 @@ main {
   overflow: auto;
 }
 
+#vacancy-view-modal .modal-content {
+  border-style: dashed;
+}
+
+#vacancy-view-modal .modal-header h2::after {
+  content: " (Visualização)";
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+#vacancy-view-form input,
+#vacancy-view-form select,
+#vacancy-view-form textarea {
+  background: #f3f4f6;
+  color: #4b5563;
+  border-color: var(--border);
+  border-style: dashed;
+  cursor: default;
+}
+
+#vacancy-view-form input:focus,
+#vacancy-view-form select:focus,
+#vacancy-view-form textarea:focus {
+  border-color: var(--border);
+  box-shadow: none;
+  background: #f3f4f6;
+}
+
 .modal-header {
   display: flex;
   align-items: center;
@@ -84,9 +114,24 @@ body.modal-open { overflow: hidden; }
   gap: 16px;
 }
 
-textarea#descricao,
-textarea#requisitos,
-textarea#diferenciais {
+#vacancy-form label,
+#vacancy-edit-form label,
+#vacancy-view-form label {
+  grid-column: span 2;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+#vacancy-edit-form,
+#vacancy-view-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+#vacancy-form textarea,
+#vacancy-edit-form textarea,
+#vacancy-view-form textarea {
   grid-column: 1 / -1;
   min-height: 110px;
   resize: vertical;
@@ -94,7 +139,13 @@ textarea#diferenciais {
 
 #vacancy-form input,
 #vacancy-form select,
-#vacancy-form textarea {
+#vacancy-form textarea,
+#vacancy-edit-form input,
+#vacancy-edit-form select,
+#vacancy-edit-form textarea,
+#vacancy-view-form input,
+#vacancy-view-form select,
+#vacancy-view-form textarea {
   width: 100%;
   padding: 12px 14px;
   border: 1px solid var(--border);
@@ -120,7 +171,8 @@ textarea#diferenciais {
   background: #fff;
 }
 
-#vacancy-form button[type="submit"] {
+#vacancy-form button[type="submit"],
+#vacancy-edit-form button[type="submit"] {
   grid-column: 1 / -1;
   background: var(--brand);
   color: #fff;
@@ -173,7 +225,8 @@ textarea#diferenciais {
 
 #vacancy-table tbody tr:nth-child(even) { background: #fafbfc; }
 
-#vacancy-table tbody tr:hover { background: #f5f9ff; }
+#vacancy-table tbody tr { transition: background .15s ease, box-shadow .15s ease, transform .02s ease, border-left-color .15s ease; cursor: pointer; }
+#vacancy-table tbody tr:hover { background: #f5f9ff; box-shadow: inset 3px 0 0 var(--brand); }
 
 #vacancy-table td:last-child {
   white-space: nowrap;
@@ -205,7 +258,8 @@ textarea#diferenciais {
 }
 
 @media (max-width: 900px) {
-  #vacancy-form { grid-template-columns: 1fr; }
+  #vacancy-form, #vacancy-edit-form, #vacancy-view-form { grid-template-columns: 1fr; }
+  #vacancy-form label, #vacancy-edit-form label, #vacancy-view-form label { grid-column: 1 / -1; }
 }
 
 @media (max-width: 520px) {

@@ -7,12 +7,16 @@ document.addEventListener('DOMContentLoaded', function(){
     const openBtn = document.getElementById('open-vacancy-modal');
     const closeBtn = document.getElementById('close-vacancy-modal');
     const tableBody = document.querySelector('#vacancy-table tbody');
+    const editModal = document.getElementById('vacancy-edit-modal');
+    const editCloseBtn = document.getElementById('close-vacancy-edit-modal');
+    const editForm = document.getElementById('vacancy-edit-form');
+    const viewModal = document.getElementById('vacancy-view-modal');
+    const viewCloseBtn = document.getElementById('close-vacancy-view-modal');
 
     const openModal = () => {
       if (!modal) return;
       modal.classList.add('open');
       document.body.classList.add('modal-open');
-      // Foca no primeiro campo para acessibilidade
       const firstInput = modal.querySelector('#titulo');
       if (firstInput) {
         setTimeout(() => firstInput.focus(), 50);
@@ -25,8 +29,36 @@ document.addEventListener('DOMContentLoaded', function(){
       document.body.classList.remove('modal-open');
     };
 
+    const openEditModal = () => {
+      if (!editModal) return;
+      editModal.classList.add('open');
+      document.body.classList.add('modal-open');
+      const firstInput = editModal.querySelector('#edit-titulo');
+      if (firstInput) setTimeout(() => firstInput.focus(), 50);
+    };
+
+    const closeEditModal = () => {
+      if (!editModal) return;
+      editModal.classList.remove('open');
+      document.body.classList.remove('modal-open');
+    };
+
+    const openViewModal = () => {
+      if (!viewModal) return;
+      viewModal.classList.add('open');
+      document.body.classList.add('modal-open');
+    };
+
+    const closeViewModal = () => {
+      if (!viewModal) return;
+      viewModal.classList.remove('open');
+      document.body.classList.remove('modal-open');
+    };
+
     if (openBtn) openBtn.addEventListener('click', openModal);
     if (closeBtn) closeBtn.addEventListener('click', closeModal);
+    if (editCloseBtn) editCloseBtn.addEventListener('click', closeEditModal);
+    if (viewCloseBtn) viewCloseBtn.addEventListener('click', closeViewModal);
     if (modal) {
       modal.addEventListener('click', (e) => {
         if (e.target === modal) closeModal();
@@ -34,6 +66,14 @@ document.addEventListener('DOMContentLoaded', function(){
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && modal.classList.contains('open')) closeModal();
       });
+    }
+    if (editModal) {
+      editModal.addEventListener('click', (e) => { if (e.target === editModal) closeEditModal(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && editModal.classList.contains('open')) closeEditModal(); });
+    }
+    if (viewModal) {
+      viewModal.addEventListener('click', (e) => { if (e.target === viewModal) closeViewModal(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && viewModal.classList.contains('open')) closeViewModal(); });
     }
 
     const truncate = (text, max = 120) => {
@@ -58,13 +98,13 @@ document.addEventListener('DOMContentLoaded', function(){
           const departamento = v.departamento ?? '';
           const descricao = truncate(v.descricao ?? '', 160);
           return `
-            <tr>
+            <tr class="vacancy-row" data-id="${v.id_vaga ?? ''}">
               <td data-label="Título">${titulo}</td>
               <td data-label="Departamento">${departamento}</td>
               <td data-label="Descrição">${descricao}</td>
               <td data-label="Ações">
-                <button class="action-btn" data-id="${v.id_vaga ?? ''}" disabled>Editar</button>
-                <button class="action-btn danger" data-id="${v.id_vaga ?? ''}" disabled>Excluir</button>
+                <button class="action-btn js-edit" data-id="${v.id_vaga ?? ''}">Editar</button>
+                <button class="action-btn danger js-delete" data-id="${v.id_vaga ?? ''}">Excluir</button>
               </td>
             </tr>`;
         }).join('');
@@ -77,6 +117,153 @@ document.addEventListener('DOMContentLoaded', function(){
     }
     
     loadVagas();
+
+    async function fetchVaga(id) {
+      const res = await apiFetch(`/vagas/${id}`);
+      if (!res.ok) throw new Error('Falha ao buscar vaga');
+      const data = await res.json();
+      return data.vaga;
+    }
+
+    function fillView(v) {
+      const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val ?? ''; };
+      set('view-titulo', v.titulo);
+      set('view-departamento', v.departamento);
+      set('view-descricao', v.descricao);
+      set('view-requisitos', v.requisitos);
+      set('view-diferenciais', v.diferenciais);
+      set('view-local', v.local);
+      set('view-cargahoraria', v.cargahoraria);
+      set('view-nivel', v.nivel);
+      let prazo = '';
+      if (v.prazocandidatura) {
+        const d = new Date(v.prazocandidatura);
+        prazo = isNaN(d) ? '' : d.toLocaleDateString('pt-BR');
+      }
+      set('view-prazocandidatura', prazo);
+      set('view-gestorresponsavel', v.gestorresponsavel);
+      set('view-tags', Array.isArray(v.tags) ? v.tags.join(', ') : '');
+      set('view-situacao', v.situacao ? 'Ativa' : 'Inativa');
+    }
+
+    function fillEdit(v) {
+      const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val ?? ''; };
+      set('edit-id', v.id_vaga);
+      set('edit-titulo', v.titulo);
+      set('edit-departamento', v.departamento);
+      set('edit-descricao', v.descricao);
+      set('edit-requisitos', v.requisitos);
+      set('edit-diferenciais', v.diferenciais);
+      set('edit-local', v.local);
+      set('edit-cargahoraria', v.cargahoraria);
+      set('edit-nivel', v.nivel);
+      if (v.prazocandidatura) {
+        const d = new Date(v.prazocandidatura);
+        if (!isNaN(d)) {
+          const yyyy = d.getFullYear();
+          const mm = String(d.getMonth()+1).padStart(2,'0');
+          const dd = String(d.getDate()).padStart(2,'0');
+          set('edit-prazocandidatura', `${yyyy}-${mm}-${dd}`);
+        }
+      } else set('edit-prazocandidatura','');
+      set('edit-gestorresponsavel', v.gestorresponsavel);
+      set('edit-tags', Array.isArray(v.tags) ? v.tags.join(', ') : '');
+      const sit = document.getElementById('edit-situacao');
+      if (sit) sit.value = v.situacao ? 'true' : 'false';
+    }
+
+    // Delegação de eventos na tabela
+    if (tableBody) {
+      tableBody.addEventListener('click', async (e) => {
+        const target = e.target;
+        const tr = target.closest('tr');
+        const id = target.getAttribute('data-id') || tr?.getAttribute('data-id');
+        if (!tr || !id) return;
+
+        if (target.classList.contains('js-edit')) {
+          e.stopPropagation();
+          try {
+            const vaga = await fetchVaga(id);
+            fillEdit(vaga);
+            openEditModal();
+          } catch (err) {
+            mensagem('erro', 'Não foi possível carregar a vaga para edição.');
+          }
+          return;
+        }
+
+        if (target.classList.contains('js-delete')) {
+          e.stopPropagation();
+          if (!confirm('Tem certeza que deseja excluir esta vaga?')) return;
+          try {
+            const res = await apiFetch(`/vagas/${id}`, { method: 'DELETE' });
+            if (res.ok || res.status === 204) {
+              mensagem('sucesso', 'Vaga excluída com sucesso!');
+              await loadVagas();
+            } else {
+              mensagem('erro', 'Falha ao excluir a vaga.');
+            }
+          } catch (err) {
+            mensagem('erro', 'Erro ao excluir a vaga.');
+          }
+          return;
+        }
+
+        try {
+          const vaga = await fetchVaga(id);
+          fillView(vaga);
+          openViewModal();
+        } catch (err) {
+          mensagem('erro', 'Não foi possível carregar os detalhes da vaga.');
+        }
+      });
+    }
+
+    if (editForm) {
+      editForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('edit-id')?.value;
+        if (!id) return;
+        const dataRaw = {
+          titulo: document.getElementById('edit-titulo')?.value?.trim() || '',
+          departamento: document.getElementById('edit-departamento')?.value?.trim() || '',
+          descricao: document.getElementById('edit-descricao')?.value?.trim() || '',
+          requisitos: document.getElementById('edit-requisitos')?.value?.trim() || '',
+          diferenciais: document.getElementById('edit-diferenciais')?.value?.trim() || '',
+          local: document.getElementById('edit-local')?.value?.trim() || '',
+          cargahoraria: document.getElementById('edit-cargahoraria')?.value?.trim() || '',
+          nivel: document.getElementById('edit-nivel')?.value?.trim() || '',
+          prazocandidatura: document.getElementById('edit-prazocandidatura')?.value || '',
+          gestorresponsavel: document.getElementById('edit-gestorresponsavel')?.value?.trim() || '',
+          tags: (document.getElementById('edit-tags')?.value || '')
+            .split(',').map(t => t.trim()).filter(Boolean),
+          situacao: (document.getElementById('edit-situacao')?.value === 'true')
+        };
+
+        if (!dataRaw.titulo || !dataRaw.departamento || !dataRaw.descricao) {
+          mensagem('alerta', 'Título, Departamento e Descrição são obrigatórios.');
+          return;
+        }
+
+        try {
+          const res = await apiFetch(`/vagas/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-type': 'application/json' },
+            body: JSON.stringify(dataRaw)
+          });
+          if (res.ok) {
+            mensagem('sucesso', 'Vaga atualizada com sucesso!');
+            closeEditModal();
+            await loadVagas();
+          } else {
+            const d = await res.json().catch(() => ({}));
+            mensagem('erro', d?.message || 'Falha ao atualizar a vaga.');
+          }
+        } catch (err) {
+          mensagem('erro', 'Erro ao atualizar a vaga.');
+        }
+      });
+    }
 
     form.addEventListener('submit', async function (event) {
       event.preventDefault();

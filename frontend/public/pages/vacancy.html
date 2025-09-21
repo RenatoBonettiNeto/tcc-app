@@ -18,22 +18,147 @@
                     <button id="close-vacancy-modal" class="modal-close" aria-label="Fechar">×</button>
                 </div>
                 <form id="vacancy-form">
-                    <input type="text" name="titulo" id="titulo" placeholder="Título da Vaga:">
-                    <input type="text" name="departamento" id="departamento" placeholder="Departamento:">
-                    <textarea name="descricao" id="descricao" placeholder="Descrição:"></textarea>
-                    <textarea name="requisitos" id="requisitos" placeholder="Requisitos:"></textarea>
-                    <textarea name="diferenciais" id="diferenciais" placeholder="Diferenciais:"></textarea>
-                    <input type="text" name="local" id="local" placeholder="Local:">
-                    <input type="text" name="cargahoraria" id="cargahoraria" placeholder="Carga Horária:">
-                    <input type="text" name="nivel" id="nivel" placeholder="Nível:">
-                    <input type="date" name="prazocandidatura" id="prazocandidatura" placeholder="Prazo para candidatura:">
-                    <input type="text" name="gestorresponsavel" id="gestorresponsavel" placeholder="Gestor Responsável:">
-                    <input type="text" name="tags" id="tags" placeholder="Tags (separadas por vírgula):">
-                    <select name="situacao" id="situacao">
+                    <label for="titulo">Título da Vaga</label>
+                    <input type="text" name="titulo" id="titulo" placeholder="Título da Vaga" title="Título da Vaga">
+
+                    <label for="departamento">Departamento</label>
+                    <input type="text" name="departamento" id="departamento" placeholder="Departamento" title="Departamento">
+
+                    <label for="descricao">Descrição</label>
+                    <textarea name="descricao" id="descricao" placeholder="Descrição" title="Descrição"></textarea>
+
+                    <label for="requisitos">Requisitos</label>
+                    <textarea name="requisitos" id="requisitos" placeholder="Requisitos" title="Requisitos"></textarea>
+
+                    <label for="diferenciais">Diferenciais</label>
+                    <textarea name="diferenciais" id="diferenciais" placeholder="Diferenciais" title="Diferenciais"></textarea>
+
+                    <label for="local">Local</label>
+                    <input type="text" name="local" id="local" placeholder="Local" title="Local">
+
+                    <label for="cargahoraria">Carga Horária</label>
+                    <input type="text" name="cargahoraria" id="cargahoraria" placeholder="Carga Horária" title="Carga Horária">
+
+                    <label for="nivel">Nível</label>
+                    <input type="text" name="nivel" id="nivel" placeholder="Nível" title="Nível">
+
+                    <label for="prazocandidatura">Prazo para Candidatura</label>
+                    <input type="date" name="prazocandidatura" id="prazocandidatura" title="Prazo para Candidatura">
+
+                    <label for="gestorresponsavel">Gestor Responsável</label>
+                    <input type="text" name="gestorresponsavel" id="gestorresponsavel" placeholder="Gestor Responsável" title="Gestor Responsável">
+
+                    <label for="tags">Tags (separadas por vírgula)</label>
+                    <input type="text" name="tags" id="tags" placeholder="ex.: JavaScript, Remoto" title="Tags (separadas por vírgula)">
+
+                    <label for="situacao">Situação</label>
+                    <select name="situacao" id="situacao" title="Situação">
                         <option value="true">Ativa</option>
                         <option value="false">Inativa</option>
                     </select>
+
                     <button type="submit">Publicar Vaga</button>
+                </form>
+            </section>
+        </div>
+
+        <!-- Modal: edição de vaga -->
+        <div id="vacancy-edit-modal" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true">
+            <section class="vacancy-form-section modal-content" role="document">
+                <div class="modal-header">
+                    <h2>Editar Vaga</h2>
+                    <button id="close-vacancy-edit-modal" class="modal-close" aria-label="Fechar">×</button>
+                </div>
+                <form id="vacancy-edit-form">
+                    <input type="hidden" id="edit-id">
+
+                    <label for="edit-titulo">Título da Vaga</label>
+                    <input type="text" id="edit-titulo" placeholder="Título da Vaga" title="Título da Vaga">
+
+                    <label for="edit-departamento">Departamento</label>
+                    <input type="text" id="edit-departamento" placeholder="Departamento" title="Departamento">
+
+                    <label for="edit-descricao">Descrição</label>
+                    <textarea id="edit-descricao" placeholder="Descrição" title="Descrição"></textarea>
+
+                    <label for="edit-requisitos">Requisitos</label>
+                    <textarea id="edit-requisitos" placeholder="Requisitos" title="Requisitos"></textarea>
+
+                    <label for="edit-diferenciais">Diferenciais</label>
+                    <textarea id="edit-diferenciais" placeholder="Diferenciais" title="Diferenciais"></textarea>
+
+                    <label for="edit-local">Local</label>
+                    <input type="text" id="edit-local" placeholder="Local" title="Local">
+
+                    <label for="edit-cargahoraria">Carga Horária</label>
+                    <input type="text" id="edit-cargahoraria" placeholder="Carga Horária" title="Carga Horária">
+
+                    <label for="edit-nivel">Nível</label>
+                    <input type="text" id="edit-nivel" placeholder="Nível" title="Nível">
+
+                    <label for="edit-prazocandidatura">Prazo para Candidatura</label>
+                    <input type="date" id="edit-prazocandidatura" title="Prazo para Candidatura">
+
+                    <label for="edit-gestorresponsavel">Gestor Responsável</label>
+                    <input type="text" id="edit-gestorresponsavel" placeholder="Gestor Responsável" title="Gestor Responsável">
+
+                    <label for="edit-tags">Tags (separadas por vírgula)</label>
+                    <input type="text" id="edit-tags" placeholder="ex.: JavaScript, Remoto" title="Tags (separadas por vírgula)">
+
+                    <label for="edit-situacao">Situação</label>
+                    <select id="edit-situacao" title="Situação">
+                        <option value="true">Ativa</option>
+                        <option value="false">Inativa</option>
+                    </select>
+
+                    <button type="submit">Salvar Alterações</button>
+                </form>
+            </section>
+        </div>
+
+        <!-- Modal: visualização de vaga -->
+        <div id="vacancy-view-modal" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true">
+            <section class="vacancy-form-section modal-content" role="document">
+                <div class="modal-header">
+                    <h2>Detalhes da Vaga</h2>
+                    <button id="close-vacancy-view-modal" class="modal-close" aria-label="Fechar">×</button>
+                </div>
+                <form id="vacancy-view-form">
+                    <label for="view-titulo">Título da Vaga</label>
+                    <input type="text" id="view-titulo" readonly title="Título da Vaga">
+
+                    <label for="view-departamento">Departamento</label>
+                    <input type="text" id="view-departamento" readonly title="Departamento">
+
+                    <label for="view-descricao">Descrição</label>
+                    <textarea id="view-descricao" readonly title="Descrição"></textarea>
+
+                    <label for="view-requisitos">Requisitos</label>
+                    <textarea id="view-requisitos" readonly title="Requisitos"></textarea>
+
+                    <label for="view-diferenciais">Diferenciais</label>
+                    <textarea id="view-diferenciais" readonly title="Diferenciais"></textarea>
+
+                    <label for="view-local">Local</label>
+                    <input type="text" id="view-local" readonly title="Local">
+
+                    <label for="view-cargahoraria">Carga Horária</label>
+                    <input type="text" id="view-cargahoraria" readonly title="Carga Horária">
+
+                    <label for="view-nivel">Nível</label>
+                    <input type="text" id="view-nivel" readonly title="Nível">
+
+                    <label for="view-prazocandidatura">Prazo para Candidatura</label>
+                    <input type="text" id="view-prazocandidatura" readonly title="Prazo para Candidatura">
+
+                    <label for="view-gestorresponsavel">Gestor Responsável</label>
+                    <input type="text" id="view-gestorresponsavel" readonly title="Gestor Responsável">
+
+                    <label for="view-tags">Tags</label>
+                    <input type="text" id="view-tags" readonly title="Tags">
+
+                    <label for="view-situacao">Situação</label>
+                    <input type="text" id="view-situacao" readonly title="Situação">
                 </form>
             </section>
         </div>

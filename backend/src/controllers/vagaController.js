@@ -10,6 +10,17 @@ module.exports = {
       return res.status(500).json({ message: 'Erro interno ao listar vagas.' });
     }
   },
+  async show(req, res) {
+    try {
+      const { id } = req.params;
+      const vaga = await vagaService.getById(id);
+      if (!vaga) return res.status(404).json({ message: 'Vaga não encontrada.' });
+      return res.status(200).json({ vaga });
+    } catch (err) {
+      console.error('Erro ao obter vaga:', err);
+      return res.status(500).json({ message: 'Erro interno ao obter vaga.' });
+    }
+  },
   async register(req, res) {
     try {
       const created = await vagaService.register(req.body);
@@ -23,6 +34,28 @@ module.exports = {
         return res.status(err.status).json({ message: err.message });
       }
       return res.status(500).json({ message: 'Erro interno ao criar vaga.' });
+    }
+  },
+  async update(req, res) {
+    try {
+      const { id } = req.params;
+      const updated = await vagaService.update(id, req.body);
+      return res.status(200).json({ mensagem: 'Vaga atualizada com sucesso.', vaga: updated });
+    } catch (err) {
+      console.error('Erro ao atualizar vaga:', err);
+      if (err.status) return res.status(err.status).json({ message: err.message });
+      return res.status(500).json({ message: 'Erro interno ao atualizar vaga.' });
+    }
+  },
+  async remove(req, res) {
+    try {
+      const { id } = req.params;
+      await vagaService.remove(id);
+      return res.status(204).send();
+    } catch (err) {
+      console.error('Erro ao remover vaga:', err);
+      if (err.status) return res.status(err.status).json({ message: err.message });
+      return res.status(500).json({ message: 'Erro interno ao remover vaga.' });
     }
   },
 };

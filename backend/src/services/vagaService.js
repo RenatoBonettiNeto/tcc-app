@@ -2,6 +2,30 @@ const { Vaga } = require('../config/database');
 const { Op } = require('sequelize');
 
 module.exports = {
+  async listAtivas() {
+    const registros = await Vaga.findAll({
+      where: { situacao: true },
+      order: [['criadoEm', 'DESC']],
+      attributes: [
+        'id_vaga',
+        'titulo',
+        'descricao',
+        'departamento',
+        'requisitos',
+        'diferenciais',
+        'local',
+        'cargahoraria',
+        'nivel',
+        'prazocandidatura',
+        'gestorresponsavel',
+        'tags',
+        'situacao',
+        'criadoEm',
+        'atualizadoEm',
+      ],
+    });
+    return registros;
+  },
   async register(data) {
     const {
       titulo,
@@ -55,4 +79,3 @@ module.exports = {
     return registro;
   },
 };
-

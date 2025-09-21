@@ -11,5 +11,10 @@ router.post(
   vagaController.register
 );
 
-module.exports = router;
+router.get(
+  '/',
+   authMiddleware, 
+   vagaController.list
+);
 
+module.exports = router;

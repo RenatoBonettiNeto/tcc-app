@@ -6,6 +6,7 @@ document.addEventListener('DOMContentLoaded', function(){
     const modal = document.getElementById('vacancy-modal');
     const openBtn = document.getElementById('open-vacancy-modal');
     const closeBtn = document.getElementById('close-vacancy-modal');
+    const tableBody = document.querySelector('#vacancy-table tbody');
 
     const openModal = () => {
       if (!modal) return;
@@ -34,6 +35,48 @@ document.addEventListener('DOMContentLoaded', function(){
         if (e.key === 'Escape' && modal.classList.contains('open')) closeModal();
       });
     }
+
+    const truncate = (text, max = 120) => {
+      if (!text) return '';
+      return text.length > max ? text.slice(0, max - 1) + '…' : text;
+    };
+
+    async function loadVagas() {
+      if (!tableBody) return;
+      tableBody.innerHTML = '<tr><td colspan="4">Carregando...</td></tr>';
+      try {
+        const res = await apiFetch('/vagas');
+        if (!res.ok) throw new Error('Falha ao buscar vagas');
+        const data = await res.json();
+        const vagas = Array.isArray(data?.vagas) ? data.vagas : [];
+        if (vagas.length === 0) {
+          tableBody.innerHTML = '<tr><td colspan="4">Nenhuma vaga encontrada.</td></tr>';
+          return;
+        }
+        const rows = vagas.map(v => {
+          const titulo = v.titulo ?? '';
+          const departamento = v.departamento ?? '';
+          const descricao = truncate(v.descricao ?? '', 160);
+          return `
+            <tr>
+              <td data-label="Título">${titulo}</td>
+              <td data-label="Departamento">${departamento}</td>
+              <td data-label="Descrição">${descricao}</td>
+              <td data-label="Ações">
+                <button class="action-btn" data-id="${v.id_vaga ?? ''}" disabled>Editar</button>
+                <button class="action-btn danger" data-id="${v.id_vaga ?? ''}" disabled>Excluir</button>
+              </td>
+            </tr>`;
+        }).join('');
+        tableBody.innerHTML = rows;
+      } catch (err) {
+        console.error(err);
+        tableBody.innerHTML = '<tr><td colspan="4">Erro ao carregar vagas.</td></tr>';
+        mensagem('erro', 'Não foi possível carregar as vagas.');
+      }
+    }
+    
+    loadVagas();
 
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
@@ -95,6 +138,7 @@ document.addEventListener('DOMContentLoaded', function(){
             mensagem('sucesso', 'Vaga registrada com sucesso!');
             form.reset();
             closeModal();
+            loadVagas();
         } else if(response.status === 409 && data && data.message){
             mensagem('alerta', data.message);
         } else {

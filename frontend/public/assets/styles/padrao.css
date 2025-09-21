@@ -1,5 +1,5 @@
 #mensagem {
-    z-index: 1000;
+    z-index: 1100;
     display: none;
     position: fixed;
     right: 5%;
@@ -20,4 +20,5 @@
     color: #222;
     letter-spacing: 0.5px;
     box-sizing: border-box;
+    pointer-events: none;
 }

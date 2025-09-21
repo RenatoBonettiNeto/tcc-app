@@ -3,6 +3,37 @@ import { apiFetch } from "./api/apiFetch.js";
 
 document.addEventListener('DOMContentLoaded', function(){
     const form = document.getElementById('vacancy-form');
+    const modal = document.getElementById('vacancy-modal');
+    const openBtn = document.getElementById('open-vacancy-modal');
+    const closeBtn = document.getElementById('close-vacancy-modal');
+
+    const openModal = () => {
+      if (!modal) return;
+      modal.classList.add('open');
+      document.body.classList.add('modal-open');
+      // Foca no primeiro campo para acessibilidade
+      const firstInput = modal.querySelector('#titulo');
+      if (firstInput) {
+        setTimeout(() => firstInput.focus(), 50);
+      }
+    };
+
+    const closeModal = () => {
+      if (!modal) return;
+      modal.classList.remove('open');
+      document.body.classList.remove('modal-open');
+    };
+
+    if (openBtn) openBtn.addEventListener('click', openModal);
+    if (closeBtn) closeBtn.addEventListener('click', closeModal);
+    if (modal) {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modal.classList.contains('open')) closeModal();
+      });
+    }
 
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
@@ -63,6 +94,7 @@ document.addEventListener('DOMContentLoaded', function(){
         if(response.ok){
             mensagem('sucesso', 'Vaga registrada com sucesso!');
             form.reset();
+            closeModal();
         } else if(response.status === 409 && data && data.message){
             mensagem('alerta', data.message);
         } else {

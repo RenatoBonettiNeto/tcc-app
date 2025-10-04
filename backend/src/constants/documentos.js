@@ -1,0 +1,118 @@
+﻿const path = require('path');
+
+const DOCUMENT_TYPE_CONFIG = {
+  curriculo: {
+    label: 'Curriculo',
+    allowedExtensions: ['.pdf', '.doc', '.docx'],
+    allowedMimeTypes: [
+      'application/pdf',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    ],
+    allowPrincipal: true
+  },
+  certificado: {
+    label: 'Certificado',
+    allowedExtensions: ['.pdf', '.png', '.jpg', '.jpeg'],
+    allowedMimeTypes: ['application/pdf', 'image/png', 'image/jpeg']
+  },
+  diploma: {
+    label: 'Diploma',
+    allowedExtensions: ['.pdf', '.png', '.jpg', '.jpeg'],
+    allowedMimeTypes: ['application/pdf', 'image/png', 'image/jpeg']
+  },
+  comprovante_curso: {
+    label: 'Comprovante de curso',
+    allowedExtensions: ['.pdf'],
+    allowedMimeTypes: ['application/pdf']
+  },
+  portfolio: {
+    label: 'Portfolio',
+    allowedExtensions: ['.pdf', '.zip'],
+    allowedMimeTypes: ['application/pdf', 'application/zip', 'application/x-zip-compressed']
+  },
+  carta_apresentacao: {
+    label: 'Carta de apresentacao',
+    allowedExtensions: ['.pdf'],
+    allowedMimeTypes: ['application/pdf']
+  },
+  comprovante_idioma: {
+    label: 'Comprovante de idioma',
+    allowedExtensions: ['.pdf'],
+    allowedMimeTypes: ['application/pdf']
+  },
+  certificacao_tecnica: {
+    label: 'Certificacao tecnica',
+    allowedExtensions: ['.pdf'],
+    allowedMimeTypes: ['application/pdf']
+  },
+  laudo_pcd: {
+    label: 'Laudo PCD',
+    allowedExtensions: ['.pdf'],
+    allowedMimeTypes: ['application/pdf']
+  },
+  documento_legal: {
+    label: 'Documento legal',
+    allowedExtensions: ['.pdf'],
+    allowedMimeTypes: ['application/pdf']
+  },
+  outro: {
+    label: 'Outro',
+    allowedExtensions: ['.pdf'],
+    allowedMimeTypes: ['application/pdf']
+  }
+};
+
+const MAX_FILE_SIZE_MB = 10;
+const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+const MAX_FILES_PER_USER = 20;
+const DEFAULT_STATUS = 'enviado';
+const BLOCKED_EXTENSIONS = new Set(['.exe', '.bat', '.cmd', '.sh', '.js', '.msi', '.com']);
+
+const ALL_ALLOWED_EXTENSIONS = new Set(
+  Object.values(DOCUMENT_TYPE_CONFIG)
+    .flatMap(cfg => cfg.allowedExtensions)
+);
+
+const ALL_ALLOWED_MIME_TYPES = new Set(
+  Object.values(DOCUMENT_TYPE_CONFIG)
+    .flatMap(cfg => cfg.allowedMimeTypes)
+);
+
+function sanitizeTipo(tipo) {
+  const key = String(tipo || '').toLowerCase();
+  return DOCUMENT_TYPE_CONFIG[key] ? key : 'curriculo';
+}
+
+function isExtensionAllowed(tipo, extname) {
+  const normalized = extname ? extname.toLowerCase() : '';
+  if (BLOCKED_EXTENSIONS.has(normalized)) return false;
+  const key = sanitizeTipo(tipo);
+  return DOCUMENT_TYPE_CONFIG[key].allowedExtensions.includes(normalized);
+}
+
+function isMimeTypeAllowed(tipo, mimetype) {
+  const key = sanitizeTipo(tipo);
+  return DOCUMENT_TYPE_CONFIG[key].allowedMimeTypes.includes(mimetype);
+}
+
+function formatFileName(tipo, userId, originalName) {
+  const ext = path.extname(originalName).toLowerCase();
+  const timestamp = Date.now();
+  return `${sanitizeTipo(tipo)}_${userId}_${timestamp}${ext}`;
+}
+
+module.exports = {
+  DOCUMENT_TYPE_CONFIG,
+  MAX_FILE_SIZE_MB,
+  MAX_FILE_SIZE_BYTES,
+  MAX_FILES_PER_USER,
+  DEFAULT_STATUS,
+  sanitizeTipo,
+  isExtensionAllowed,
+  isMimeTypeAllowed,
+  BLOCKED_EXTENSIONS,
+  ALL_ALLOWED_EXTENSIONS,
+  ALL_ALLOWED_MIME_TYPES,
+  formatFileName
+};

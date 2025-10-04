@@ -1,51 +1,47 @@
-const { DataTypes } = require('sequelize');
+﻿const { DataTypes } = require('sequelize');
 
 module.exports = (sequelize, DataTypes) => {
-const Vaga = sequelize.define('vaga', {
+  const Vaga = sequelize.define('vaga', {
     id_vaga: {
       type: DataTypes.INTEGER,
       autoIncrement: true,
-      primaryKey: true,
+      primaryKey: true
     },
     titulo: {
-        type: DataTypes.STRING,
-        allowNull: false
+      type: DataTypes.STRING,
+      allowNull: false
     },
     descricao: {
-        type: DataTypes.TEXT,
-        allowNull: false
+      type: DataTypes.TEXT,
+      allowNull: false
     },
     departamento: {
-        type: DataTypes.STRING,
-        allowNull: false
+      type: DataTypes.STRING,
+      allowNull: false
     },
     requisitos: {
-        type: DataTypes.TEXT,
-        allowNull: true
+      type: DataTypes.TEXT,
+      allowNull: true
     },
     diferenciais: {
-        type: DataTypes.TEXT,
-        allowNull: true
+      type: DataTypes.TEXT,
+      allowNull: true
     },
     local: {
-        type: DataTypes.STRING,
-        allowNull: true
+      type: DataTypes.STRING,
+      allowNull: true
     },
     cargahoraria: {
-        type: DataTypes.STRING,
-        allowNull: true
+      type: DataTypes.STRING,
+      allowNull: true
     },
     nivel: {
-        type: DataTypes.STRING,
-        allowNull: true
+      type: DataTypes.STRING,
+      allowNull: true
     },
     prazocandidatura: {
-        type: DataTypes.DATE,
-        allowNull: true
-    },
-    nivel: {
-        type: DataTypes.STRING,
-        allowNull: true
+      type: DataTypes.DATE,
+      allowNull: true
     },
     gestorresponsavel: {
       type: DataTypes.STRING,
@@ -56,25 +52,25 @@ const Vaga = sequelize.define('vaga', {
       allowNull: true
     },
     situacao: {
-        type: DataTypes.BOOLEAN,
-        toDefaultValue:true
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true
     },
     criadoEm: {
       type: DataTypes.DATE,
       allowNull: false,
-      defaultValue: DataTypes.NOW,
+      defaultValue: DataTypes.NOW
     },
     atualizadoEm: {
       type: DataTypes.DATE,
       allowNull: false,
-      defaultValue: DataTypes.NOW,
-    },
-
-}, {
+      defaultValue: DataTypes.NOW
+    }
+  }, {
     tableName: 'vagas',
     schema: 'public',
-    timestamps: false,
-});
+    timestamps: false
+  });
 
   return Vaga;
 };

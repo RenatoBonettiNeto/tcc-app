@@ -1,17 +1,16 @@
-const usuarioService = require('../services/usuarioService');
+﻿const usuarioService = require('../services/usuarioService');
 
 module.exports = {
   async register(req, res) {
     try {
-      console.log('Body recebido:', req.body);
       const usuario = await usuarioService.register(req.body);
-      res.status(201).json(usuario);
+      res.status(201).json({ usuario });
     } catch (error) {
-      console.error('Erro ao cadastrar usuário:', error);
+      console.error('Erro ao cadastrar usuario:', error);
       if (error.status === 409) {
         return res.status(409).json({ message: error.message });
       }
-      res.status(500).json({ message: 'Erro ao cadastrar usuário.' });
+      res.status(500).json({ message: 'Erro ao cadastrar usuario.' });
     }
   },
 
@@ -28,38 +27,45 @@ module.exports = {
 
   async alterUser(req, res) {
     try {
-      const { nome, email, senha } = req.body;
+      const { nome, email, senha, telefone } = req.body;
       const id_usuario = req.user.id;
 
       const usuarioAtualizado = await usuarioService.alterUser({
         id_usuario,
         nome,
         email,
-        senha
+        senha,
+        telefone
       });
 
       res.status(200).json(usuarioAtualizado);
     } catch (error) {
-      console.error('Erro ao alterar usuário:', error);
-      res.status(error.status || 500).json({ 
-        error: error.message || 'Erro interno do servidor.',
+      console.error('Erro ao alterar usuario:', error);
+      res.status(error.status || 500).json({
+        error: error.message || 'Erro interno do servidor.'
       });
     }
   },
-  
+
   async me(req, res) {
     try {
-      if (!req.user) {
-        return res.status(401).json({ message: 'Não autenticado.' });
+      const id = req.user?.id;
+      if (!id) {
+        return res.status(401).json({ message: 'Nao autenticado.' });
       }
-      res.json({ usuario: req.user });
+      const usuario = await usuarioService.getById(id);
+      if (!usuario) {
+        return res.status(404).json({ message: 'Usuario nao encontrado.' });
+      }
+      res.json({ usuario });
     } catch (error) {
-      res.status(500).json({ message: 'Erro ao buscar usuário logado.' });
+      console.error('Erro ao buscar usuario logado:', error);
+      res.status(500).json({ message: 'Erro ao buscar usuario logado.' });
     }
   },
 
-  async logout(req, res){
+  async logout(req, res) {
     res.clearCookie('token', { httpOnly: true, secure: false, sameSite: 'lax' });
     res.json({ mensagem: 'Logout realizado com sucesso.' });
-  },
+  }
 };

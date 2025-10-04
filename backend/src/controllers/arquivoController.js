@@ -1,15 +1,54 @@
+﻿const fs = require('fs/promises');
 const arquivoService = require('../services/arquivoService');
+const {
+  MAX_FILES_PER_USER,
+  sanitizeTipo
+} = require('../constants/documentos');
+
+async function safeRemoveUploadedFile(file) {
+  if (file?.path) {
+    await fs.unlink(file.path).catch(() => {});
+  }
+}
+
+function buildDownloadUrl(req, id) {
+  return `${req.protocol}://${req.get('host')}/api/arquivos/${id}/download`;
+}
 
 module.exports = {
   async uploadCurriculo(req, res) {
     try {
       if (!req.file) {
-        return res.status(400).json({ error: 'Arquivo é obrigatório.' });
+        return res.status(400).json({ error: 'Arquivo obrigatorio.' });
       }
+
       const userId = req.user.id;
-      const tipo = (req.body?.tipo || 'curriculo').toLowerCase();
+      const tipo = sanitizeTipo(req.body?.tipo);
+      const originalName = req.file.originalname || '';
+
+      if (originalName.length > 255) {
+        await safeRemoveUploadedFile(req.file);
+        return res.status(400).json({ error: 'Nome de arquivo muito longo.' });
+      }
+
+      const total = await arquivoService.countByUser(userId);
+      if (total >= MAX_FILES_PER_USER) {
+        await safeRemoveUploadedFile(req.file);
+        return res.status(400).json({ error: 'Limite de arquivos atingido (20).' });
+      }
+
+      const duplicado = await arquivoService.findByName({
+        userId,
+        nome_original: originalName,
+        tipo
+      });
+      if (duplicado) {
+        await safeRemoveUploadedFile(req.file);
+        return res.status(409).json({ error: 'Arquivo com mesmo nome ja enviado para este tipo.' });
+      }
+
       const registro = await arquivoService.upload({ userId, file: req.file, tipo });
-      res.status(201).json({
+      return res.status(201).json({
         mensagem: 'Arquivo enviado com sucesso.',
         arquivo: {
           id: registro.id_arquivo,
@@ -17,13 +56,19 @@ module.exports = {
           mime_type: registro.mime_type,
           tamanho_bytes: registro.tamanho_bytes,
           tipo: registro.tipo,
+          status: registro.status,
+          is_principal: registro.is_principal,
           criadoEm: registro.criadoEm
         },
-        downloadUrl: `${req.protocol}://${req.get('host')}/api/arquivos/${registro.id_arquivo}/download`
+        downloadUrl: buildDownloadUrl(req, registro.id_arquivo)
       });
     } catch (err) {
       console.error('Erro upload:', err);
-      res.status(400).json({ error: err.message || 'Falha no upload.' });
+      if (req.file) {
+        await safeRemoveUploadedFile(req.file);
+      }
+      const status = err.status || 400;
+      res.status(status).json({ error: err.message || 'Falha no upload.' });
     }
   },
 
@@ -31,14 +76,18 @@ module.exports = {
     try {
       const userId = req.user.id;
       const itens = await arquivoService.listByUser(userId);
-      res.json(itens.map(a => ({
+      const payload = itens.map(a => ({
         id: a.id_arquivo,
         nome_original: a.nome_original,
         mime_type: a.mime_type,
         tamanho_bytes: a.tamanho_bytes,
         tipo: a.tipo,
-        criadoEm: a.criadoEm
-      })));
+        status: a.status,
+        is_principal: a.is_principal,
+        criadoEm: a.criadoEm,
+        downloadUrl: buildDownloadUrl(req, a.id_arquivo)
+      }));
+      res.json(payload);
     } catch (err) {
       console.error('Erro listagem:', err);
       res.status(500).json({ error: 'Falha ao listar arquivos.' });
@@ -50,11 +99,89 @@ module.exports = {
       const userId = req.user.id;
       const id = Number(req.params.id);
       const item = await arquivoService.getByIdOwned(id, userId);
-      if (!item) return res.status(404).json({ error: 'Arquivo não encontrado.' });
+      if (!item) return res.status(404).json({ error: 'Arquivo nao encontrado.' });
       return res.download(item.caminho, item.nome_original);
     } catch (err) {
       console.error('Erro download:', err);
       res.status(500).json({ error: 'Falha ao baixar arquivo.' });
+    }
+  },
+
+  async definirPrincipal(req, res) {
+    try {
+      const userId = req.user.id;
+      const id = Number(req.params.id);
+      const atualizado = await arquivoService.setPrincipal({ id_arquivo: id, userId });
+      if (!atualizado) {
+        return res.status(404).json({ error: 'Arquivo nao encontrado.' });
+      }
+      return res.json({
+        mensagem: 'Curriculo marcado como principal.',
+        arquivo: {
+          id: atualizado.id_arquivo,
+          is_principal: atualizado.is_principal
+        }
+      });
+    } catch (err) {
+      console.error('Erro definir principal:', err);
+      res.status(err.status || 500).json({ error: err.message || 'Falha ao definir principal.' });
+    }
+  },
+
+  async renomear(req, res) {
+    try {
+      const userId = req.user.id;
+      const id = Number(req.params.id);
+      const { nome } = req.body || {};
+
+      if (!nome || typeof nome !== 'string') {
+        return res.status(400).json({ error: 'Novo nome obrigatorio.' });
+      }
+
+      if (nome.length > 255) {
+        return res.status(400).json({ error: 'Nome muito longo. Limite de 255 caracteres.' });
+      }
+
+      const arquivoAtual = await arquivoService.getByIdOwned(id, userId);
+      if (!arquivoAtual) {
+        return res.status(404).json({ error: 'Arquivo nao encontrado.' });
+      }
+
+      const duplicado = await arquivoService.findByName({
+        userId,
+        nome_original: nome,
+        tipo: arquivoAtual.tipo
+      });
+      if (duplicado && duplicado.id_arquivo !== id) {
+        return res.status(409).json({ error: 'Ja existe arquivo com este nome para o mesmo tipo.' });
+      }
+
+      const atualizado = await arquivoService.rename({ id_arquivo: id, userId, novoNome: nome });
+      return res.json({
+        mensagem: 'Arquivo renomeado com sucesso.',
+        arquivo: {
+          id: atualizado.id_arquivo,
+          nome_original: atualizado.nome_original
+        }
+      });
+    } catch (err) {
+      console.error('Erro renomear:', err);
+      res.status(500).json({ error: 'Falha ao renomear arquivo.' });
+    }
+  },
+
+  async remover(req, res) {
+    try {
+      const userId = req.user.id;
+      const id = Number(req.params.id);
+      const removido = await arquivoService.remove({ id_arquivo: id, userId });
+      if (!removido) {
+        return res.status(404).json({ error: 'Arquivo nao encontrado.' });
+      }
+      return res.status(204).send();
+    } catch (err) {
+      console.error('Erro remover:', err);
+      res.status(500).json({ error: 'Falha ao excluir arquivo.' });
     }
   }
 };

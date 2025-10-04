@@ -1,10 +1,20 @@
-const bcrypt = require('bcrypt');
+﻿const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { Usuarios } = require('../config/database');
 const { Op } = require('sequelize');
 
+function buildUsuarioPayload(usuario) {
+  return {
+    id: usuario.id_usuario,
+    nome: usuario.nome,
+    email: usuario.email,
+    telefone: usuario.telefone,
+    curriculo_principal_id: usuario.curriculo_principal_id
+  };
+}
+
 module.exports = {
-  async register({ nome, email, senha }) {
+  async register({ nome, email, senha, tipo }) {
     const existeUsuario = await Usuarios.findOne({
       where: {
         [Op.or]: [
@@ -15,7 +25,7 @@ module.exports = {
     });
 
     if (existeUsuario) {
-      const err = new Error('Nome de usuário ou e-mail já cadastrado.');
+      const err = new Error('Nome de usuario ou e-mail ja cadastrado.');
       err.status = 409;
       throw err;
     }
@@ -26,11 +36,14 @@ module.exports = {
       nome,
       email,
       senha: hashSenhaUsuario,
-      tipo: 'R',
-      situacao: 'S'
+      telefone: null,
+      tipo: tipo || 'C',
+      situacao: 'S',
+      criadoEm: new Date(),
+      atualizadoEm: new Date()
     });
 
-    return usuario;
+    return buildUsuarioPayload(usuario);
   },
 
   async login({ login, senha }) {
@@ -44,7 +57,7 @@ module.exports = {
     });
 
     if (!usuario) {
-      const err = new Error('Usuário não encontrado.');
+      const err = new Error('Usuario nao encontrado.');
       err.status = 401;
       throw err;
     }
@@ -52,42 +65,40 @@ module.exports = {
     const senhaCorreta = await bcrypt.compare(senha, usuario.senha);
 
     if (!senhaCorreta) {
-      const err = new Error('Usuário ou senha inválidos.');
+      const err = new Error('Usuario ou senha invalidos.');
       err.status = 401;
       throw err;
     }
 
-    const token = jwt.sign(
-      { id: usuario.id_usuario, nome: usuario.nome, email: usuario.email },
-      process.env.JWT_SECRET,
-      { expiresIn: '1h' }
-    );
+    const payload = buildUsuarioPayload(usuario);
+    const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '1h' });
 
-    return { usuario, token };
+    return { usuario: payload, token };
   },
 
-  async alterUser({ id_usuario, nome, email, senha}) {
+  async alterUser({ id_usuario, nome, email, senha, telefone }) {
     const usuario = await Usuarios.findByPk(id_usuario);
 
-    if (!usuario){
-      const err = new Error('Usuario não encontrado');
+    if (!usuario) {
+      const err = new Error('Usuario nao encontrado.');
       err.status = 404;
       throw err;
     }
 
-    if (nome || email) {
+    const condicoesOr = [];
+    if (nome) condicoesOr.push({ nome });
+    if (email) condicoesOr.push({ email });
+
+    if (condicoesOr.length > 0) {
       const existeUsuario = await Usuarios.findOne({
         where: {
-        [Op.or]: [
-          nomeu ? {nome} : null,
-          email ? { email} : null
-        ],
-        id_usuario: { [Op.ne]: id_usuario }
+          [Op.or]: condicoesOr,
+          id_usuario: { [Op.ne]: id_usuario }
         }
       });
 
       if (existeUsuario) {
-        const err = new Error('Nome de usuário ou e-mail já estão em uso.');
+        const err = new Error('Nome de usuario ou e-mail ja estao em uso.');
         err.status = 409;
         throw err;
       }
@@ -95,20 +106,23 @@ module.exports = {
 
     if (nome) usuario.nome = nome;
     if (email) usuario.email = email;
+    if (telefone !== undefined) usuario.telefone = telefone;
     if (senha) {
       const hashSenha = await bcrypt.hash(senha, 10);
       usuario.senha = hashSenha;
     }
 
+    usuario.atualizadoEm = new Date();
     await usuario.save();
 
     return {
-      mensagem: 'Usuário atualizado com sucesso.',
-      usuario: {
-        id: usuario.id_usuario,
-        nome: usuario.nome,
-        email: usuario.email
-      }
+      mensagem: 'Usuario atualizado com sucesso.',
+      usuario: buildUsuarioPayload(usuario)
     };
+  },
+
+  async getById(id_usuario) {
+    const usuario = await Usuarios.findByPk(id_usuario);
+    return usuario ? buildUsuarioPayload(usuario) : null;
   }
 };

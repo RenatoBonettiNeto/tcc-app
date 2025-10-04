@@ -1,30 +1,98 @@
-<html>
-  <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="../assets/styles/profile.css">
-    <link rel="stylesheet" href="../assets/styles/padrao.css">
-    <title>Perfil</title>
-  </head>
-  <body>
-    <div id="conteudo">
-      <div id="mensagem" style="display:none;"></div>
-      <h1>Meu Perfil</h1>
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="../assets/styles/padrao.css">
+  <link rel="stylesheet" href="../assets/styles/header.css">
+  <link rel="stylesheet" href="../assets/styles/profile.css">
+  <title>Meus Documentos</title>
+</head>
+<body>
+  <div id="mensagem" style="display:none;"></div>
+  <main class="profile-container">
+    <section class="profile-intro">
+      <h1>Meus Documentos</h1>
+      <p>Gerencie curriculos e certificados para candidaturas internas. Escolha um curriculo principal para usar no envio rapido das vagas.</p>
+    </section>
 
-      <section id="upload-sec">
-        <h2>Enviar currículo</h2>
-        <form id="upload-form">
-          <input type="file" id="curriculo" name="arquivo" accept=".pdf,.doc,.docx" />
-          <button type="submit">Enviar</button>
-        </form>
-      </section>
+    <section class="profile-contact" aria-labelledby="contatos-title">
+      <div class="section-header">
+        <h2 id="contatos-title">Dados de contato</h2>
+        <span class="section-hint">Atualize nome, e-mail e telefone antes de candidatar-se.</span>
+      </div>
+      <form id="contact-form" novalidate>
+        <div class="field-group">
+          <label for="contact-name">Nome completo</label>
+          <input type="text" id="contact-name" name="nome" maxlength="80" autocomplete="name" required>
+        </div>
+        <div class="field-group">
+          <label for="contact-email">E-mail</label>
+          <input type="email" id="contact-email" name="email" maxlength="120" autocomplete="email" required>
+        </div>
+        <div class="field-group">
+          <label for="contact-phone">Telefone</label>
+          <input type="tel" id="contact-phone" name="telefone" maxlength="20" autocomplete="tel" placeholder="(00) 00000-0000">
+        </div>
+        <button type="submit" class="btn-primary">Salvar</button>
+      </form>
+    </section>
 
-      <section id="lista-sec">
-        <h2>Meus arquivos</h2>
-        <ul id="arquivos-lista"></ul>
-      </section>
-    </div>
+    <section class="profile-upload" aria-labelledby="upload-title">
+      <div class="section-header">
+        <h2 id="upload-title">Upload de documentos</h2>
+        <span class="section-hint">Arraste seus arquivos aqui ou clique para selecionar.</span>
+      </div>
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Arraste arquivos ou clique para selecionar">
+        <p class="dropzone-title">Solte arquivos aqui</p>
+        <p class="dropzone-subtitle">ou</p>
+        <button type="button" id="select-files" class="btn-outline">Selecionar arquivos</button>
+        <input type="file" id="file-input" hidden multiple>
+      </div>
+      <div class="upload-controls">
+        <label for="document-type">Tipo de documento</label>
+        <select id="document-type" aria-describedby="upload-guidelines">
+          <option value="curriculo">Curriculo (PDF, DOC, DOCX)</option>
+          <option value="certificado">Certificado (PDF, PNG, JPG)</option>
+          <option value="diploma">Diploma ou historico</option>
+          <option value="comprovante_curso">Comprovante de curso online</option>
+          <option value="portfolio">Portfolio (PDF ou ZIP leve)</option>
+          <option value="carta_apresentacao">Carta de apresentacao</option>
+          <option value="comprovante_idioma">Comprovante de idioma</option>
+          <option value="certificacao_tecnica">Certificacao tecnica</option>
+          <option value="laudo_pcd">Laudo PCD</option>
+          <option value="documento_legal">Documento legal</option>
+          <option value="outro">Outro (PDF)</option>
+        </select>
+        <p id="upload-guidelines" class="upload-guidelines">Formatos permitidos: PDF, DOC, DOCX, PNG, JPG, ZIP. Tamanho maximo de 10 MB por arquivo. Limite total de 20 arquivos por candidato.</p>
+      </div>
+    </section>
 
-    <script type="module" src="../assets/scripts/profile.js"></script>
-  </body>
+    <section class="profile-list" aria-labelledby="lista-title">
+      <div class="section-header">
+        <h2 id="lista-title">Documentos enviados</h2>
+        <span id="document-count" class="document-count"></span>
+      </div>
+      <div class="table-wrapper">
+        <table class="documents-table">
+          <thead>
+            <tr>
+              <th scope="col">Nome</th>
+              <th scope="col">Tipo</th>
+              <th scope="col">Tamanho</th>
+              <th scope="col">Data</th>
+              <th scope="col">Status</th>
+              <th scope="col">Acoes</th>
+            </tr>
+          </thead>
+          <tbody id="documents-table"></tbody>
+        </table>
+        <p id="empty-state" class="empty-state" hidden>Voce ainda nao enviou documentos.</p>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="../assets/scripts/header.js"></script>
+  <script type="module" src="../assets/scripts/profile.js"></script>
+</body>
 </html>

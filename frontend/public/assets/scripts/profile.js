@@ -1,64 +1,392 @@
-import { apiFetch } from './api/apiFetch.js';
+﻿import { apiFetch } from './api/apiFetch.js';
 import { mensagem } from './padrao.js';
 
-async function carregarArquivos() {
-  try {
-    const resp = await apiFetch('/arquivos/me', { method: 'GET' });
-    if (resp.status === 401) {
-      window.location.href = 'login.html';
-      return;
-    }
-    const itens = await resp.json();
-    const ul = document.getElementById('arquivos-lista');
-    ul.innerHTML = '';
-    itens.forEach(a => {
-      const li = document.createElement('li');
-      const link = document.createElement('a');
-      link.textContent = `${a.nome_original} (${Math.round(a.tamanho_bytes/1024)} KB)`;
-      link.href = `${location.origin.replace(':3000', ':8000')}/api/arquivos/${a.id}/download`;
-      link.target = '_blank';
-      li.appendChild(link);
-      ul.appendChild(li);
-    });
-  } catch (err) {
-    console.error(err);
-    mensagem('erro', 'Falha ao carregar arquivos.');
+const MAX_FILES_PER_USER = 20;
+const VIEWABLE_MIME = new Set(['application/pdf', 'image/png', 'image/jpeg']);
+const TIPO_LABEL = {
+  curriculo: 'Curriculo',
+  certificado: 'Certificado',
+  diploma: 'Diploma',
+  comprovante_curso: 'Comprovante de curso',
+  portfolio: 'Portfolio',
+  carta_apresentacao: 'Carta de apresentacao',
+  comprovante_idioma: 'Comprovante de idioma',
+  certificacao_tecnica: 'Certificacao tecnica',
+  laudo_pcd: 'Laudo PCD',
+  documento_legal: 'Documento legal',
+  outro: 'Outro'
+};
+
+let documentos = [];
+let usuario = null;
+
+function formatBytes(bytes) {
+  if (!bytes && bytes !== 0) return '-';
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb.toFixed(1)} KB`;
+  return `${(kb / 1024).toFixed(2)} MB`;
+}
+
+function formatDate(value) {
+  if (!value) return '-';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '-';
+  return date.toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+function updateDocumentCount() {
+  const count = document.getElementById('document-count');
+  if (count) {
+    count.textContent = `${documentos.length} de ${MAX_FILES_PER_USER} arquivos`; 
   }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  const form = document.getElementById('upload-form');
-  const input = document.getElementById('curriculo');
+function renderDocumentList() {
+  const tbody = document.getElementById('documents-table');
+  const emptyState = document.getElementById('empty-state');
+  if (!tbody) return;
+  tbody.innerHTML = '';
 
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!input.files || input.files.length === 0) {
-      mensagem('alerta', 'Selecione um arquivo.');
+  if (!documentos.length) {
+    if (emptyState) emptyState.hidden = false;
+    updateDocumentCount();
+    return;
+  }
+  if (emptyState) emptyState.hidden = true;
+
+  documentos.forEach((doc) => {
+    const tr = document.createElement('tr');
+
+    const nameTd = document.createElement('td');
+    const nameContainer = document.createElement('div');
+    nameContainer.classList.add('name-cell');
+    const nameSpan = document.createElement('span');
+    nameSpan.textContent = doc.nome_original;
+    nameContainer.appendChild(nameSpan);
+    if (doc.is_principal) {
+      const badge = document.createElement('span');
+      badge.className = 'badge-principal';
+      badge.textContent = 'Principal';
+      nameContainer.appendChild(badge);
+    }
+    nameTd.appendChild(nameContainer);
+    tr.appendChild(nameTd);
+
+    const tipoTd = document.createElement('td');
+    tipoTd.textContent = TIPO_LABEL[doc.tipo] || doc.tipo;
+    tr.appendChild(tipoTd);
+
+    const tamanhoTd = document.createElement('td');
+    tamanhoTd.textContent = formatBytes(doc.tamanho_bytes);
+    tr.appendChild(tamanhoTd);
+
+    const dataTd = document.createElement('td');
+    dataTd.textContent = formatDate(doc.criadoEm);
+    tr.appendChild(dataTd);
+
+    const statusTd = document.createElement('td');
+    statusTd.textContent = doc.status || 'Enviado';
+    tr.appendChild(statusTd);
+
+    const actionTd = document.createElement('td');
+    const actionList = document.createElement('div');
+    actionList.className = 'action-list';
+
+    const viewBtn = document.createElement('button');
+    viewBtn.className = 'action-button';
+    viewBtn.type = 'button';
+    viewBtn.textContent = 'Ver';
+    viewBtn.setAttribute('aria-label', `Visualizar ${doc.nome_original}`);
+    viewBtn.addEventListener('click', () => {
+      window.open(doc.downloadUrl, '_blank', 'noopener');
+    });
+    actionList.appendChild(viewBtn);
+
+    const downloadBtn = document.createElement('button');
+    downloadBtn.className = 'action-button';
+    downloadBtn.type = 'button';
+    downloadBtn.textContent = 'Baixar';
+    downloadBtn.setAttribute('aria-label', `Baixar ${doc.nome_original}`);
+    downloadBtn.addEventListener('click', () => {
+      const link = document.createElement('a');
+      link.href = doc.downloadUrl;
+      link.download = doc.nome_original;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    });
+    actionList.appendChild(downloadBtn);
+
+    const renameBtn = document.createElement('button');
+    renameBtn.className = 'action-button';
+    renameBtn.type = 'button';
+    renameBtn.textContent = 'Renomear';
+    renameBtn.setAttribute('aria-label', `Renomear ${doc.nome_original}`);
+    renameBtn.addEventListener('click', () => handleRename(doc));
+    actionList.appendChild(renameBtn);
+
+    if (doc.tipo === 'curriculo' && !doc.is_principal) {
+      const principalBtn = document.createElement('button');
+      principalBtn.className = 'action-button';
+      principalBtn.type = 'button';
+      principalBtn.textContent = 'Definir principal';
+      principalBtn.addEventListener('click', () => handleSetPrincipal(doc));
+      actionList.appendChild(principalBtn);
+    }
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.className = 'action-button is-danger';
+    deleteBtn.type = 'button';
+    deleteBtn.textContent = 'Excluir';
+    deleteBtn.setAttribute('aria-label', `Excluir ${doc.nome_original}`);
+    deleteBtn.addEventListener('click', () => handleDelete(doc));
+    actionList.appendChild(deleteBtn);
+
+    actionTd.appendChild(actionList);
+    tr.appendChild(actionTd);
+
+    tbody.appendChild(tr);
+  });
+
+  updateDocumentCount();
+}
+
+async function carregarDocumentos() {
+  try {
+    const resp = await apiFetch('/arquivos/me');
+    if (resp.status === 401) {
+      window.location.href = '/pages/login.html';
       return;
     }
-    const file = input.files[0];
-    const formData = new FormData();
-    formData.append('arquivo', file);
-    formData.append('tipo', 'curriculo');
+    if (!resp.ok) {
+      mensagem('erro', 'Falha ao carregar documentos.');
+      return;
+    }
+    documentos = await resp.json();
+    renderDocumentList();
+  } catch (err) {
+    console.error('Erro ao carregar documentos:', err);
+    mensagem('erro', 'Falha ao carregar documentos.');
+  }
+}
 
-    try {
-      const resp = await apiFetch('/arquivos/upload', {
-        method: 'POST',
-        body: formData
-      });
-      const data = await resp.json();
-      if (!resp.ok) {
-        mensagem('erro', data?.error || 'Falha no upload.');
-        return;
-      }
-      mensagem('sucesso', 'Arquivo enviado com sucesso.');
-      input.value = '';
-      carregarArquivos();
-    } catch (err) {
-      console.error(err);
-      mensagem('erro', 'Erro ao enviar arquivo.');
+async function carregarUsuario() {
+  try {
+    const resp = await apiFetch('/usuarios/me');
+    if (resp.status === 401) {
+      window.location.href = '/pages/login.html';
+      return;
+    }
+    if (!resp.ok) return;
+    const data = await resp.json();
+    usuario = data.usuario;
+    const nameInput = document.getElementById('contact-name');
+    const emailInput = document.getElementById('contact-email');
+    const phoneInput = document.getElementById('contact-phone');
+    if (nameInput && usuario?.nome) nameInput.value = usuario.nome;
+    if (emailInput && usuario?.email) emailInput.value = usuario.email;
+    if (phoneInput && usuario?.telefone) phoneInput.value = usuario.telefone;
+  } catch (err) {
+    console.error('Erro ao carregar usuario:', err);
+  }
+}
+
+async function handleRename(doc) {
+  const current = doc.nome_original || '';
+  const dotIndex = current.lastIndexOf('.');
+  const base = dotIndex > 0 ? current.substring(0, dotIndex) : current;
+  const ext = dotIndex > 0 ? current.substring(dotIndex) : '';
+  const novoNomeBase = window.prompt('Informe o novo nome do arquivo', base);
+  if (novoNomeBase === null) return;
+  const trimmed = novoNomeBase.trim();
+  if (!trimmed) {
+    mensagem('alerta', 'Informe um nome valido.');
+    return;
+  }
+  const finalName = trimmed.toLowerCase().endsWith(ext.toLowerCase()) ? trimmed : `${trimmed}${ext}`;
+
+  try {
+    const resp = await apiFetch(`/arquivos/${doc.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nome: finalName })
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      mensagem('erro', data?.error || 'Falha ao renomear.');
+      return;
+    }
+    mensagem('sucesso', 'Arquivo renomeado.');
+    await carregarDocumentos();
+  } catch (err) {
+    console.error('Erro ao renomear:', err);
+    mensagem('erro', 'Falha ao renomear arquivo.');
+  }
+}
+
+async function handleSetPrincipal(doc) {
+  try {
+    const resp = await apiFetch(`/arquivos/${doc.id}/principal`, { method: 'PATCH' });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      mensagem('erro', data?.error || 'Nao foi possivel definir como principal.');
+      return;
+    }
+    mensagem('sucesso', 'Curriculo marcado como principal.');
+    await Promise.all([carregarDocumentos(), carregarUsuario()]);
+  } catch (err) {
+    console.error('Erro ao definir principal:', err);
+    mensagem('erro', 'Falha ao definir documento principal.');
+  }
+}
+
+async function handleDelete(doc) {
+  const confirmar = window.confirm(`Excluir o arquivo "${doc.nome_original}"? Esta acao nao pode ser desfeita.`);
+  if (!confirmar) return;
+  try {
+    const resp = await apiFetch(`/arquivos/${doc.id}`, { method: 'DELETE' });
+    if (!resp.ok && resp.status !== 204) {
+      const data = await resp.json().catch(() => ({}));
+      mensagem('erro', data?.error || 'Falha ao excluir arquivo.');
+      return;
+    }
+    mensagem('sucesso', 'Arquivo removido.');
+    await carregarDocumentos();
+    await carregarUsuario();
+  } catch (err) {
+    console.error('Erro ao remover arquivo:', err);
+    mensagem('erro', 'Falha ao excluir arquivo.');
+  }
+}
+
+async function uploadArquivo(file, tipo) {
+  const formData = new FormData();
+  formData.append('arquivo', file);
+  formData.append('tipo', tipo);
+  const resp = await apiFetch('/arquivos/upload', {
+    method: 'POST',
+    body: formData
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    throw new Error(data?.error || 'Erro no upload.');
+  }
+  return data;
+}
+
+async function processFiles(files, tipo) {
+  if (!files.length) return;
+  const dropzone = document.getElementById('dropzone');
+  dropzone?.classList.add('is-loading');
+  try {
+    for (const file of files) {
+      await uploadArquivo(file, tipo);
+    }
+    mensagem('sucesso', files.length > 1 ? 'Arquivos enviados.' : 'Arquivo enviado.');
+    await carregarDocumentos();
+    await carregarUsuario();
+  } catch (err) {
+    console.error('Erro no upload:', err);
+    mensagem('erro', err.message || 'Falha ao enviar arquivo.');
+  } finally {
+    dropzone?.classList.remove('is-loading');
+    const input = document.getElementById('file-input');
+    if (input) input.value = '';
+  }
+}
+
+function initUploadArea() {
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('file-input');
+  const selectFilesButton = document.getElementById('select-files');
+  const documentType = document.getElementById('document-type');
+
+  if (!dropzone || !fileInput || !selectFilesButton || !documentType) return;
+
+  const getSelectedType = () => documentType.value || 'curriculo';
+
+  selectFilesButton.addEventListener('click', () => fileInput.click());
+  dropzone.addEventListener('click', () => fileInput.click());
+  dropzone.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      fileInput.click();
     }
   });
 
-  carregarArquivos();
+  dropzone.addEventListener('dragenter', (e) => {
+    e.preventDefault();
+    dropzone.classList.add('is-dragover');
+  });
+  dropzone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropzone.classList.add('is-dragover');
+  });
+  dropzone.addEventListener('dragleave', () => {
+    dropzone.classList.remove('is-dragover');
+  });
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('is-dragover');
+    const files = Array.from(e.dataTransfer.files || []);
+    if (!files.length) return;
+    processFiles(files, getSelectedType());
+  });
+
+  fileInput.addEventListener('change', () => {
+    const files = Array.from(fileInput.files || []);
+    if (!files.length) return;
+    processFiles(files, getSelectedType());
+  });
+}
+
+function initContactForm() {
+  const form = document.getElementById('contact-form');
+  if (!form) return;
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const nome = form.nome?.value?.trim();
+    const email = form.email?.value?.trim();
+    const telefone = form.telefone?.value?.trim();
+
+    if (!nome || !email) {
+      mensagem('alerta', 'Informe nome e e-mail.');
+      return;
+    }
+
+    try {
+      if (submitBtn) submitBtn.disabled = true;
+      const resp = await apiFetch('/usuarios/alteruser', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nome, email, telefone })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        mensagem('erro', data?.error || 'Falha ao salvar dados.');
+        return;
+      }
+      mensagem('sucesso', 'Dados salvos.');
+      await carregarUsuario();
+    } catch (err) {
+      console.error('Erro ao salvar contato:', err);
+      mensagem('erro', 'Falha ao salvar dados.');
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  initUploadArea();
+  initContactForm();
+  await Promise.all([carregarUsuario(), carregarDocumentos()]);
+  updateDocumentCount();
 });

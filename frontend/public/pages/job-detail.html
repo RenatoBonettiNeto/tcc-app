@@ -1,0 +1,72 @@
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="../assets/styles/padrao.css">
+  <link rel="stylesheet" href="../assets/styles/header.css">
+  <link rel="stylesheet" href="../assets/styles/job-detail.css">
+  <title>Detalhe da vaga</title>
+</head>
+<body>
+  <div id="mensagem" style="display:none;"></div>
+  <main class="job-container">
+    <section class="job-summary" aria-live="polite">
+      <button id="back-to-list" class="back-link" type="button">&larr; Voltar para vagas</button>
+      <header class="job-header">
+        <div>
+          <h1 id="job-title">Carregando...</h1>
+          <p id="job-department" class="job-meta"></p>
+        </div>
+        <span id="job-status" class="job-status">Status: -</span>
+      </header>
+      <p id="job-deadline" class="job-deadline"></p>
+      <div class="job-tags" id="job-tags"></div>
+    </section>
+
+    <section class="job-details" aria-labelledby="detalhes-da-vaga">
+      <h2 id="detalhes-da-vaga" class="visually-hidden">Detalhes da vaga</h2>
+      <article class="job-section" id="job-description"></article>
+      <article class="job-section" id="job-requirements"></article>
+      <article class="job-section" id="job-differentials"></article>
+      <article class="job-section" id="job-info"></article>
+    </section>
+
+    <aside class="job-apply" aria-labelledby="aplicar">
+      <h2 id="aplicar">Candidatar-se</h2>
+      <p class="apply-hint">Confirme seus dados e selecione o curriculo principal salvo em "Meus Documentos".</p>
+      <form id="apply-form" novalidate>
+        <input type="hidden" id="vaga-id">
+        <div class="field-group">
+          <label for="apply-name">Nome</label>
+          <input type="text" id="apply-name" name="nome" required maxlength="80">
+        </div>
+        <div class="field-group">
+          <label for="apply-email">E-mail</label>
+          <input type="email" id="apply-email" name="email" required maxlength="120">
+        </div>
+        <div class="field-group">
+          <label for="apply-phone">Telefone</label>
+          <input type="tel" id="apply-phone" name="telefone" placeholder="(00) 00000-0000" required maxlength="20">
+        </div>
+        <div class="field-group">
+          <label for="apply-curriculum">Curriculo principal</label>
+          <select id="apply-curriculum" name="curriculo" required></select>
+          <small class="field-hint">Atualize seus documentos no <a href="./profile.html" target="_self">Perfil do candidato</a>.</small>
+        </div>
+        <div class="field-group checkbox-group">
+          <input type="checkbox" id="apply-lgpd" name="lgpd" required>
+          <label for="apply-lgpd">Autorizo o tratamento dos meus dados para participacao neste processo seletivo.</label>
+        </div>
+        <p class="lgpd-note">Uso exclusivo para recrutamento interno com retencao por 12 meses. <a href="mailto:privacidade@empresa.com" class="lgpd-link">Excluir meus dados</a>.</p>
+        <p class="security-note">Seus arquivos sao armazenados de forma protegida e acessados somente pela equipe de recrutamento.</p>
+        <button type="submit" class="btn-primary">Enviar candidatura</button>
+      </form>
+      <div id="apply-feedback" class="apply-feedback" hidden></div>
+    </aside>
+  </main>
+
+  <script type="module" src="../assets/scripts/header.js"></script>
+  <script type="module" src="../assets/scripts/job-detail.js"></script>
+</body>
+</html>

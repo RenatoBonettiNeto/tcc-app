@@ -1,24 +1,39 @@
-import { apiFetch } from './api/apiFetch.js';
+﻿import { apiFetch } from './api/apiFetch.js';
+import { voltarLogin } from './padrao.js';
 
-const loadHeader = async () => {
-    const response = await fetch('./header.html');
-    const headerHTML = await response.text();
-    document.body.insertAdjacentHTML('afterbegin', headerHTML);
-
-    try {
-        const res = await apiFetch('/usuarios/me', { credentials: 'include' });
-        if (res.ok) {
-            const data = await res.json();
-            const userInfo = document.getElementById('user-info');
-            if (userInfo && data.usuario && data.usuario.nomeusuario) {
-                userInfo.textContent = `Olá, ${data.usuario.nomeusuario}`;
-            }
-        }
-    } catch (e) {
+async function hydrateUserInfo() {
+  try {
+    const res = await apiFetch('/usuarios/me');
+    if (res.status === 401) {
+      window.location.href = '/pages/login.html';
+      return;
     }
-};
+    if (!res.ok) return;
+    const data = await res.json();
+    const nome = data?.usuario?.nome;
+    const userInfo = document.getElementById('user-info');
+    if (userInfo && nome) {
+      userInfo.textContent = `Ola, ${nome}`;
+    }
+  } catch (err) {
+    console.error('Falha ao carregar usuario no header:', err);
+  }
+}
+
+async function loadHeader() {
+  const response = await fetch('./header.html');
+  const headerHTML = await response.text();
+  document.body.insertAdjacentHTML('afterbegin', headerHTML);
+  window.voltarLogin = voltarLogin;
+  const navLinks = document.querySelectorAll('.menu .nav-link');
+  const currentPath = window.location.pathname.split('/').pop();
+  navLinks.forEach(link => {
+    const href = link.getAttribute('href');
+    if (href && href.endsWith(currentPath)) {
+      link.classList.add('is-active');
+    }
+  });
+  hydrateUserInfo();
+}
 
 loadHeader();
-
-import { voltarLogin } from './padrao.js';
-window.voltarLogin = voltarLogin;

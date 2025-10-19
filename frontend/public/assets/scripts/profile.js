@@ -311,7 +311,11 @@ function initUploadArea() {
 
   const getSelectedType = () => documentType.value || 'curriculo';
 
-  selectFilesButton.addEventListener('click', () => fileInput.click());
+  selectFilesButton.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    fileInput.click();
+  });
   dropzone.addEventListener('click', () => fileInput.click());
   dropzone.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') {

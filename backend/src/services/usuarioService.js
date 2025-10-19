@@ -3,6 +3,13 @@ const jwt = require('jsonwebtoken');
 const { Usuarios } = require('../config/database');
 const { Op } = require('sequelize');
 
+const TIPOS_VALIDOS = new Set(['C', 'R']);
+
+function normalizarTipo(tipo) {
+  const valor = (tipo || '').toString().trim().toUpperCase();
+  return TIPOS_VALIDOS.has(valor) ? valor : null;
+}
+
 function buildUsuarioPayload(usuario) {
   return {
     id: usuario.id_usuario,
@@ -10,12 +17,20 @@ function buildUsuarioPayload(usuario) {
     nomeCompleto: usuario.nomecompleto,
     email: usuario.email,
     telefone: usuario.telefone,
-    curriculo_principal_id: usuario.curriculo_principal_id
+    curriculo_principal_id: usuario.curriculo_principal_id,
+    tipo: usuario.tipo
   };
 }
 
 module.exports = {
   async register({ nome, nomeCompleto, email, senha, tipo }) {
+    const tipoNormalizado = normalizarTipo(tipo);
+    if (!tipoNormalizado) {
+      const err = new Error('Tipo de usuario invalido.');
+      err.status = 400;
+      throw err;
+    }
+
     const existeUsuario = await Usuarios.findOne({
       where: {
         [Op.or]: [
@@ -39,7 +54,7 @@ module.exports = {
       email,
       senha: hashSenhaUsuario,
       telefone: null,
-      tipo: tipo || 'C',
+      tipo: tipoNormalizado,
       situacao: 'S',
       criadoEm: new Date(),
       atualizadoEm: new Date()
@@ -48,9 +63,17 @@ module.exports = {
     return buildUsuarioPayload(usuario);
   },
 
-  async login({ login, senha }) {
+  async login({ login, senha, tipo }) {
+    const tipoNormalizado = normalizarTipo(tipo);
+    if (!tipoNormalizado) {
+      const err = new Error('Tipo de usuario invalido.');
+      err.status = 400;
+      throw err;
+    }
+
     const usuario = await Usuarios.findOne({
       where: {
+        tipo: tipoNormalizado,
         [Op.or]: [
           { nome: login },
           { email: login }

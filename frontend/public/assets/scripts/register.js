@@ -3,9 +3,47 @@ import { apiFetch } from './api/apiFetch.js';
 
 document.addEventListener('DOMContentLoaded', function(){
     const form = document.getElementById('register-form');
+    if (!form) return;
+    const roleButtons = document.querySelectorAll('.role-button');
+    const tipoInput = document.getElementById('user-type');
+    let selectedType = '';
+
+    const toggleFormVisibility = (show) => {
+        if (show) {
+            form.classList.remove('form-hidden');
+        } else {
+            form.classList.add('form-hidden');
+        }
+    };
+
+    toggleFormVisibility(false);
+
+    roleButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+            const role = button.dataset.role;
+            if (!role) return;
+
+            selectedType = role;
+            if (tipoInput) {
+                tipoInput.value = selectedType;
+            }
+
+            roleButtons.forEach((btn) => {
+                btn.classList.toggle('is-active', btn === button);
+            });
+
+            toggleFormVisibility(true);
+            document.getElementById('nome')?.focus();
+        });
+    });
 
     form.addEventListener('submit', async function(event) {
         event.preventDefault();
+
+        if (!selectedType) {
+            mensagem('alerta', 'Selecione o tipo de usuário!');
+            return;
+        }
 
         const nome = document.getElementById('nome').value.trim();
         const email = document.getElementById('email').value.trim();
@@ -46,7 +84,7 @@ document.addEventListener('DOMContentLoaded', function(){
                 headers: {
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify({nome, email, senha })
+                body: JSON.stringify({nome, email, senha, tipo: selectedType })
             });
 
             const data = await response.json();

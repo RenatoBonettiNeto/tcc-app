@@ -16,7 +16,16 @@ module.exports = {
 
   async login(req, res) {
     try {
-      const { usuario, token } = await usuarioService.login(req.body);
+      const { login, senha, tipo } = req.body;
+      const tipoNormalizado = (tipo || '').toUpperCase();
+      if (!tipoNormalizado) {
+        return res.status(400).json({ error: 'Tipo de usuario é obrigatório.' });
+      }
+      if (!['C', 'R'].includes(tipoNormalizado)) {
+        return res.status(400).json({ error: 'Tipo de usuario invalido.' });
+      }
+
+      const { usuario, token } = await usuarioService.login({ login, senha, tipo: tipoNormalizado });
       res.cookie('token', token, { httpOnly: true, secure: false });
       res.json({ usuario });
     } catch (error) {

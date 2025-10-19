@@ -12,7 +12,18 @@
         <div id="register-box">
             <div id="mensagem" style="display:none;"></div>
             <h1>Bem vindo!</h1>
-            <form id="register-form">
+            <div class="role-selector" role="group" aria-label="Selecione o tipo de usuário">
+                <button type="button" class="role-button" data-role="C">
+                    <img src="../assets/images/colaborador.png" alt="" class="role-icon" aria-hidden="true">
+                    <span>Colaborador</span>
+                </button>
+                <button type="button" class="role-button" data-role="R">
+                    <img src="../assets/images/recrutador.png" alt="" class="role-icon" aria-hidden="true">
+                    <span>Recrutador</span>
+                </button>
+            </div>
+            <form id="register-form" class="form-hidden">
+                <input type="hidden" id="user-type" name="tipo">
                 <input type="text" name="nome" id="nome" placeholder="Nome do Usuário:">
                 <input type="text" name="email" id="email" placeholder="E-mail:">
                 <input type="password" name="password" id="password" placeholder="Senha:">

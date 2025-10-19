@@ -10,7 +10,17 @@
         <div id="login-box">
             <div id="mensagem" style="display:none;"></div>
             <h1>Bem vindo!</h1>
-            <form id="login-form">
+            <div class="role-selector" role="group" aria-label="Selecione o tipo de usuário">
+                <button type="button" class="role-button" data-role="C">
+                    <img src="../assets/images/colaborador.png" alt="" class="role-icon" aria-hidden="true">
+                    <span>Colaborador</span>
+                </button>
+                <button type="button" class="role-button" data-role="R">
+                    <img src="../assets/images/recrutador.png" alt="" class="role-icon" aria-hidden="true">
+                    <span>Recrutador</span>
+                </button>
+            </div>
+            <form id="login-form" class="form-hidden">
                 <input type="text" id="login" name="login" placeholder="E-mail ou Usuário:">
                 <input type="password" id="password" name="senhausuario" placeholder="Senha">
                 <button type="submit" id="submit">Realizar Login!</button>  

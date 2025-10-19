@@ -6,6 +6,10 @@ const UsuarioModel = require('../models/usuario');
 const ArquivoModel = require('../models/arquivo');
 const VagaModel = require('../models/vaga');
 const CandidaturaModel = require('../models/candidatura');
+const DepartamentoModel = require('../models/departamento');
+const CargoModel = require('../models/cargo');
+const CargoSkillModel = require('../models/cargoSkill');
+const FuncionarioModel = require('../models/funcionario');
 
 const db = new Sequelize(
   process.env.DB_NAME,
@@ -31,6 +35,10 @@ const Usuarios = UsuarioModel(db, Sequelize);
 const Arquivos = ArquivoModel(db, Sequelize);
 const Vaga = VagaModel(db, Sequelize);
 const Candidaturas = CandidaturaModel(db, Sequelize);
+const Departamentos = DepartamentoModel(db, Sequelize);
+const Cargos = CargoModel(db, Sequelize);
+const CargoSkills = CargoSkillModel(db, Sequelize);
+const Funcionarios = FuncionarioModel(db, Sequelize);
 
 Arquivos.belongsTo(Usuarios, { foreignKey: 'id_usuario' });
 Usuarios.hasMany(Arquivos, { foreignKey: 'id_usuario' });
@@ -43,6 +51,24 @@ Candidaturas.belongsTo(Vaga, { foreignKey: 'id_vaga' });
 Vaga.hasMany(Candidaturas, { foreignKey: 'id_vaga' });
 
 Candidaturas.belongsTo(Arquivos, { foreignKey: 'id_arquivo_curriculo', as: 'curriculo' });
+
+Departamentos.belongsTo(Departamentos, { foreignKey: 'parent_departamento_id', as: 'departamentoPai' });
+Departamentos.hasMany(Departamentos, { foreignKey: 'parent_departamento_id', as: 'subdepartamentos' });
+Departamentos.hasMany(Cargos, { foreignKey: 'departamento_id', as: 'cargos' });
+Departamentos.hasMany(Funcionarios, { foreignKey: 'departamento_id', as: 'funcionarios' });
+
+Cargos.belongsTo(Departamentos, { foreignKey: 'departamento_id', as: 'departamento' });
+Cargos.hasMany(Funcionarios, { foreignKey: 'cargo_id', as: 'funcionarios' });
+Cargos.hasMany(CargoSkills, { foreignKey: 'cargo_id', as: 'skills' });
+
+CargoSkills.belongsTo(Cargos, { foreignKey: 'cargo_id', as: 'cargo' });
+
+Funcionarios.belongsTo(Departamentos, { foreignKey: 'departamento_id', as: 'departamento' });
+Funcionarios.belongsTo(Cargos, { foreignKey: 'cargo_id', as: 'cargo' });
+Funcionarios.belongsTo(Funcionarios, { foreignKey: 'gestor_id', as: 'gestor' });
+Funcionarios.hasMany(Funcionarios, { foreignKey: 'gestor_id', as: 'subordinados' });
+Funcionarios.belongsTo(Usuarios, { foreignKey: 'user_id', as: 'usuario' });
+Usuarios.hasOne(Funcionarios, { foreignKey: 'user_id', as: 'funcionario' });
 
 const syncDatabase = async () => {
   try {
@@ -59,6 +85,10 @@ module.exports = {
   Arquivos,
   Vaga,
   Candidaturas,
+  Departamentos,
+  Cargos,
+  CargoSkills,
+  Funcionarios,
   syncDatabase,
   db
 };

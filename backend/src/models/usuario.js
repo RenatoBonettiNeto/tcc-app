@@ -11,6 +11,10 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.STRING(50),
       allowNull: false
     },
+    nomecompleto: {
+      type: DataTypes.STRING(150),
+      allowNull: true
+    },
     email: {
       type: DataTypes.STRING(255),
       allowNull: false

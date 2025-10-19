@@ -27,12 +27,13 @@ module.exports = {
 
   async alterUser(req, res) {
     try {
-      const { nome, email, senha, telefone } = req.body;
+      const { nome, nomeCompleto, email, senha, telefone } = req.body;
       const id_usuario = req.user.id;
 
       const usuarioAtualizado = await usuarioService.alterUser({
         id_usuario,
         nome,
+        nomeCompleto,
         email,
         senha,
         telefone

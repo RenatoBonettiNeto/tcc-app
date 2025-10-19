@@ -23,8 +23,12 @@
       </div>
       <form id="contact-form" novalidate>
         <div class="field-group">
+          <label for="contact-username">Nome de usuario</label>
+          <input type="text" id="contact-username" name="nome" maxlength="50" autocomplete="username" required>
+        </div>
+        <div class="field-group">
           <label for="contact-name">Nome completo</label>
-          <input type="text" id="contact-name" name="nome" maxlength="80" autocomplete="name" required>
+          <input type="text" id="contact-name" name="nomeCompleto" maxlength="150" autocomplete="name" required>
         </div>
         <div class="field-group">
           <label for="contact-email">E-mail</label>

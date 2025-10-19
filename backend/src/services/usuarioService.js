@@ -7,6 +7,7 @@ function buildUsuarioPayload(usuario) {
   return {
     id: usuario.id_usuario,
     nome: usuario.nome,
+    nomeCompleto: usuario.nomecompleto,
     email: usuario.email,
     telefone: usuario.telefone,
     curriculo_principal_id: usuario.curriculo_principal_id
@@ -14,7 +15,7 @@ function buildUsuarioPayload(usuario) {
 }
 
 module.exports = {
-  async register({ nome, email, senha, tipo }) {
+  async register({ nome, nomeCompleto, email, senha, tipo }) {
     const existeUsuario = await Usuarios.findOne({
       where: {
         [Op.or]: [
@@ -34,6 +35,7 @@ module.exports = {
 
     const usuario = await Usuarios.create({
       nome,
+      nomecompleto: nomeCompleto || null,
       email,
       senha: hashSenhaUsuario,
       telefone: null,
@@ -76,7 +78,7 @@ module.exports = {
     return { usuario: payload, token };
   },
 
-  async alterUser({ id_usuario, nome, email, senha, telefone }) {
+  async alterUser({ id_usuario, nome, nomeCompleto, email, senha, telefone }) {
     const usuario = await Usuarios.findByPk(id_usuario);
 
     if (!usuario) {
@@ -105,6 +107,7 @@ module.exports = {
     }
 
     if (nome) usuario.nome = nome;
+    if (nomeCompleto !== undefined) usuario.nomecompleto = nomeCompleto;
     if (email) usuario.email = email;
     if (telefone !== undefined) usuario.telefone = telefone;
     if (senha) {

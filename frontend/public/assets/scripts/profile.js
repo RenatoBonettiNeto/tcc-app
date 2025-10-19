@@ -186,12 +186,14 @@ async function carregarUsuario() {
     if (!resp.ok) return;
     const data = await resp.json();
     usuario = data.usuario;
-    const nameInput = document.getElementById('contact-name');
+    const usernameInput = document.getElementById('contact-username');
+    const fullNameInput = document.getElementById('contact-name');
     const emailInput = document.getElementById('contact-email');
     const phoneInput = document.getElementById('contact-phone');
-    if (nameInput && usuario?.nome) nameInput.value = usuario.nome;
-    if (emailInput && usuario?.email) emailInput.value = usuario.email;
-    if (phoneInput && usuario?.telefone) phoneInput.value = usuario.telefone;
+    if (usernameInput) usernameInput.value = usuario?.nome || '';
+    if (fullNameInput) fullNameInput.value = usuario?.nomeCompleto || '';
+    if (emailInput) emailInput.value = usuario?.email || '';
+    if (phoneInput) phoneInput.value = usuario?.telefone || '';
   } catch (err) {
     console.error('Erro ao carregar usuario:', err);
   }
@@ -357,11 +359,12 @@ function initContactForm() {
     event.preventDefault();
     const submitBtn = form.querySelector('button[type="submit"]');
     const nome = form.nome?.value?.trim();
+    const nomeCompleto = form.nomeCompleto?.value?.trim();
     const email = form.email?.value?.trim();
     const telefone = form.telefone?.value?.trim();
 
-    if (!nome || !email) {
-      mensagem('alerta', 'Informe nome e e-mail.');
+    if (!nome || !nomeCompleto || !email) {
+      mensagem('alerta', 'Informe nome de usuario, nome completo e e-mail.');
       return;
     }
 
@@ -370,7 +373,7 @@ function initContactForm() {
       const resp = await apiFetch('/usuarios/alteruser', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nome, email, telefone })
+        body: JSON.stringify({ nome, nomeCompleto, email, telefone })
       });
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) {

@@ -444,13 +444,28 @@ function initPasswordModal() {
     const novaSenha = form.novaSenha?.value?.trim();
     const confirmarSenha = form.confirmarSenha?.value?.trim();
 
-    if (!senhaAtual || !novaSenha || !confirmarSenha) {
-      mensagem('alerta', 'Preencha todos os campos de senha.');
+    if (!senhaAtual) {
+      mensagem('alerta', 'Informe a senha atual.');
+      return;
+    }
+
+    if (!novaSenha) {
+      mensagem('alerta', 'Informe a nova senha.');
+      return;
+    }
+
+    if (novaSenha.length < 8) {
+      mensagem('alerta', 'A nova senha deve ter pelo menos 8 caracteres!');
+      return;
+    }
+
+    if (!confirmarSenha) {
+      mensagem('alerta', 'Confirme a nova senha.');
       return;
     }
 
     if (novaSenha !== confirmarSenha) {
-      mensagem('alerta', 'As novas senhas nao coincidem.');
+      mensagem('alerta', 'As novas senhas nao coincidem!');
       return;
     }
 

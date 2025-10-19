@@ -1,0 +1,440 @@
+const { Op } = require('sequelize');
+const {
+  Funcionarios,
+  Departamentos,
+  Cargos,
+  Usuarios,
+  db
+} = require('../config/database');
+const { sanitizeCPF, isValidCPF, isValidEmail, normalizeSkills } = require('../utils/validators');
+
+const STATUS_VALUES = ['Ativo', 'Afastado', 'Desligado'];
+const MODELO_TRABALHO_VALUES = ['Presencial', 'Hibrido', 'Remoto'];
+const MATRICULA_PREFIXO = 'FUNC';
+const MATRICULA_DIGITOS = 6;
+const LIKE_OPERATOR = (typeof db.getDialect === 'function' && db.getDialect() === 'postgres') ? Op.iLike : Op.like;
+
+async function gerarMatricula(transaction) {
+  const ultimo = await Funcionarios.findOne({
+    attributes: ['matricula'],
+    order: [['created_at', 'DESC']],
+    paranoid: false,
+    transaction
+  });
+
+  let proximoNumero = 1;
+
+  if (ultimo?.matricula) {
+    const [, numeroStr] = ultimo.matricula.split('-');
+    const numero = Number(numeroStr);
+    if (!Number.isNaN(numero)) {
+      proximoNumero = numero + 1;
+    }
+  }
+
+  const sequencial = String(proximoNumero).padStart(MATRICULA_DIGITOS, '0');
+  return `${MATRICULA_PREFIXO}-${sequencial}`;
+}
+
+async function validarDepartamento(departamentoId, transaction) {
+  const departamento = await Departamentos.findByPk(departamentoId, { transaction });
+  if (!departamento || departamento.status !== 'Ativo') {
+    const error = new Error('Departamento inválido ou inativo.');
+    error.status = 400;
+    throw error;
+  }
+  return departamento;
+}
+
+async function validarCargo(cargoId, transaction) {
+  const cargo = await Cargos.findByPk(cargoId, { transaction });
+  if (!cargo || cargo.status !== 'Ativo') {
+    const error = new Error('Cargo inválido ou inativo.');
+    error.status = 400;
+    throw error;
+  }
+  return cargo;
+}
+
+async function validarGestor(gestorId, transaction) {
+  if (!gestorId) return null;
+  const gestor = await Funcionarios.findByPk(gestorId, { transaction });
+  if (!gestor || gestor.status !== 'Ativo') {
+    const error = new Error('Gestor informado é inválido ou não está ativo.');
+    error.status = 400;
+    throw error;
+  }
+  return gestor;
+}
+
+async function validarUsuario(userId, transaction, funcionarioAtualId = null) {
+  if (!userId) return null;
+  const usuario = await Usuarios.findByPk(userId, { transaction });
+  if (!usuario) {
+    const error = new Error('Usuário informado não foi encontrado.');
+    error.status = 400;
+    throw error;
+  }
+  const jaVinculado = await Funcionarios.findOne({
+    where: {
+      user_id: userId,
+      ...(funcionarioAtualId ? { id_funcionario: { [Op.ne]: funcionarioAtualId } } : {})
+    },
+    transaction,
+    paranoid: false
+  });
+  if (jaVinculado) {
+    const error = new Error('Usuário já vinculado a outro funcionário.');
+    error.status = 400;
+    throw error;
+  }
+  return usuario;
+}
+
+function validarStatus(status) {
+  if (!STATUS_VALUES.includes(status)) {
+    const error = new Error('Status inválido. Valores permitidos: Ativo, Afastado ou Desligado.');
+    error.status = 400;
+    throw error;
+  }
+}
+
+function validarModeloTrabalho(valor) {
+  if (!valor) return;
+  if (!MODELO_TRABALHO_VALUES.includes(valor)) {
+    const error = new Error('Modelo de trabalho inválido. Valores permitidos: Presencial, Hibrido ou Remoto.');
+    error.status = 400;
+    throw error;
+  }
+}
+
+async function criarFuncionario(payload, userContext) {
+  return db.transaction(async (transaction) => {
+    const errors = {};
+
+    if (!payload.nome_completo?.trim()) errors.nome_completo = 'Nome completo é obrigatório.';
+    if (!payload.cpf) errors.cpf = 'CPF é obrigatório.';
+    if (!payload.email_corporativo) errors.email_corporativo = 'E-mail corporativo é obrigatório.';
+    if (!payload.departamento_id) errors.departamento_id = 'Departamento é obrigatório.';
+    if (!payload.cargo_id) errors.cargo_id = 'Cargo é obrigatório.';
+    if (!payload.data_admissao) errors.data_admissao = 'Data de admissão é obrigatória.';
+    if (!payload.status) errors.status = 'Status é obrigatório.';
+
+    if (Object.keys(errors).length) {
+      const error = new Error('Falha na validação dos dados do funcionário.');
+      error.status = 400;
+      error.errors = errors;
+      throw error;
+    }
+
+    const cpfSanitizado = sanitizeCPF(payload.cpf);
+    if (!isValidCPF(cpfSanitizado)) {
+      const error = new Error('CPF inválido.');
+      error.status = 400;
+      throw error;
+    }
+
+    if (!isValidEmail(payload.email_corporativo)) {
+      const error = new Error('E-mail corporativo inválido.');
+      error.status = 400;
+      throw error;
+    }
+
+    if (payload.email_pessoal && !isValidEmail(payload.email_pessoal)) {
+      const error = new Error('E-mail pessoal inválido.');
+      error.status = 400;
+      throw error;
+    }
+
+    validarStatus(payload.status);
+    validarModeloTrabalho(payload.modelo_trabalho);
+
+    await validarDepartamento(payload.departamento_id, transaction);
+    await validarCargo(payload.cargo_id, transaction);
+    await validarGestor(payload.gestor_id, transaction);
+    await validarUsuario(payload.user_id, transaction);
+
+    const cpfDuplicado = await Funcionarios.findOne({
+      where: { cpf: cpfSanitizado },
+      transaction,
+      paranoid: false
+    });
+    if (cpfDuplicado) {
+      const error = new Error('CPF já cadastrado para outro funcionário.');
+      error.status = 409;
+      throw error;
+    }
+
+    const emailDuplicado = await Funcionarios.findOne({
+      where: { email_corporativo: payload.email_corporativo.trim().toLowerCase() },
+      transaction,
+      paranoid: false
+    });
+    if (emailDuplicado) {
+      const error = new Error('E-mail corporativo já cadastrado para outro funcionário.');
+      error.status = 409;
+      throw error;
+    }
+
+    const matricula = await gerarMatricula(transaction);
+    const skills = normalizeSkills(payload.skills_principais);
+
+    const novoFuncionario = await Funcionarios.create({
+      matricula,
+      nome_completo: payload.nome_completo.trim(),
+      cpf: cpfSanitizado,
+      email_corporativo: payload.email_corporativo.trim().toLowerCase(),
+      email_pessoal: payload.email_pessoal?.trim().toLowerCase() || null,
+      telefone: payload.telefone || null,
+      genero: payload.genero || null,
+      data_nascimento: payload.data_nascimento || null,
+      departamento_id: payload.departamento_id,
+      cargo_id: payload.cargo_id,
+      data_admissao: payload.data_admissao,
+      status: payload.status,
+      gestor_id: payload.gestor_id || null,
+      modelo_trabalho: payload.modelo_trabalho || null,
+      jornada: payload.jornada || null,
+      nivel_carreira: payload.nivel_carreira || null,
+      skills_principais: skills,
+      areas_interesse: payload.areas_interesse || null,
+      pretensao_movimentacao: payload.pretensao_movimentacao || null,
+      cidade: payload.cidade || null,
+      uf: payload.uf || null,
+      pais: payload.pais || null,
+      observacoes: payload.observacoes || null,
+      user_id: payload.user_id || null
+    }, { transaction });
+
+    return getFuncionarioById(novoFuncionario.id_funcionario, transaction);
+  });
+}
+
+async function getFuncionarioById(id, transaction = null, options = {}) {
+  return Funcionarios.findByPk(id, {
+    transaction,
+    include: [
+      { model: Departamentos, as: 'departamento', attributes: ['id_departamento', 'nome'] },
+      { model: Cargos, as: 'cargo', attributes: ['id_cargo', 'nome'] },
+      { model: Funcionarios, as: 'gestor', attributes: ['id_funcionario', 'nome_completo', 'matricula'] },
+      { model: Usuarios, as: 'usuario', attributes: ['id_usuario', 'nome', 'email'] }
+    ],
+    ...options
+  });
+}
+
+async function listarFuncionarios({
+  page = 1,
+  perPage = 10,
+  q,
+  status,
+  departamento_id,
+  cargo_id,
+  modelo_trabalho
+}) {
+  const limit = Math.min(Number(perPage) || 10, 50);
+  const offset = (Math.max(Number(page) || 1, 1) - 1) * limit;
+
+  const where = {};
+
+  if (q?.trim()) {
+    const termo = q.trim();
+    const cpfBusca = sanitizeCPF(termo);
+    const orClausulas = [
+      { nome_completo: { [LIKE_OPERATOR]: `%${termo}%` } },
+      { email_corporativo: { [LIKE_OPERATOR]: `%${termo.toLowerCase()}%` } }
+    ];
+
+    if (cpfBusca.length >= 4) {
+      orClausulas.push({ cpf: { [LIKE_OPERATOR]: `%${cpfBusca}%` } });
+    }
+
+    where[Op.or] = orClausulas;
+  }
+
+  if (status) {
+    const listaStatus = Array.isArray(status) ? status : String(status).split(',').map((s) => s.trim());
+    where.status = { [Op.in]: listaStatus.filter((s) => STATUS_VALUES.includes(s)) };
+  }
+
+  if (departamento_id) where.departamento_id = departamento_id;
+  if (cargo_id) where.cargo_id = cargo_id;
+  if (modelo_trabalho) {
+    const valor = Array.isArray(modelo_trabalho) ? modelo_trabalho : [modelo_trabalho];
+    where.modelo_trabalho = { [Op.in]: valor.filter((m) => MODELO_TRABALHO_VALUES.includes(m)) };
+  }
+
+  const rows = await Funcionarios.findAll({
+    where,
+    limit,
+    offset,
+    order: [['created_at', 'DESC']],
+    include: [
+      { model: Departamentos, as: 'departamento', attributes: ['id_departamento', 'nome'] },
+      { model: Cargos, as: 'cargo', attributes: ['id_cargo', 'nome'] }
+    ]
+  });
+
+  const count = await Funcionarios.count({ where });
+
+  return {
+    data: rows,
+    meta: {
+      total: count,
+      page: Math.floor(offset / limit) + 1,
+      per_page: limit,
+      total_pages: Math.ceil(count / limit)
+    }
+  };
+}
+
+async function atualizarFuncionario(id, payload) {
+  return db.transaction(async (transaction) => {
+    const funcionario = await Funcionarios.findByPk(id, { transaction });
+    if (!funcionario) {
+      const error = new Error('Funcionário não encontrado.');
+      error.status = 404;
+      throw error;
+    }
+
+    if (payload.status) validarStatus(payload.status);
+    if (payload.modelo_trabalho) validarModeloTrabalho(payload.modelo_trabalho);
+
+    if (payload.departamento_id) {
+      await validarDepartamento(payload.departamento_id, transaction);
+    }
+    if (payload.cargo_id) {
+      await validarCargo(payload.cargo_id, transaction);
+    }
+    if (payload.gestor_id !== undefined) {
+      await validarGestor(payload.gestor_id, transaction);
+    }
+    if (payload.user_id !== undefined) {
+      await validarUsuario(payload.user_id, transaction, funcionario.id_funcionario);
+    }
+
+    if (payload.cpf) {
+      const cpfSanitizado = sanitizeCPF(payload.cpf);
+      if (!isValidCPF(cpfSanitizado)) {
+        const error = new Error('CPF inválido.');
+        error.status = 400;
+        throw error;
+      }
+      const cpfDuplicado = await Funcionarios.findOne({
+        where: {
+          cpf: cpfSanitizado,
+          id_funcionario: { [Op.ne]: id }
+        },
+        transaction,
+        paranoid: false
+      });
+      if (cpfDuplicado) {
+        const error = new Error('CPF já cadastrado para outro funcionário.');
+        error.status = 409;
+        throw error;
+      }
+      payload.cpf = cpfSanitizado;
+    }
+
+    if (payload.email_corporativo) {
+      if (!isValidEmail(payload.email_corporativo)) {
+        const error = new Error('E-mail corporativo inválido.');
+        error.status = 400;
+        throw error;
+      }
+      const emailDuplicado = await Funcionarios.findOne({
+        where: {
+          email_corporativo: payload.email_corporativo.trim().toLowerCase(),
+          id_funcionario: { [Op.ne]: id }
+        },
+        transaction,
+        paranoid: false
+      });
+      if (emailDuplicado) {
+        const error = new Error('E-mail corporativo já cadastrado para outro funcionário.');
+        error.status = 409;
+        throw error;
+      }
+      payload.email_corporativo = payload.email_corporativo.trim().toLowerCase();
+    }
+
+    if (payload.email_pessoal) {
+      if (!isValidEmail(payload.email_pessoal)) {
+        const error = new Error('E-mail pessoal inválido.');
+        error.status = 400;
+        throw error;
+      }
+      payload.email_pessoal = payload.email_pessoal.trim().toLowerCase();
+    }
+
+    if (payload.skills_principais !== undefined) {
+      payload.skills_principais = normalizeSkills(payload.skills_principais);
+    }
+
+    await funcionario.update({
+      ...payload,
+      nome_completo: payload.nome_completo !== undefined ? payload.nome_completo.trim() : funcionario.nome_completo
+    }, { transaction });
+
+    return getFuncionarioById(id, transaction);
+  });
+}
+
+async function removerFuncionario(id) {
+  return db.transaction(async (transaction) => {
+    const funcionario = await Funcionarios.findByPk(id, { transaction });
+    if (!funcionario) {
+      const error = new Error('Funcionário não encontrado.');
+      error.status = 404;
+      throw error;
+    }
+    await funcionario.destroy({ transaction });
+    return { message: 'Funcionário arquivado com sucesso.' };
+  });
+}
+
+async function restaurarFuncionario(id) {
+  return db.transaction(async (transaction) => {
+    const funcionario = await Funcionarios.findByPk(id, { transaction, paranoid: false });
+    if (!funcionario) {
+      const error = new Error('Funcionário não encontrado.');
+      error.status = 404;
+      throw error;
+    }
+    if (!funcionario.deleted_at) {
+      return getFuncionarioById(id, transaction);
+    }
+    await funcionario.restore({ transaction });
+    return getFuncionarioById(id, transaction);
+  });
+}
+
+async function listarOpcoes() {
+  const [departamentos, cargos] = await Promise.all([
+    Departamentos.findAll({
+      where: { status: 'Ativo' },
+      order: [['nome', 'ASC']],
+      attributes: ['id_departamento', 'nome']
+    }),
+    Cargos.findAll({
+      where: { status: 'Ativo' },
+      order: [['nome', 'ASC']],
+      attributes: ['id_cargo', 'nome', 'departamento_id']
+    })
+  ]);
+
+  return {
+    departamentos,
+    cargos
+  };
+}
+
+module.exports = {
+  criarFuncionario,
+  listarFuncionarios,
+  getFuncionarioById,
+  atualizarFuncionario,
+  removerFuncionario,
+  restaurarFuncionario,
+  listarOpcoes
+};

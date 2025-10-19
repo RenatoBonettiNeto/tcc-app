@@ -1,0 +1,869 @@
+import { apiFetch } from './api/apiFetch.js';
+import { mensagem } from './padrao.js';
+
+const STATUS_OPTIONS = ['Ativo', 'Afastado', 'Desligado'];
+const MODELOS_TRABALHO = ['Presencial', 'Hibrido', 'Remoto'];
+
+const state = {
+  filters: {
+    q: '',
+    status: '',
+    departamento_id: '',
+    cargo_id: '',
+    modelo_trabalho: '',
+    page: 1,
+    per_page: 10
+  },
+  pagination: {
+    total: 0,
+    page: 1,
+    per_page: 10,
+    total_pages: 1
+  },
+  options: {
+    departamentos: [],
+    cargos: []
+  },
+  currentEmployeeId: null,
+  skills: []
+};
+
+const elements = {
+  searchInput: document.getElementById('filter-search'),
+  statusSelect: document.getElementById('filter-status'),
+  deptSelect: document.getElementById('filter-departamento'),
+  cargoSelect: document.getElementById('filter-cargo'),
+  modeloSelect: document.getElementById('filter-modelo'),
+  clearFiltersBtn: document.getElementById('btn-clear-filters'),
+  newEmployeeBtn: document.getElementById('btn-new-employee'),
+  tableBody: document.getElementById('employees-table-body'),
+  emptyState: document.getElementById('employees-empty-state'),
+  paginationInfo: document.getElementById('pagination-info'),
+  prevPageBtn: document.getElementById('btn-prev-page'),
+  nextPageBtn: document.getElementById('btn-next-page'),
+  modal: document.getElementById('employee-modal'),
+  modalClose: document.getElementById('employee-modal-close'),
+  modalTitle: document.getElementById('employee-modal-title'),
+  form: document.getElementById('employee-form'),
+  formCancel: document.getElementById('employee-form-cancel'),
+  matriculaInput: document.getElementById('input-matricula'),
+  nomeInput: document.getElementById('input-nome-completo'),
+  cpfInput: document.getElementById('input-cpf'),
+  dataNascimentoInput: document.getElementById('input-data-nascimento'),
+  generoInput: document.getElementById('input-genero'),
+  emailCorpInput: document.getElementById('input-email-corporativo'),
+  emailPessoalInput: document.getElementById('input-email-pessoal'),
+  formDeptSelect: document.getElementById('select-departamento'),
+  formCargoSelect: document.getElementById('select-cargo'),
+  statusSelectForm: document.getElementById('select-status'),
+  gestorInput: document.getElementById('input-gestor'),
+  userInput: document.getElementById('input-user-id'),
+  dataAdmissaoInput: document.getElementById('input-data-admissao'),
+  modeloTrabalhoSelect: document.getElementById('select-modelo-trabalho'),
+  jornadaInput: document.getElementById('input-jornada'),
+  nivelCarreiraInput: document.getElementById('input-nivel-carreira'),
+  skillsInput: document.getElementById('input-skills'),
+  skillsTags: document.getElementById('skills-tags'),
+  areasInteresseInput: document.getElementById('input-areas-interesse'),
+  pretensaoInput: document.getElementById('input-pretensao'),
+  telefoneInput: document.getElementById('input-telefone'),
+  cidadeInput: document.getElementById('input-cidade'),
+  ufInput: document.getElementById('input-uf'),
+  paisInput: document.getElementById('input-pais'),
+  observacoesInput: document.getElementById('input-observacoes'),
+  tabButtons: document.querySelectorAll('.tab-button'),
+  tabPanels: document.querySelectorAll('.tab-panel'),
+  detailDrawer: document.getElementById('employee-detail'),
+  detailClose: document.getElementById('detail-close'),
+  detailName: document.getElementById('detail-name'),
+  detailBody: document.getElementById('detail-body'),
+  detailEdit: document.getElementById('detail-edit'),
+  detailToggleStatus: document.getElementById('detail-toggle-status'),
+  hiddenId: document.getElementById('employee-id')
+};
+
+const detailState = {
+  current: null,
+  isArchived: false
+};
+
+function sanitizeCPF(value) {
+  return extractDigits(value, 11);
+}
+
+function formatCPFDisplay(value) {
+  const digits = sanitizeCPF(value);
+  if (digits.length !== 11) return value;
+  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+}
+
+function extractDigits(value, maxLength = null) {
+  const digits = (value || '').replace(/\D/g, '');
+  return maxLength ? digits.slice(0, maxLength) : digits;
+}
+
+function formatTelefone(value) {
+  const digits = extractDigits(value, 11);
+  if (digits.length <= 10) {
+    return digits.replace(/(\d{0,2})(\d{0,4})(\d{0,4})/, (match, a, b, c) => {
+      let result = '';
+      if (a) result += `(${a}`;
+      if (a && a.length === 2) result += ') ';
+      if (b) result += b;
+      if (c) result += `-${c}`;
+      return result;
+    });
+  }
+  return digits.replace(/(\d{0,2})(\d{0,5})(\d{0,4})/, (match, a, b, c) => {
+    let result = '';
+    if (a) result += `(${a}`;
+    if (a && a.length === 2) result += ') ';
+    if (b) result += b;
+    if (c) result += `-${c}`;
+    return result;
+  });
+}
+
+function debounce(fn, delay = 400) {
+  let timeoutId;
+  return (...args) => {
+    clearTimeout(timeoutId);
+    timeoutId = setTimeout(() => fn(...args), delay);
+  };
+}
+
+const debouncedLoadEmployees = debounce(() => {
+  state.filters.page = 1;
+  loadEmployees();
+});
+
+function buildQueryParams() {
+  const params = new URLSearchParams();
+  if (state.filters.q) params.set('q', state.filters.q);
+  if (state.filters.status) params.set('status', state.filters.status);
+  if (state.filters.departamento_id) params.set('departamento_id', state.filters.departamento_id);
+  if (state.filters.cargo_id) params.set('cargo_id', state.filters.cargo_id);
+  if (state.filters.modelo_trabalho) params.set('modelo_trabalho', state.filters.modelo_trabalho);
+  params.set('page', state.filters.page);
+  params.set('per_page', state.filters.per_page);
+  return params.toString();
+}
+
+async function loadOptions() {
+  try {
+    const response = await apiFetch('/funcionarios/opcoes');
+    if (!response.ok) {
+      mensagem('erro', 'Falha ao carregar departamentos e cargos.');
+      return;
+    }
+    const data = await response.json();
+    state.options.departamentos = data.departamentos || [];
+    state.options.cargos = data.cargos || [];
+    renderDepartamentoOptions();
+    renderCargoOptions();
+  } catch (error) {
+    console.error('Erro ao carregar opções:', error);
+    mensagem('erro', 'Erro ao carregar opções do formulário.');
+  }
+}
+
+function renderDepartamentoOptions() {
+  const selects = [elements.deptSelect, elements.formDeptSelect];
+  selects.forEach((select) => {
+    if (!select) return;
+    const currentValue = select.value;
+    select.innerHTML = '';
+    if (select === elements.deptSelect) {
+      const option = document.createElement('option');
+      option.value = '';
+      option.textContent = 'Todos';
+      select.appendChild(option);
+    } else {
+      const option = document.createElement('option');
+      option.value = '';
+      option.textContent = 'Selecione';
+      select.appendChild(option);
+    }
+    state.options.departamentos.forEach((dept) => {
+      const option = document.createElement('option');
+      option.value = String(dept.id_departamento);
+      option.textContent = dept.nome;
+      select.appendChild(option);
+    });
+    if (currentValue) {
+      select.value = currentValue;
+    }
+  });
+}
+
+function renderCargoOptions(targetSelect = null) {
+  const selects = targetSelect ? [targetSelect] : [elements.cargoSelect, elements.formCargoSelect];
+  selects.forEach((select) => {
+    if (!select) return;
+    const currentValue = select.value;
+    const selectedDepartamento = select === elements.formCargoSelect
+      ? elements.formDeptSelect.value
+      : elements.deptSelect.value;
+
+    select.innerHTML = '';
+    if (select === elements.cargoSelect) {
+      const option = document.createElement('option');
+      option.value = '';
+      option.textContent = 'Todos';
+      select.appendChild(option);
+    } else {
+      const option = document.createElement('option');
+      option.value = '';
+      option.textContent = 'Selecione';
+      select.appendChild(option);
+    }
+
+    state.options.cargos
+      .filter((cargo) => !selectedDepartamento || String(cargo.departamento_id) === selectedDepartamento)
+      .forEach((cargo) => {
+        const option = document.createElement('option');
+        option.value = String(cargo.id_cargo);
+        option.textContent = cargo.nome;
+        select.appendChild(option);
+      });
+
+    if (currentValue) {
+      select.value = currentValue;
+    }
+  });
+}
+
+async function loadEmployees() {
+  try {
+    const query = buildQueryParams();
+    const response = await apiFetch(`/funcionarios?${query}`);
+    if (response.status === 401) {
+      window.location.href = '/pages/login.html';
+      return;
+    }
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      mensagem('erro', error?.detail || 'Falha ao carregar funcionários.');
+      return;
+    }
+    const data = await response.json();
+    state.pagination = data.meta;
+    renderEmployees(data.data || []);
+    renderPagination();
+  } catch (error) {
+    console.error('Erro ao carregar funcionários:', error);
+    mensagem('erro', 'Erro ao carregar funcionários.');
+  }
+}
+
+function renderEmployees(funcionarios) {
+  elements.tableBody.innerHTML = '';
+  if (!funcionarios.length) {
+    elements.emptyState.hidden = false;
+    return;
+  }
+  elements.emptyState.hidden = true;
+
+  funcionarios.forEach((funcionario) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${funcionario.matricula || '—'}</td>
+      <td>${funcionario.nome_completo}</td>
+      <td>${funcionario.email_corporativo}</td>
+      <td>${funcionario.departamento?.nome || '—'}</td>
+      <td>${funcionario.cargo?.nome || '—'}</td>
+      <td><span class="status-chip" data-status="${funcionario.status}">${funcionario.status}</span></td>
+      <td>
+        <div class="actions">
+          <button type="button" class="btn-outline btn-small" data-action="detail" data-id="${funcionario.id_funcionario}">Detalhes</button>
+          <button type="button" class="btn-outline btn-small" data-action="edit" data-id="${funcionario.id_funcionario}">Editar</button>
+          <button type="button" class="btn-danger btn-small" data-action="archive" data-id="${funcionario.id_funcionario}">Arquivar</button>
+        </div>
+      </td>
+    `;
+    elements.tableBody.appendChild(tr);
+  });
+}
+
+function renderPagination() {
+  const { page, total_pages } = state.pagination;
+  elements.paginationInfo.textContent = `Página ${page} de ${Math.max(total_pages, 1)}`;
+  elements.prevPageBtn.disabled = page <= 1;
+  elements.nextPageBtn.disabled = page >= total_pages;
+}
+
+function resetFilters() {
+  state.filters.q = '';
+  state.filters.status = '';
+  state.filters.departamento_id = '';
+  state.filters.cargo_id = '';
+  state.filters.modelo_trabalho = '';
+  state.filters.page = 1;
+  elements.searchInput.value = '';
+  elements.statusSelect.value = '';
+  elements.deptSelect.value = '';
+  renderCargoOptions(elements.cargoSelect);
+  elements.cargoSelect.value = '';
+  elements.modeloSelect.value = '';
+  loadEmployees();
+}
+
+function openModal(isEdit = false, funcionario = null) {
+  state.currentEmployeeId = isEdit && funcionario ? funcionario.id_funcionario : null;
+  state.skills = [];
+  elements.form.reset();
+  elements.matriculaInput.value = '';
+  elements.matriculaInput.parentElement.hidden = !isEdit;
+  elements.modalTitle.textContent = isEdit ? 'Editar funcionário' : 'Novo funcionário';
+  elements.statusSelectForm.value = 'Ativo';
+  elements.detailDrawer?.setAttribute('hidden', '');
+
+  if (funcionario) {
+    const {
+      matricula,
+      nome_completo,
+      cpf,
+      data_nascimento,
+      genero,
+      email_corporativo,
+      email_pessoal,
+      departamento_id,
+      cargo_id,
+      status,
+      gestor_id,
+      user_id,
+      data_admissao,
+      modelo_trabalho,
+      jornada,
+      nivel_carreira,
+      skills_principais,
+      areas_interesse,
+      pretensao_movimentacao,
+      telefone,
+      cidade,
+      uf,
+      pais,
+      observacoes
+    } = funcionario;
+
+    elements.hiddenId.value = funcionario.id_funcionario;
+    elements.matriculaInput.value = matricula || '';
+    elements.nomeInput.value = nome_completo || '';
+    elements.cpfInput.value = formatCPFDisplay(cpf || '');
+    elements.dataNascimentoInput.value = data_nascimento || '';
+    elements.generoInput.value = genero || '';
+    elements.emailCorpInput.value = email_corporativo || '';
+    elements.emailPessoalInput.value = email_pessoal || '';
+    elements.formDeptSelect.value = departamento_id ? String(departamento_id) : '';
+    renderCargoOptions(elements.formCargoSelect);
+    elements.formCargoSelect.value = cargo_id ? String(cargo_id) : '';
+    elements.statusSelectForm.value = status || 'Ativo';
+    elements.gestorInput.value = gestor_id || '';
+    elements.userInput.value = user_id || '';
+    elements.dataAdmissaoInput.value = data_admissao || '';
+    elements.modeloTrabalhoSelect.value = modelo_trabalho || '';
+    elements.jornadaInput.value = jornada || '';
+    elements.nivelCarreiraInput.value = nivel_carreira || '';
+    state.skills = Array.isArray(skills_principais) ? [...skills_principais] : [];
+    elements.areasInteresseInput.value = areas_interesse || '';
+    elements.pretensaoInput.value = pretensao_movimentacao || '';
+    elements.telefoneInput.value = telefone ? formatTelefone(telefone) : '';
+    elements.cidadeInput.value = cidade || '';
+    elements.ufInput.value = uf || '';
+    elements.paisInput.value = pais || '';
+    elements.observacoesInput.value = observacoes || '';
+  } else {
+    elements.hiddenId.value = '';
+    elements.formDeptSelect.value = '';
+    renderCargoOptions(elements.formCargoSelect);
+  }
+
+  updateSkillsTags();
+  activateTab('dados');
+  elements.modal.removeAttribute('hidden');
+  elements.nomeInput.focus();
+}
+
+function closeModal() {
+  elements.modal.setAttribute('hidden', '');
+  state.currentEmployeeId = null;
+}
+
+function activateTab(tabName) {
+  elements.tabButtons.forEach((button) => {
+    const isActive = button.dataset.tab === tabName;
+    button.classList.toggle('is-active', isActive);
+  });
+  elements.tabPanels.forEach((panel) => {
+    const isActive = panel.dataset.content === tabName;
+    panel.classList.toggle('is-active', isActive);
+    panel.hidden = !isActive;
+  });
+}
+
+function addSkill(rawValue) {
+  const value = rawValue.trim();
+  if (!value) return;
+  let nome = value;
+  let nivel;
+
+  if (value.includes(':')) {
+    const parts = value.split(':');
+    nome = parts[0].trim();
+    const nivelValue = parts[1].trim();
+    if (!Number.isNaN(Number(nivelValue))) {
+      nivel = Number(nivelValue);
+    } else if (nivelValue) {
+      nivel = nivelValue;
+    }
+  }
+
+  if (!nome) return;
+  if (state.skills.some((skill) => skill.nome.toLowerCase() === nome.toLowerCase())) {
+    mensagem('alerta', 'Esta skill já foi adicionada.');
+    return;
+  }
+
+  const skill = { nome };
+  if (nivel !== undefined) {
+    skill.nivel = nivel;
+  }
+
+  state.skills.push(skill);
+  updateSkillsTags();
+}
+
+function removeSkill(nome) {
+  state.skills = state.skills.filter((skill) => skill.nome !== nome);
+  updateSkillsTags();
+}
+
+function updateSkillsTags() {
+  elements.skillsTags.innerHTML = '';
+  if (!state.skills.length) return;
+  state.skills.forEach((skill) => {
+    const chip = document.createElement('span');
+    chip.className = 'tag-pill';
+    chip.innerHTML = `
+      ${skill.nome}${skill.nivel !== undefined ? ` <small>(nível: ${skill.nivel})</small>` : ''}
+      <button type="button" data-skill="${skill.nome}" aria-label="Remover skill">&times;</button>
+    `;
+    elements.skillsTags.appendChild(chip);
+  });
+}
+
+function serializeForm() {
+  const payload = {
+    nome_completo: elements.nomeInput.value.trim(),
+    cpf: sanitizeCPF(elements.cpfInput.value),
+    data_nascimento: elements.dataNascimentoInput.value || null,
+    genero: elements.generoInput.value.trim() || null,
+    email_corporativo: elements.emailCorpInput.value.trim(),
+    email_pessoal: elements.emailPessoalInput.value.trim() || null,
+    departamento_id: elements.formDeptSelect.value ? Number(elements.formDeptSelect.value) : null,
+    cargo_id: elements.formCargoSelect.value ? Number(elements.formCargoSelect.value) : null,
+    status: elements.statusSelectForm.value,
+    gestor_id: elements.gestorInput.value ? Number(elements.gestorInput.value) : null,
+    user_id: elements.userInput.value ? Number(elements.userInput.value) : null,
+    data_admissao: elements.dataAdmissaoInput.value || null,
+    modelo_trabalho: elements.modeloTrabalhoSelect.value || null,
+    jornada: elements.jornadaInput.value.trim() || null,
+    nivel_carreira: elements.nivelCarreiraInput.value.trim() || null,
+    skills_principais: state.skills,
+    areas_interesse: elements.areasInteresseInput.value.trim() || null,
+    pretensao_movimentacao: elements.pretensaoInput.value.trim() || null,
+    telefone: extractDigits(elements.telefoneInput.value, 11),
+    cidade: elements.cidadeInput.value.trim() || null,
+    uf: elements.ufInput.value.trim().toUpperCase() || null,
+    pais: elements.paisInput.value.trim() || null,
+    observacoes: elements.observacoesInput.value.trim() || null
+  };
+
+  if (!payload.departamento_id) delete payload.departamento_id;
+  if (!payload.cargo_id) delete payload.cargo_id;
+  if (!payload.gestor_id) delete payload.gestor_id;
+  if (!payload.user_id) delete payload.user_id;
+  if (!payload.telefone) {
+    payload.telefone = null;
+  }
+
+  return payload;
+}
+
+async function submitForm(event) {
+  event.preventDefault();
+
+  if (!elements.nomeInput.value.trim()) {
+    mensagem('alerta', 'Informe o nome completo.');
+    activateTab('dados');
+    elements.nomeInput.focus();
+    return;
+  }
+  if (!elements.cpfInput.value.trim()) {
+    mensagem('alerta', 'Informe o CPF.');
+    activateTab('dados');
+    elements.cpfInput.focus();
+    return;
+  }
+  if (!elements.emailCorpInput.value.trim()) {
+    mensagem('alerta', 'Informe o e-mail corporativo.');
+    activateTab('organizacao');
+    elements.emailCorpInput.focus();
+    return;
+  }
+  if (!elements.formDeptSelect.value) {
+    mensagem('alerta', 'Selecione o departamento.');
+    activateTab('organizacao');
+    elements.formDeptSelect.focus();
+    return;
+  }
+  if (!elements.formCargoSelect.value) {
+    mensagem('alerta', 'Selecione o cargo.');
+    activateTab('organizacao');
+    elements.formCargoSelect.focus();
+    return;
+  }
+  if (!elements.dataAdmissaoInput.value) {
+    mensagem('alerta', 'Informe a data de admissão.');
+    activateTab('trabalho');
+    elements.dataAdmissaoInput.focus();
+    return;
+  }
+
+  const payload = serializeForm();
+  const isEdit = Boolean(state.currentEmployeeId);
+
+  try {
+    const response = await apiFetch(isEdit ? `/funcionarios/${state.currentEmployeeId}` : '/funcionarios', {
+      method: isEdit ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (data?.errors) {
+        const firstError = Object.values(data.errors)[0];
+        mensagem('erro', Array.isArray(firstError) ? firstError[0] : firstError);
+      } else {
+        mensagem('erro', data?.detail || 'Falha ao salvar funcionário.');
+      }
+      return;
+    }
+
+    mensagem('sucesso', isEdit ? 'Funcionário atualizado com sucesso.' : 'Funcionário criado com sucesso.');
+    closeModal();
+    await loadEmployees();
+  } catch (error) {
+    console.error('Erro ao salvar funcionário:', error);
+    mensagem('erro', 'Erro ao salvar funcionário.');
+  }
+}
+
+async function fetchEmployee(id) {
+  try {
+    const response = await apiFetch(`/funcionarios/${id}`);
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      mensagem('erro', data?.detail || 'Não foi possível carregar o funcionário.');
+      return null;
+    }
+    const data = await response.json();
+    return data.data;
+  } catch (error) {
+    console.error('Erro ao buscar funcionário:', error);
+    mensagem('erro', 'Erro ao buscar funcionário.');
+    return null;
+  }
+}
+
+function renderDetail(funcionario) {
+  detailState.current = funcionario;
+  detailState.isArchived = Boolean(funcionario.deleted_at);
+  elements.detailName.textContent = `${funcionario.nome_completo} (${funcionario.matricula || 'sem matrícula'})`;
+
+  const sections = [
+    {
+      title: 'Dados pessoais',
+      items: [
+        { label: 'CPF', value: formatCPFDisplay(funcionario.cpf) },
+        { label: 'Data de nascimento', value: funcionario.data_nascimento || '—' },
+        { label: 'Gênero', value: funcionario.genero || '—' }
+      ]
+    },
+    {
+      title: 'Vínculo organizacional',
+      items: [
+        { label: 'E-mail corporativo', value: funcionario.email_corporativo },
+        { label: 'Departamento', value: funcionario.departamento?.nome || '—' },
+        { label: 'Cargo', value: funcionario.cargo?.nome || '—' },
+        { label: 'Status', value: funcionario.status },
+        { label: 'Gestor', value: funcionario.gestor ? `${funcionario.gestor.nome_completo} (${funcionario.gestor.matricula})` : '—' },
+        { label: 'Usuário vinculado', value: funcionario.usuario ? `${funcionario.usuario.nome} (${funcionario.usuario.email})` : '—' }
+      ]
+    },
+    {
+      title: 'Trabalho',
+      items: [
+        { label: 'Data de admissão', value: funcionario.data_admissao || '—' },
+        { label: 'Modelo de trabalho', value: funcionario.modelo_trabalho || '—' },
+        { label: 'Jornada', value: funcionario.jornada || '—' },
+        { label: 'Nível de carreira', value: funcionario.nivel_carreira || '—' }
+      ]
+    },
+    {
+      title: 'Mobilidade interna',
+      items: [
+        { label: 'Áreas de interesse', value: funcionario.areas_interesse || '—' },
+        { label: 'Pretensão de movimentação', value: funcionario.pretensao_movimentacao || '—' }
+      ]
+    },
+    {
+      title: 'Contato',
+      items: [
+        { label: 'Telefone', value: funcionario.telefone ? formatTelefone(funcionario.telefone) : '—' },
+        { label: 'E-mail pessoal', value: funcionario.email_pessoal || '—' }
+      ]
+    },
+    {
+      title: 'Localização',
+      items: [
+        { label: 'Cidade', value: funcionario.cidade || '—' },
+        { label: 'UF', value: funcionario.uf || '—' },
+        { label: 'País', value: funcionario.pais || '—' }
+      ]
+    },
+    {
+      title: 'Observações',
+      items: [
+        { label: 'Observações', value: funcionario.observacoes || '—' },
+        {
+          label: 'Skills principais',
+          value: funcionario.skills_principais?.length
+            ? funcionario.skills_principais.map((skill) => `${skill.nome}${skill.nivel !== undefined ? ` (nível: ${skill.nivel})` : ''}`).join(', ')
+            : '—'
+        }
+      ]
+    }
+  ];
+
+  elements.detailBody.innerHTML = '';
+  sections.forEach((section) => {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'detail-body-section';
+    const title = document.createElement('h3');
+    title.textContent = section.title;
+    wrapper.appendChild(title);
+
+    section.items.forEach((item) => {
+      const div = document.createElement('div');
+      div.className = 'detail-item';
+      div.innerHTML = `<span>${item.label}</span>${item.value}`;
+      wrapper.appendChild(div);
+    });
+
+    elements.detailBody.appendChild(wrapper);
+  });
+
+  elements.detailToggleStatus.textContent = detailState.isArchived ? 'Restaurar' : 'Arquivar';
+  elements.detailToggleStatus.dataset.action = detailState.isArchived ? 'restore' : 'archive';
+
+  elements.detailDrawer.removeAttribute('hidden');
+}
+
+async function openDetail(id) {
+  const funcionario = await fetchEmployee(id);
+  if (!funcionario) return;
+  renderDetail(funcionario);
+}
+
+async function archiveEmployee(id) {
+  try {
+    const response = await apiFetch(`/funcionarios/${id}`, { method: 'DELETE' });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      mensagem('erro', data?.detail || 'Falha ao arquivar funcionário.');
+      return false;
+    }
+    mensagem('sucesso', 'Funcionário arquivado.');
+    await loadEmployees();
+    return true;
+  } catch (error) {
+    console.error('Erro ao arquivar funcionário:', error);
+    mensagem('erro', 'Erro ao arquivar funcionário.');
+    return false;
+  }
+}
+
+async function restoreEmployee(id) {
+  try {
+    const response = await apiFetch(`/funcionarios/${id}/restaurar`, { method: 'PATCH' });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      mensagem('erro', data?.detail || 'Falha ao restaurar funcionário.');
+      return false;
+    }
+    mensagem('sucesso', 'Funcionário restaurado.');
+    await loadEmployees();
+    return data.data;
+  } catch (error) {
+    console.error('Erro ao restaurar funcionário:', error);
+    mensagem('erro', 'Erro ao restaurar funcionário.');
+    return false;
+  }
+}
+
+function handleTableAction(event) {
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  const id = Number(button.dataset.id);
+  const action = button.dataset.action;
+
+  if (action === 'detail') {
+    openDetail(id);
+    return;
+  }
+  if (action === 'edit') {
+    fetchEmployee(id).then((funcionario) => {
+      if (funcionario) {
+        openModal(true, funcionario);
+      }
+    });
+    return;
+  }
+  if (action === 'archive') {
+    if (confirm('Deseja arquivar este funcionário?')) {
+      archiveEmployee(id);
+    }
+  }
+}
+
+function handleDetailAction() {
+  if (!detailState.current) return;
+  const id = detailState.current.id_funcionario;
+  if (detailState.isArchived) {
+    restoreEmployee(id).then((funcionario) => {
+      if (funcionario) {
+        detailState.isArchived = false;
+        renderDetail(funcionario);
+      }
+    });
+  } else if (confirm('Deseja arquivar este funcionário?')) {
+    archiveEmployee(id).then((success) => {
+      if (success) {
+        detailState.isArchived = true;
+        elements.detailToggleStatus.textContent = 'Restaurar';
+        elements.detailToggleStatus.dataset.action = 'restore';
+      }
+    });
+  }
+}
+
+function setupEvents() {
+  elements.searchInput.addEventListener('input', (event) => {
+    state.filters.q = event.target.value.trim();
+    debouncedLoadEmployees();
+  });
+
+  elements.statusSelect.addEventListener('change', (event) => {
+    state.filters.status = event.target.value;
+    state.filters.page = 1;
+    loadEmployees();
+  });
+
+  elements.deptSelect.addEventListener('change', (event) => {
+    state.filters.departamento_id = event.target.value;
+    state.filters.cargo_id = '';
+    renderCargoOptions(elements.cargoSelect);
+    elements.cargoSelect.value = '';
+    state.filters.page = 1;
+    loadEmployees();
+  });
+
+  elements.cargoSelect.addEventListener('change', (event) => {
+    state.filters.cargo_id = event.target.value;
+    state.filters.page = 1;
+    loadEmployees();
+  });
+
+  elements.modeloSelect.addEventListener('change', (event) => {
+    state.filters.modelo_trabalho = event.target.value;
+    state.filters.page = 1;
+    loadEmployees();
+  });
+
+  elements.clearFiltersBtn.addEventListener('click', resetFilters);
+
+  elements.newEmployeeBtn.addEventListener('click', () => openModal(false, null));
+  elements.modalClose.addEventListener('click', closeModal);
+  elements.formCancel.addEventListener('click', closeModal);
+  elements.form.addEventListener('submit', submitForm);
+
+  elements.formDeptSelect.addEventListener('change', () => {
+    renderCargoOptions(elements.formCargoSelect);
+  });
+
+  elements.cpfInput.addEventListener('input', (event) => {
+    event.target.value = formatCPFDisplay(event.target.value);
+  });
+
+  elements.telefoneInput.addEventListener('input', (event) => {
+    event.target.value = formatTelefone(event.target.value);
+  });
+
+  elements.skillsInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ',') {
+      event.preventDefault();
+      addSkill(event.target.value);
+      event.target.value = '';
+    }
+  });
+
+  elements.skillsTags.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-skill]');
+    if (!button) return;
+    removeSkill(button.dataset.skill);
+  });
+
+  elements.tabButtons.forEach((button) => {
+    button.addEventListener('click', () => activateTab(button.dataset.tab));
+  });
+
+  elements.tableBody.addEventListener('click', handleTableAction);
+
+  elements.prevPageBtn.addEventListener('click', () => {
+    if (state.pagination.page <= 1) return;
+    state.filters.page = state.pagination.page - 1;
+    loadEmployees();
+  });
+
+  elements.nextPageBtn.addEventListener('click', () => {
+    if (state.pagination.page >= state.pagination.total_pages) return;
+    state.filters.page = state.pagination.page + 1;
+    loadEmployees();
+  });
+
+  elements.detailClose.addEventListener('click', () => {
+    elements.detailDrawer.setAttribute('hidden', '');
+  });
+
+  elements.detailEdit.addEventListener('click', () => {
+    if (detailState.current) {
+      openModal(true, detailState.current);
+    }
+  });
+
+  elements.detailToggleStatus.addEventListener('click', handleDetailAction);
+
+  elements.detailDrawer.addEventListener('click', (event) => {
+    if (event.target === elements.detailDrawer) {
+      elements.detailDrawer.setAttribute('hidden', '');
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  await loadOptions();
+  setupEvents();
+  await loadEmployees();
+});

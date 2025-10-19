@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestão de Funcionários</title>
+  <link rel="stylesheet" href="../assets/styles/padrao.css">
+  <link rel="stylesheet" href="../assets/styles/header.css">
+  <link rel="stylesheet" href="../assets/styles/funcionarios.css">
+</head>
+<body>
+  <div id="mensagem" style="display:none;"></div>
+  <main class="employees-page">
+    <section class="employees-toolbar">
+      <div class="toolbar-primary">
+        <h1>Funcionários</h1>
+        <button type="button" id="btn-new-employee" class="btn-primary">Novo funcionário</button>
+      </div>
+      <div class="filters">
+        <div class="filter-group">
+          <label for="filter-search">Busca</label>
+          <input type="search" id="filter-search" placeholder="Nome, CPF ou e-mail">
+        </div>
+        <div class="filter-group">
+          <label for="filter-status">Status</label>
+          <select id="filter-status">
+            <option value="">Todos</option>
+            <option value="Ativo">Ativo</option>
+            <option value="Afastado">Afastado</option>
+            <option value="Desligado">Desligado</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="filter-departamento">Departamento</label>
+          <select id="filter-departamento">
+            <option value="">Todos</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="filter-cargo">Cargo</label>
+          <select id="filter-cargo">
+            <option value="">Todos</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="filter-modelo">Modelo de trabalho</label>
+          <select id="filter-modelo">
+            <option value="">Todos</option>
+            <option value="Presencial">Presencial</option>
+            <option value="Hibrido">Híbrido</option>
+            <option value="Remoto">Remoto</option>
+          </select>
+        </div>
+        <button type="button" id="btn-clear-filters" class="btn-outline">Limpar filtros</button>
+      </div>
+    </section>
+
+    <section class="employees-table-section">
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Matrícula</th>
+              <th>Nome</th>
+              <th>E-mail corporativo</th>
+              <th>Departamento</th>
+              <th>Cargo</th>
+              <th>Status</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="employees-table-body"></tbody>
+        </table>
+        <p id="employees-empty-state" class="empty-state" hidden>Nenhum funcionário encontrado.</p>
+      </div>
+      <div class="pagination">
+        <button type="button" id="btn-prev-page" class="btn-outline" disabled>Anterior</button>
+        <span id="pagination-info"></span>
+        <button type="button" id="btn-next-page" class="btn-outline" disabled>Próxima</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="employee-modal" class="modal" hidden>
+    <div class="modal-backdrop"></div>
+    <div class="modal-content">
+      <header class="modal-header">
+        <h2 id="employee-modal-title">Novo funcionário</h2>
+        <button type="button" id="employee-modal-close" aria-label="Fechar formulário">&times;</button>
+      </header>
+      <form id="employee-form" novalidate>
+        <input type="hidden" id="employee-id">
+        <div class="tablist" role="tablist">
+          <button type="button" class="tab-button is-active" data-tab="dados">Dados Pessoais</button>
+          <button type="button" class="tab-button" data-tab="organizacao">Vínculo Organizacional</button>
+          <button type="button" class="tab-button" data-tab="trabalho">Trabalho</button>
+          <button type="button" class="tab-button" data-tab="mobilidade">Mobilidade Interna</button>
+          <button type="button" class="tab-button" data-tab="contato">Contato</button>
+          <button type="button" class="tab-button" data-tab="localizacao">Localização</button>
+          <button type="button" class="tab-button" data-tab="observacoes">Observações</button>
+        </div>
+
+        <section class="tab-panel is-active" data-content="dados">
+          <div class="form-grid">
+            <div class="field-group">
+              <label for="input-matricula">Matrícula</label>
+              <input type="text" id="input-matricula" readonly placeholder="Gerada automaticamente">
+            </div>
+            <div class="field-group">
+              <label for="input-nome-completo">Nome completo *</label>
+              <input type="text" id="input-nome-completo" required>
+            </div>
+            <div class="field-group">
+              <label for="input-cpf">CPF *</label>
+              <input type="text" id="input-cpf" maxlength="14" required placeholder="000.000.000-00">
+            </div>
+            <div class="field-group">
+              <label for="input-data-nascimento">Data de nascimento</label>
+              <input type="date" id="input-data-nascimento">
+            </div>
+            <div class="field-group">
+              <label for="input-genero">Gênero</label>
+              <input type="text" id="input-genero" placeholder="Masculino, Feminino, etc.">
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel" data-content="organizacao" hidden>
+          <div class="form-grid">
+            <div class="field-group">
+              <label for="input-email-corporativo">E-mail corporativo *</label>
+              <input type="email" id="input-email-corporativo" required>
+            </div>
+            <div class="field-group">
+              <label for="input-email-pessoal">E-mail pessoal</label>
+              <input type="email" id="input-email-pessoal">
+            </div>
+            <div class="field-group">
+              <label for="select-departamento">Departamento *</label>
+              <select id="select-departamento" required></select>
+            </div>
+            <div class="field-group">
+              <label for="select-cargo">Cargo *</label>
+              <select id="select-cargo" required></select>
+            </div>
+            <div class="field-group">
+              <label for="select-status">Status *</label>
+              <select id="select-status" required>
+                <option value="Ativo">Ativo</option>
+                <option value="Afastado">Afastado</option>
+                <option value="Desligado">Desligado</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="input-gestor">Gestor (ID do funcionário)</label>
+              <input type="number" id="input-gestor" min="1" step="1" placeholder="Ex.: 12">
+            </div>
+            <div class="field-group">
+              <label for="input-user-id">Usuário vinculado (ID)</label>
+              <input type="number" id="input-user-id" min="1" step="1" placeholder="Informe o ID do usuário">
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel" data-content="trabalho" hidden>
+          <div class="form-grid">
+            <div class="field-group">
+              <label for="input-data-admissao">Data de admissão *</label>
+              <input type="date" id="input-data-admissao" required>
+            </div>
+            <div class="field-group">
+              <label for="select-modelo-trabalho">Modelo de trabalho</label>
+              <select id="select-modelo-trabalho">
+                <option value="">Selecione</option>
+                <option value="Presencial">Presencial</option>
+                <option value="Hibrido">Híbrido</option>
+                <option value="Remoto">Remoto</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="input-jornada">Jornada</label>
+              <input type="text" id="input-jornada" placeholder="Ex.: 40h semanais">
+            </div>
+            <div class="field-group">
+              <label for="input-nivel-carreira">Nível de carreira</label>
+              <input type="text" id="input-nivel-carreira" placeholder="Júnior, Pleno, etc.">
+            </div>
+            <div class="field-group">
+              <label for="input-skills">Skills principais</label>
+              <div class="tag-input" data-field="skills_principais">
+                <div id="skills-tags" class="tag-list"></div>
+                <input type="text" id="input-skills" placeholder="Digite a skill e pressione Enter">
+              </div>
+              <small>Use dois pontos para informar o nível (ex.: JavaScript:4).</small>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel" data-content="mobilidade" hidden>
+          <div class="form-grid">
+            <div class="field-group">
+              <label for="input-areas-interesse">Áreas de interesse</label>
+              <textarea id="input-areas-interesse" rows="3"></textarea>
+            </div>
+            <div class="field-group">
+              <label for="input-pretensao">Pretensão de movimentação</label>
+              <textarea id="input-pretensao" rows="3"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel" data-content="contato" hidden>
+          <div class="form-grid">
+            <div class="field-group">
+              <label for="input-telefone">Telefone</label>
+              <input type="tel" id="input-telefone" placeholder="(00) 00000-0000">
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel" data-content="localizacao" hidden>
+          <div class="form-grid">
+            <div class="field-group">
+              <label for="input-cidade">Cidade</label>
+              <input type="text" id="input-cidade">
+            </div>
+            <div class="field-group">
+              <label for="input-uf">UF</label>
+              <input type="text" id="input-uf" maxlength="2" placeholder="UF">
+            </div>
+            <div class="field-group">
+              <label for="input-pais">País</label>
+              <input type="text" id="input-pais">
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel" data-content="observacoes" hidden>
+          <div class="form-grid">
+            <div class="field-group full-width">
+              <label for="input-observacoes">Observações</label>
+              <textarea id="input-observacoes" rows="4"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <footer class="modal-footer">
+          <button type="button" id="employee-form-cancel" class="btn-outline">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <aside id="employee-detail" class="detail-drawer" hidden aria-live="polite">
+    <div class="detail-content">
+      <header class="detail-header">
+        <h2 id="detail-name">Detalhes do funcionário</h2>
+        <button type="button" id="detail-close" aria-label="Fechar detalhes">&times;</button>
+      </header>
+      <div id="detail-body"></div>
+      <footer class="detail-footer">
+        <button type="button" id="detail-edit" class="btn-primary">Editar</button>
+        <button type="button" id="detail-toggle-status" class="btn-outline">Arquivar</button>
+      </footer>
+    </div>
+  </aside>
+
+  <script type="module" src="../assets/scripts/header.js"></script>
+  <script type="module" src="../assets/scripts/funcionarios.js"></script>
+</body>
+</html>

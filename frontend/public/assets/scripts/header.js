@@ -1,13 +1,10 @@
 ﻿import { apiFetch } from './api/apiFetch.js';
-import { voltarLogin } from './padrao.js';
+import { voltarLogin, handleAuthError } from './padrao.js';
 
 async function hydrateUserInfo() {
   try {
     const res = await apiFetch('/usuarios/me');
-    if (res.status === 401) {
-      window.location.href = '/pages/login.html';
-      return;
-    }
+    if (await handleAuthError(res, { redirectHome: false, silent: true })) return;
     if (!res.ok) return;
     const data = await res.json();
     const nome = data?.usuario?.nome;

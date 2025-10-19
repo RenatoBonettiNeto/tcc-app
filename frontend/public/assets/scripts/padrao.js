@@ -33,3 +33,39 @@ export function voltarLogin() {
             window.location.href = '/pages/login.html';
         });
 }
+
+export async function handleAuthError(response, {
+    redirectLogin = true,
+    redirectHome = true,
+    fallbackMessage = 'Você não tem permissão para acessar este recurso.',
+    silent = false
+} = {}) {
+    if (response.status === 401) {
+        if (redirectLogin) {
+            window.location.href = '/pages/login.html';
+        }
+        return true;
+    }
+
+    if (response.status === 403) {
+        let detail;
+        try {
+            const data = await response.json();
+            detail = data?.detail;
+        } catch (err) {
+            detail = null;
+        }
+
+        if (!silent) {
+            mensagem('alerta', detail || fallbackMessage);
+        }
+
+        if (redirectHome) {
+            window.location.href = '/pages/homepage.html';
+        }
+
+        return true;
+    }
+
+    return false;
+}

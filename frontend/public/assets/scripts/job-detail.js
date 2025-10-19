@@ -1,9 +1,10 @@
 ﻿import { apiFetch } from './api/apiFetch.js';
-import { mensagem } from './padrao.js';
+import { mensagem, handleAuthError } from './padrao.js';
 
 let vagaAtual = null;
 let curriculos = [];
 let usuario = null;
+const PERMISSION_MESSAGE = 'Você não tem permissão para acessar este recurso.';
 
 function getVagaId() {
   const params = new URLSearchParams(window.location.search);
@@ -167,10 +168,7 @@ function renderCurriculos() {
 async function carregarCurriculos() {
   try {
     const resp = await apiFetch('/arquivos/me');
-    if (resp.status === 401) {
-      window.location.href = '/pages/login.html';
-      return;
-    }
+    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
     if (!resp.ok) {
       mensagem('erro', 'Falha ao carregar curriculos.');
       return;
@@ -186,10 +184,7 @@ async function carregarCurriculos() {
 async function carregarUsuario() {
   try {
     const resp = await apiFetch('/usuarios/me');
-    if (resp.status === 401) {
-      window.location.href = '/pages/login.html';
-      return;
-    }
+    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
     if (!resp.ok) return;
     const data = await resp.json();
     usuario = data.usuario;
@@ -202,10 +197,7 @@ async function carregarUsuario() {
 async function carregarVaga(id) {
   try {
     const resp = await apiFetch(`/vagas/${id}`);
-    if (resp.status === 401) {
-      window.location.href = '/pages/login.html';
-      return;
-    }
+    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
     if (resp.status === 404) {
       mensagem('alerta', 'Vaga nao encontrada.');
       return;
@@ -290,6 +282,7 @@ async function enviarCandidatura(event) {
         consentimentoLGPD: consent
       })
     });
+    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
       mensagem('erro', data?.error || 'Falha ao enviar candidatura.');

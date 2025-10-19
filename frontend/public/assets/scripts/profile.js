@@ -1,5 +1,5 @@
 ﻿import { apiFetch } from './api/apiFetch.js';
-import { mensagem } from './padrao.js';
+import { mensagem, handleAuthError } from './padrao.js';
 
 const MAX_FILES_PER_USER = 20;
 const VIEWABLE_MIME = new Set(['application/pdf', 'image/png', 'image/jpeg']);
@@ -16,6 +16,8 @@ const TIPO_LABEL = {
   documento_legal: 'Documento legal',
   outro: 'Outro'
 };
+
+const PERMISSION_MESSAGE = 'Você não tem permissão para acessar este recurso.';
 
 let documentos = [];
 let usuario = null;
@@ -160,10 +162,7 @@ function renderDocumentList() {
 async function carregarDocumentos() {
   try {
     const resp = await apiFetch('/arquivos/me');
-    if (resp.status === 401) {
-      window.location.href = '/pages/login.html';
-      return;
-    }
+    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
     if (!resp.ok) {
       mensagem('erro', 'Falha ao carregar documentos.');
       return;
@@ -179,10 +178,7 @@ async function carregarDocumentos() {
 async function carregarUsuario() {
   try {
     const resp = await apiFetch('/usuarios/me');
-    if (resp.status === 401) {
-      window.location.href = '/pages/login.html';
-      return;
-    }
+    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
     if (!resp.ok) return;
     const data = await resp.json();
     usuario = data.usuario;
@@ -219,6 +215,7 @@ async function handleRename(doc) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ nome: finalName })
     });
+    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
       mensagem('erro', data?.error || 'Falha ao renomear.');
@@ -235,6 +232,7 @@ async function handleRename(doc) {
 async function handleSetPrincipal(doc) {
   try {
     const resp = await apiFetch(`/arquivos/${doc.id}/principal`, { method: 'PATCH' });
+    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
       mensagem('erro', data?.error || 'Nao foi possivel definir como principal.');
@@ -253,6 +251,7 @@ async function handleDelete(doc) {
   if (!confirmar) return;
   try {
     const resp = await apiFetch(`/arquivos/${doc.id}`, { method: 'DELETE' });
+    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
     if (!resp.ok && resp.status !== 204) {
       const data = await resp.json().catch(() => ({}));
       mensagem('erro', data?.error || 'Falha ao excluir arquivo.');
@@ -275,6 +274,9 @@ async function uploadArquivo(file, tipo) {
     method: 'POST',
     body: formData
   });
+  if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) {
+    throw new Error(PERMISSION_MESSAGE);
+  }
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
     throw new Error(data?.error || 'Erro no upload.');
@@ -375,6 +377,7 @@ function initContactForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ nome, nomeCompleto, email, telefone })
       });
+      if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) {
         mensagem('erro', data?.error || 'Falha ao salvar dados.');
@@ -476,6 +479,7 @@ function initPasswordModal() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ senhaAtual, novaSenha })
       });
+      if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) {
         mensagem('erro', data?.error || 'Falha ao alterar senha.');

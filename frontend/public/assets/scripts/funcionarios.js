@@ -1,8 +1,9 @@
 import { apiFetch } from './api/apiFetch.js';
-import { mensagem } from './padrao.js';
+import { mensagem, handleAuthError } from './padrao.js';
 
 const STATUS_OPTIONS = ['Ativo', 'Afastado', 'Desligado'];
 const MODELOS_TRABALHO = ['Presencial', 'Hibrido', 'Remoto'];
+const PERMISSION_MESSAGE = 'Você não tem permissão para acessar este módulo.';
 
 const state = {
   filters: {
@@ -152,6 +153,7 @@ function buildQueryParams() {
 async function loadOptions() {
   try {
     const response = await apiFetch('/funcionarios/opcoes');
+    if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
     if (!response.ok) {
       mensagem('erro', 'Falha ao carregar departamentos e cargos.');
       return;
@@ -237,10 +239,7 @@ async function loadEmployees() {
   try {
     const query = buildQueryParams();
     const response = await apiFetch(`/funcionarios?${query}`);
-    if (response.status === 401) {
-      window.location.href = '/pages/login.html';
-      return;
-    }
+    if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
       mensagem('erro', error?.detail || 'Falha ao carregar funcionários.');
@@ -540,6 +539,7 @@ async function submitForm(event) {
       body: JSON.stringify(payload)
     });
 
+    if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       if (data?.errors) {
@@ -563,6 +563,7 @@ async function submitForm(event) {
 async function fetchEmployee(id) {
   try {
     const response = await apiFetch(`/funcionarios/${id}`);
+    if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return null;
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
       mensagem('erro', data?.detail || 'Não foi possível carregar o funcionário.');
@@ -680,6 +681,7 @@ async function openDetail(id) {
 async function archiveEmployee(id) {
   try {
     const response = await apiFetch(`/funcionarios/${id}`, { method: 'DELETE' });
+    if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return false;
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       mensagem('erro', data?.detail || 'Falha ao arquivar funcionário.');
@@ -698,6 +700,7 @@ async function archiveEmployee(id) {
 async function restoreEmployee(id) {
   try {
     const response = await apiFetch(`/funcionarios/${id}/restaurar`, { method: 'PATCH' });
+    if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return false;
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       mensagem('erro', data?.detail || 'Falha ao restaurar funcionário.');

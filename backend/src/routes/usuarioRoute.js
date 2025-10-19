@@ -7,6 +7,7 @@ const authMiddleware = require('../middleware/authMiddleware');
 router.post('/register', validaFields(['nome', 'email', 'senha']), UsuarioController.register);
 router.post('/login', validaFields(['login', 'senha']), UsuarioController.login);
 router.post('/alteruser', authMiddleware, UsuarioController.alterUser);
+router.post('/alterar-senha', authMiddleware, UsuarioController.changePassword);
 router.post('/logout', UsuarioController.logout);
 router.get('/me', authMiddleware, UsuarioController.me);
 

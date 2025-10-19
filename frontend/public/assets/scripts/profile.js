@@ -391,9 +391,96 @@ function initContactForm() {
   });
 }
 
+function initPasswordModal() {
+  const modal = document.getElementById('password-modal');
+  const openBtn = document.getElementById('change-password-button');
+  const cancelBtn = document.getElementById('password-cancel');
+  const form = document.getElementById('password-form');
+  const backdrop = modal?.querySelector('.modal-backdrop');
+
+  if (!modal || !openBtn || !cancelBtn || !form) return;
+
+  const closeModal = () => {
+    modal.setAttribute('hidden', '');
+    form.reset();
+    document.removeEventListener('keydown', handleEscape);
+  };
+
+  const openModal = () => {
+    modal.removeAttribute('hidden');
+    document.addEventListener('keydown', handleEscape);
+    const currentPasswordInput = document.getElementById('current-password');
+    currentPasswordInput?.focus();
+  };
+
+  const handleEscape = (event) => {
+    if (event.key === 'Escape') {
+      closeModal();
+    }
+  };
+
+  openBtn.addEventListener('click', () => {
+    openModal();
+  });
+
+  cancelBtn.addEventListener('click', () => {
+    closeModal();
+  });
+
+  if (backdrop) {
+    backdrop.addEventListener('click', () => closeModal());
+  }
+
+  modal.addEventListener('click', (event) => {
+    if (event.target === modal) {
+      closeModal();
+    }
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const senhaAtual = form.senhaAtual?.value?.trim();
+    const novaSenha = form.novaSenha?.value?.trim();
+    const confirmarSenha = form.confirmarSenha?.value?.trim();
+
+    if (!senhaAtual || !novaSenha || !confirmarSenha) {
+      mensagem('alerta', 'Preencha todos os campos de senha.');
+      return;
+    }
+
+    if (novaSenha !== confirmarSenha) {
+      mensagem('alerta', 'As novas senhas nao coincidem.');
+      return;
+    }
+
+    try {
+      if (submitBtn) submitBtn.disabled = true;
+      const resp = await apiFetch('/usuarios/alterar-senha', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ senhaAtual, novaSenha })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        mensagem('erro', data?.error || 'Falha ao alterar senha.');
+        return;
+      }
+      mensagem('sucesso', data?.mensagem || 'Senha alterada com sucesso.');
+      closeModal();
+    } catch (err) {
+      console.error('Erro ao alterar senha:', err);
+      mensagem('erro', 'Falha ao alterar senha.');
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   initUploadArea();
   initContactForm();
+  initPasswordModal();
   await Promise.all([carregarUsuario(), carregarDocumentos()]);
   updateDocumentCount();
 });

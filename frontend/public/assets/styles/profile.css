@@ -76,6 +76,14 @@ body {
   gap: 20px;
 }
 
+.form-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
 .field-group {
   display: flex;
   flex-direction: column;
@@ -319,6 +327,55 @@ body {
   font-size: 0.95rem;
 }
 
+.modal[hidden] {
+  display: none;
+}
+
+.modal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1100;
+}
+
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+}
+
+.modal-content {
+  position: relative;
+  background: var(--profile-surface);
+  border-radius: 16px;
+  border: 1px solid var(--profile-border);
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.25);
+  padding: 28px 32px;
+  max-width: 420px;
+  width: min(90%, 420px);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  z-index: 1;
+}
+
+.modal-content h3 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: var(--profile-text);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 8px;
+}
+
 @media (max-width: 900px) {
   .profile-container {
     margin-top: 96px;
@@ -339,6 +396,11 @@ body {
 @media (max-width: 640px) {
   #contact-form {
     grid-template-columns: 1fr;
+  }
+
+  .form-actions {
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .action-list {

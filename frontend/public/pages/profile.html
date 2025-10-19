@@ -38,7 +38,10 @@
           <label for="contact-phone">Telefone</label>
           <input type="tel" id="contact-phone" name="telefone" maxlength="20" autocomplete="tel" placeholder="(00) 00000-0000">
         </div>
-        <button type="submit" class="btn-primary">Salvar</button>
+        <div class="form-actions">
+          <button type="submit" class="btn-primary">Salvar</button>
+          <button type="button" id="change-password-button" class="btn-outline">Alterar senha</button>
+        </div>
       </form>
     </section>
 
@@ -95,6 +98,31 @@
       </div>
     </section>
   </main>
+
+  <div id="password-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="password-modal-title" hidden>
+    <div class="modal-backdrop"></div>
+    <div class="modal-content">
+      <h3 id="password-modal-title">Alterar senha</h3>
+      <form id="password-form" novalidate>
+        <div class="field-group">
+          <label for="current-password">Senha atual</label>
+          <input type="password" id="current-password" name="senhaAtual" required autocomplete="current-password">
+        </div>
+        <div class="field-group">
+          <label for="new-password">Nova senha</label>
+          <input type="password" id="new-password" name="novaSenha" required autocomplete="new-password">
+        </div>
+        <div class="field-group">
+          <label for="confirm-password">Confirmar nova senha</label>
+          <input type="password" id="confirm-password" name="confirmarSenha" required autocomplete="new-password">
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="password-cancel" class="btn-outline">Cancelar</button>
+          <button type="submit" class="btn-primary">Confirmar</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <script type="module" src="../assets/scripts/header.js"></script>
   <script type="module" src="../assets/scripts/profile.js"></script>

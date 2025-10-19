@@ -124,6 +124,30 @@ module.exports = {
     };
   },
 
+  async changePassword({ id_usuario, senhaAtual, novaSenha }) {
+    const usuario = await Usuarios.findByPk(id_usuario);
+
+    if (!usuario) {
+      const err = new Error('Usuario nao encontrado.');
+      err.status = 404;
+      throw err;
+    }
+
+    const senhaConfere = await bcrypt.compare(senhaAtual, usuario.senha);
+    if (!senhaConfere) {
+      const err = new Error('Senha atual incorreta.');
+      err.status = 400;
+      throw err;
+    }
+
+    const hashSenha = await bcrypt.hash(novaSenha, 10);
+    usuario.senha = hashSenha;
+    usuario.atualizadoEm = new Date();
+    await usuario.save();
+
+    return { mensagem: 'Senha alterada com sucesso.' };
+  },
+
   async getById(id_usuario) {
     const usuario = await Usuarios.findByPk(id_usuario);
     return usuario ? buildUsuarioPayload(usuario) : null;

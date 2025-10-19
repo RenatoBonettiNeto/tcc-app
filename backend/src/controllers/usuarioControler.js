@@ -48,6 +48,25 @@ module.exports = {
     }
   },
 
+  async changePassword(req, res) {
+    try {
+      const { senhaAtual, novaSenha } = req.body;
+      const id_usuario = req.user.id;
+
+      if (!senhaAtual || !novaSenha) {
+        return res.status(400).json({ error: 'Informe senha atual e nova senha.' });
+      }
+
+      const resultado = await usuarioService.changePassword({ id_usuario, senhaAtual, novaSenha });
+      res.status(200).json(resultado);
+    } catch (error) {
+      console.error('Erro ao alterar senha:', error);
+      res.status(error.status || 500).json({
+        error: error.message || 'Erro interno do servidor.'
+      });
+    }
+  },
+
   async me(req, res) {
     try {
       const id = req.user?.id;

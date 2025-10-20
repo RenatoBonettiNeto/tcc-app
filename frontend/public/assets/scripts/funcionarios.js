@@ -1,8 +1,6 @@
 import { apiFetch } from './api/apiFetch.js';
 import { mensagem, handleAuthError } from './padrao.js';
 
-const STATUS_OPTIONS = ['Ativo', 'Afastado', 'Desligado'];
-const MODELOS_TRABALHO = ['Presencial', 'Hibrido', 'Remoto'];
 const PERMISSION_MESSAGE = 'Você não tem permissão para acessar este módulo.';
 
 const state = {

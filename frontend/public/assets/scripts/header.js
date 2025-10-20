@@ -1,19 +1,93 @@
 ﻿import { apiFetch } from './api/apiFetch.js';
 import { voltarLogin, handleAuthError } from './padrao.js';
 
-async function hydrateUserInfo() {
+const NAV_LINKS = {
+  common: [
+    { href: './homepage.html', label: 'Início' }
+  ],
+  R: [
+    { href: './funcionarios.html', label: 'Cadastro de funcionários' }
+  ],
+  C: [
+    { href: './profile.html', label: 'Perfil e meus documentos' }
+  ]
+};
+
+const ACTION_BUTTONS = {
+  R: [
+    { href: './vacancy.html', label: 'Publicar Vaga', className: 'btn btn-outline' }
+  ],
+  C: [
+    { href: './job-detail.html', label: 'Candidatar-se a Vaga', className: 'btn btn-outline' }
+  ]
+};
+
+function highlightActiveLink() {
+  const currentPath = window.location.pathname.split('/').pop();
+  document.querySelectorAll('#nav-links .nav-link').forEach((link) => {
+    const href = link.getAttribute('href');
+    if (href && href.endsWith(currentPath)) {
+      link.classList.add('is-active');
+    }
+  });
+}
+
+function renderActions(tipo) {
+  const container = document.getElementById('header-action-buttons');
+  if (!container) return;
+  container.innerHTML = '';
+  const buttons = ACTION_BUTTONS[tipo] || [];
+  buttons.forEach((btn) => {
+    const anchor = document.createElement('a');
+    anchor.href = btn.href;
+    anchor.textContent = btn.label;
+    anchor.className = btn.className || 'btn btn-outline';
+    container.appendChild(anchor);
+  });
+}
+
+function renderNavigation(tipo) {
+  const navList = document.getElementById('nav-links');
+  if (!navList) return;
+  navList.innerHTML = '';
+
+  const links = [...NAV_LINKS.common];
+  if (tipo && NAV_LINKS[tipo]) {
+    links.push(...NAV_LINKS[tipo]);
+  }
+
+  links.forEach((linkConfig) => {
+    const li = document.createElement('li');
+    const anchor = document.createElement('a');
+    anchor.className = 'nav-link';
+    anchor.href = linkConfig.href;
+    anchor.textContent = linkConfig.label;
+    li.appendChild(anchor);
+    navList.appendChild(li);
+  });
+}
+
+function updateUserArea(usuario) {
+  const userArea = document.getElementById('user-area');
+  const userInfo = document.getElementById('user-info');
+  if (!usuario) {
+    if (userArea) userArea.hidden = true;
+    return;
+  }
+  if (userArea) userArea.hidden = false;
+  if (userInfo) userInfo.textContent = `Olá, ${usuario.nome}`;
+}
+
+async function fetchUsuario() {
   try {
     const res = await apiFetch('/usuarios/me');
-    if (await handleAuthError(res, { redirectHome: false, silent: true })) return;
-    if (!res.ok) return;
+    if (await handleAuthError(res, { redirectHome: false, silent: true })) return null;
+    if (!res.ok) return null;
     const data = await res.json();
-    const nome = data?.usuario?.nome;
-    const userInfo = document.getElementById('user-info');
-    if (userInfo && nome) {
-      userInfo.textContent = `Ola, ${nome}`;
-    }
-  } catch (err) {
-    console.error('Falha ao carregar usuario no header:', err);
+    return data?.usuario || null;
+  } catch (error) {
+    console.error('Falha ao buscar usuário para o header:', error);
+    return null;
   }
 }
 
@@ -22,15 +96,12 @@ async function loadHeader() {
   const headerHTML = await response.text();
   document.body.insertAdjacentHTML('afterbegin', headerHTML);
   window.voltarLogin = voltarLogin;
-  const navLinks = document.querySelectorAll('.menu .nav-link');
-  const currentPath = window.location.pathname.split('/').pop();
-  navLinks.forEach(link => {
-    const href = link.getAttribute('href');
-    if (href && href.endsWith(currentPath)) {
-      link.classList.add('is-active');
-    }
-  });
-  hydrateUserInfo();
+
+  const usuario = await fetchUsuario();
+  renderNavigation(usuario?.tipo);
+  renderActions(usuario?.tipo);
+  updateUserArea(usuario);
+  highlightActiveLink();
 }
 
 loadHeader();

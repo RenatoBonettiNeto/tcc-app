@@ -1,4 +1,4 @@
-import { mensagem } from "./padrao.js";
+import { mensagem, handleAuthError } from "./padrao.js";
 import { apiFetch } from "./api/apiFetch.js";
 
 document.addEventListener('DOMContentLoaded', function(){
@@ -81,11 +81,14 @@ document.addEventListener('DOMContentLoaded', function(){
       return text.length > max ? text.slice(0, max - 1) + '…' : text;
     };
 
+    const PERMISSION_MESSAGE = 'Você não tem permissão para acessar este recurso.';
+
     async function loadVagas() {
       if (!tableBody) return;
       tableBody.innerHTML = '<tr><td colspan="4">Carregando...</td></tr>';
       try {
         const res = await apiFetch('/vagas');
+        if (await handleAuthError(res, { fallbackMessage: PERMISSION_MESSAGE })) return;
         if (!res.ok) throw new Error('Falha ao buscar vagas');
         const data = await res.json();
         const vagas = Array.isArray(data?.vagas) ? data.vagas : [];
@@ -120,6 +123,7 @@ document.addEventListener('DOMContentLoaded', function(){
 
     async function fetchVaga(id) {
       const res = await apiFetch(`/vagas/${id}`);
+      if (await handleAuthError(res, { fallbackMessage: PERMISSION_MESSAGE })) throw new Error('Sem permissão');
       if (!res.ok) throw new Error('Falha ao buscar vaga');
       const data = await res.json();
       return data.vaga;
@@ -197,6 +201,7 @@ document.addEventListener('DOMContentLoaded', function(){
           if (!confirm('Tem certeza que deseja excluir esta vaga?')) return;
           try {
             const res = await apiFetch(`/vagas/${id}`, { method: 'DELETE' });
+            if (await handleAuthError(res, { fallbackMessage: PERMISSION_MESSAGE })) return;
             if (res.ok || res.status === 204) {
               mensagem('sucesso', 'Vaga excluída com sucesso!');
               await loadVagas();
@@ -251,6 +256,7 @@ document.addEventListener('DOMContentLoaded', function(){
             headers: { 'Content-type': 'application/json' },
             body: JSON.stringify(dataRaw)
           });
+          if (await handleAuthError(res, { fallbackMessage: PERMISSION_MESSAGE })) return;
           if (res.ok) {
             mensagem('sucesso', 'Vaga atualizada com sucesso!');
             closeEditModal();
@@ -320,6 +326,7 @@ document.addEventListener('DOMContentLoaded', function(){
             body: JSON.stringify(payload)
         });
 
+        if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
         const data = await response.json();
         if(response.ok){
             mensagem('sucesso', 'Vaga registrada com sucesso!');

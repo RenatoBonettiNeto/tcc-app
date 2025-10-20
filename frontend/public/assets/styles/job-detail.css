@@ -31,8 +31,25 @@ body {
   margin: 110px auto 64px;
   padding: 0 24px 48px;
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 28px;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-areas:
+    "tabs tabs"
+    "summary summary"
+    "details apply";
+  column-gap: 28px;
+  row-gap: 24px;
+  align-items: start;
+}
+
+.tab-switcher {
+  grid-area: tabs;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  background: #f9fafb;
+  border-radius: 999px;
+  padding: 6px;
+  align-items: center;
 }
 
 .job-summary,
@@ -46,7 +63,11 @@ body {
 }
 
 .job-summary {
-  grid-column: 1 / -1;
+  grid-area: summary;
+}
+
+.job-details {
+  grid-area: details;
 }
 
 .job-list-container {
@@ -200,10 +221,61 @@ body {
 }
 
 .job-apply {
+  grid-area: apply;
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 18px;
+  width: 100%;
+  max-width: 420px;
+  justify-self: end;
+}
+
+.job-apply > .tab-panel {
+  display: none;
+  width: 100%;
+}
+
+.job-apply > .tab-panel.is-active {
+  display: block;
+}
+
+.job-apply > .tab-panel .tab-panel-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tab-button {
+  border: none;
+  background: transparent;
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-weight: 600;
+  color: var(--job-muted);
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.tab-button.is-active {
+  background: var(--job-primary);
+  color: #fff;
+  box-shadow: 0 10px 20px rgba(15, 98, 254, 0.18);
+}
+
+.tab-panel {
+  display: none;
+}
+
+.tab-panel.is-active {
+  display: block;
+}
+
+.tab-panel-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
 }
 
 .apply-hint {
@@ -299,10 +371,233 @@ body {
   color: var(--job-text);
 }
 
+.applications-title {
+  margin: 0 0 4px;
+  font-size: 1.25rem;
+}
+
+.applications-hint {
+  margin: 0 0 12px;
+  color: var(--job-muted);
+  font-size: 0.92rem;
+}
+
+.applications-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.applications-list::-webkit-scrollbar {
+  width: 8px;
+}
+
+.applications-list::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.16);
+  border-radius: 999px;
+}
+
+.applications-item {
+  border: 1px solid var(--job-border);
+  border-radius: 14px;
+  padding: 12px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.applications-item:hover {
+  border-color: var(--job-primary);
+  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.12);
+  transform: translateY(-2px);
+}
+
+.applications-item strong {
+  display: block;
+  font-size: 1rem;
+  color: var(--job-text);
+}
+
+.applications-item span {
+  color: var(--job-muted);
+  font-size: 0.9rem;
+}
+
+.applications-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.applications-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.applications-status {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.applications-status[data-status="Enviada"] {
+  background: rgba(15, 98, 254, 0.12);
+  color: var(--job-primary);
+}
+
+.applications-status[data-status="Em análise"],
+.applications-status[data-status="Em analise"] {
+  background: rgba(249, 115, 22, 0.12);
+  color: var(--job-warning);
+}
+
+.applications-status[data-status="Aprovada"],
+.applications-status[data-status="Finalizada"] {
+  background: rgba(22, 163, 74, 0.12);
+  color: var(--job-success);
+}
+
+.applications-status[data-status="Reprovada"],
+.applications-status[data-status="Cancelada"] {
+  background: rgba(220, 38, 38, 0.12);
+  color: #dc2626;
+}
+
+.applications-quit {
+  border: 1px solid rgba(220, 38, 38, 0.5);
+  background: transparent;
+  color: #dc2626;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.applications-quit:hover {
+  background: rgba(220, 38, 38, 0.1);
+}
+
+.applications-empty {
+  color: var(--job-muted);
+  font-size: 0.95rem;
+}
+
+.job-container.single-column {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "tabs"
+    "summary"
+    "details"
+    "apply";
+  justify-items: center;
+}
+
+.job-container.single-column .tab-switcher {
+  margin-bottom: 20px;
+}
+
+.job-container.single-column .job-apply {
+  max-width: 520px;
+  justify-self: center;
+}
+
+
+.job-modal[hidden] {
+  display: none;
+}
+
+.job-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.job-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(3px);
+}
+
+.job-modal-content {
+  position: relative;
+  width: min(520px, 92vw);
+  background: #fff;
+  border-radius: 18px;
+  border: 1px solid var(--job-border);
+  box-shadow: 0 20px 40px rgba(15, 23, 42, 0.25);
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  z-index: 1;
+}
+
+.job-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+#application-detail-close {
+  border: none;
+  background: transparent;
+  font-size: 1.6rem;
+  cursor: pointer;
+  color: var(--job-muted);
+}
+
+.job-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--job-muted);
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.job-modal-body h4 {
+  margin: 12px 0 4px;
+  font-size: 1rem;
+  color: var(--job-text);
+}
+
+.job-modal-body p,
+.job-modal-body ul {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.job-modal-body ul {
+  padding-left: 18px;
+}
+
 @media (max-width: 960px) {
   .job-container {
     grid-template-columns: 1fr;
     gap: 22px;
+  }
+  .tab-switcher {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
   }
   .job-details {
     order: 3;
@@ -322,4 +617,7 @@ body {
     flex-direction: column;
     align-items: flex-start;
   }
+}
+.is-hidden {
+  display: none !important;
 }

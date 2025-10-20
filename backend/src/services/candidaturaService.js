@@ -88,5 +88,23 @@ module.exports = {
       where: { id_usuario: idUsuario },
       order: [['criadoEm', 'DESC']]
     });
+  },
+
+  async cancelar({ idUsuario, idCandidatura }) {
+    const candidatura = await Candidaturas.findOne({
+      where: {
+        id_candidatura: idCandidatura,
+        id_usuario: idUsuario
+      }
+    });
+
+    if (!candidatura) {
+      const err = new Error('Candidatura não encontrada.');
+      err.status = 404;
+      throw err;
+    }
+
+    await candidatura.destroy();
+    return true;
   }
 };

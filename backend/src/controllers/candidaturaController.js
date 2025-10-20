@@ -62,5 +62,17 @@ module.exports = {
       console.error('Erro ao listar candidaturas:', err);
       res.status(500).json({ error: 'Falha ao listar candidaturas.' });
     }
+  },
+
+  async cancelar(req, res) {
+    try {
+      const idUsuario = req.user.id;
+      const { id } = req.params;
+      await candidaturaService.cancelar({ idUsuario, idCandidatura: id });
+      res.status(204).send();
+    } catch (err) {
+      console.error('Erro ao cancelar candidatura:', err);
+      res.status(err.status || 500).json({ error: err.message || 'Falha ao cancelar candidatura.' });
+    }
   }
 };

@@ -11,6 +11,11 @@
 <body>
   <div id="mensagem" style="display:none;"></div>
   <main class="job-container">
+    <div class="tab-switcher" role="tablist">
+      <button id="tab-apply" type="button" class="tab-button is-active" data-tab="apply" role="tab" aria-controls="apply-content" aria-selected="true">Candidatar-se</button>
+      <button id="tab-applications" type="button" class="tab-button" data-tab="applications" role="tab" aria-controls="applications-content" aria-selected="false">Minhas candidaturas</button>
+    </div>
+
     <section class="job-summary" aria-live="polite">
       <div class="job-list-container">
         <div class="job-list-header">
@@ -41,38 +46,62 @@
     </section>
 
     <aside class="job-apply" aria-labelledby="aplicar">
-      <h2 id="aplicar">Candidatar-se</h2>
-      <p class="apply-hint">Confirme seus dados e selecione o curriculo principal salvo em "Meus Documentos".</p>
-      <form id="apply-form" novalidate>
-        <input type="hidden" id="vaga-id">
-        <div class="field-group">
-          <label for="apply-name">Nome</label>
-          <input type="text" id="apply-name" name="nome" required maxlength="80">
+      <section id="apply-content" class="tab-panel is-active" role="tabpanel" aria-labelledby="tab-apply">
+        <div class="tab-panel-inner">
+          <h2 id="aplicar">Candidatar-se</h2>
+          <p class="apply-hint">Confirme seus dados e selecione o curriculo principal salvo em "Meus Documentos".</p>
+          <form id="apply-form" novalidate>
+            <input type="hidden" id="vaga-id">
+            <div class="field-group">
+              <label for="apply-name">Nome</label>
+              <input type="text" id="apply-name" name="nome" required maxlength="80">
+            </div>
+          <div class="field-group">
+            <label for="apply-email">E-mail</label>
+            <input type="email" id="apply-email" name="email" required maxlength="120">
+          </div>
+          <div class="field-group">
+            <label for="apply-phone">Telefone</label>
+            <input type="tel" id="apply-phone" name="telefone" placeholder="(00) 00000-0000" required maxlength="20">
+          </div>
+          <div class="field-group">
+            <label for="apply-curriculum">Curriculo principal</label>
+            <select id="apply-curriculum" name="curriculo" required></select>
+            <small class="field-hint">Atualize seus documentos no <a href="./profile.html" target="_self">Perfil do candidato</a>.</small>
+          </div>
+          <div class="field-group checkbox-group">
+            <input type="checkbox" id="apply-lgpd" name="lgpd" required>
+            <label for="apply-lgpd">Autorizo o tratamento dos meus dados para participacao neste processo seletivo.</label>
+          </div>
+          <p class="lgpd-note">Uso exclusivo para recrutamento interno com retencao por 12 meses. <a href="mailto:privacidade@empresa.com" class="lgpd-link">Excluir meus dados</a>.</p>
+          <p class="security-note">Seus arquivos sao armazenados de forma protegida e acessados somente pela equipe de recrutamento.</p>
+          <button type="submit" class="btn-primary">Enviar candidatura</button>
+        </form>
+        <div id="apply-feedback" class="apply-feedback" hidden></div>
         </div>
-        <div class="field-group">
-          <label for="apply-email">E-mail</label>
-          <input type="email" id="apply-email" name="email" required maxlength="120">
+      </section>
+
+      <section id="applications-content" class="tab-panel" role="tabpanel" aria-labelledby="tab-applications" hidden>
+        <div class="tab-panel-inner">
+          <h2 class="applications-title">Minhas candidaturas</h2>
+          <p class="applications-hint">Acompanhe o status das vagas que você já se candidatou.</p>
+          <ul id="applications-list" class="applications-list" aria-label="Lista de candidaturas"></ul>
+          <p id="applications-empty" class="applications-empty" hidden>Você ainda não possui candidaturas registradas.</p>
         </div>
-        <div class="field-group">
-          <label for="apply-phone">Telefone</label>
-          <input type="tel" id="apply-phone" name="telefone" placeholder="(00) 00000-0000" required maxlength="20">
-        </div>
-        <div class="field-group">
-          <label for="apply-curriculum">Curriculo principal</label>
-          <select id="apply-curriculum" name="curriculo" required></select>
-          <small class="field-hint">Atualize seus documentos no <a href="./profile.html" target="_self">Perfil do candidato</a>.</small>
-        </div>
-        <div class="field-group checkbox-group">
-          <input type="checkbox" id="apply-lgpd" name="lgpd" required>
-          <label for="apply-lgpd">Autorizo o tratamento dos meus dados para participacao neste processo seletivo.</label>
-        </div>
-        <p class="lgpd-note">Uso exclusivo para recrutamento interno com retencao por 12 meses. <a href="mailto:privacidade@empresa.com" class="lgpd-link">Excluir meus dados</a>.</p>
-        <p class="security-note">Seus arquivos sao armazenados de forma protegida e acessados somente pela equipe de recrutamento.</p>
-        <button type="submit" class="btn-primary">Enviar candidatura</button>
-      </form>
-      <div id="apply-feedback" class="apply-feedback" hidden></div>
+      </section>
     </aside>
   </main>
+
+  <div id="application-detail-modal" class="job-modal" role="dialog" aria-modal="true" hidden>
+    <div class="job-modal-backdrop"></div>
+    <div class="job-modal-content">
+      <header class="job-modal-header">
+        <h3 id="application-detail-title">Detalhes da vaga</h3>
+        <button type="button" id="application-detail-close" aria-label="Fechar detalhes">&times;</button>
+      </header>
+      <div id="application-detail-body" class="job-modal-body"></div>
+    </div>
+  </div>
 
   <script type="module" src="../assets/scripts/header.js"></script>
   <script type="module" src="../assets/scripts/job-detail.js"></script>

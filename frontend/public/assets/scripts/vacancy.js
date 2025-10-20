@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', function(){
     const editForm = document.getElementById('vacancy-edit-form');
     const viewModal = document.getElementById('vacancy-view-modal');
     const viewCloseBtn = document.getElementById('close-vacancy-view-modal');
+    const PERMISSION_MESSAGE = 'Você não tem permissão para acessar este recurso.';
 
     const openModal = () => {
       if (!modal) return;

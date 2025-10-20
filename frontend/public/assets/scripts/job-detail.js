@@ -5,9 +5,22 @@ let vagaAtual = null;
 let curriculos = [];
 let usuario = null;
 let vagasDisponiveis = [];
+let minhasCandidaturas = [];
+const vagaCache = new Map();
 const PERMISSION_MESSAGE = 'Você não tem permissão para acessar este recurso.';
 const jobListElement = document.getElementById('job-list');
 const jobListEmpty = document.getElementById('job-list-empty');
+const applicationsList = document.getElementById('applications-list');
+const applicationsEmpty = document.getElementById('applications-empty');
+const tabButtons = document.querySelectorAll('.tab-button');
+const tabPanels = document.querySelectorAll('.tab-panel');
+const applicationModal = document.getElementById('application-detail-modal');
+const applicationModalBody = document.getElementById('application-detail-body');
+const applicationModalTitle = document.getElementById('application-detail-title');
+const applicationModalClose = document.getElementById('application-detail-close');
+const jobSummarySection = document.querySelector('.job-summary');
+const jobDetailsSection = document.querySelector('.job-details');
+const jobContainer = document.querySelector('.job-container');
 
 function getVagaId() {
   const params = new URLSearchParams(window.location.search);
@@ -121,7 +134,7 @@ function preencherFormUsuario() {
   const nome = document.getElementById('apply-name');
   const email = document.getElementById('apply-email');
   const telefone = document.getElementById('apply-phone');
-  if (nome && usuario.nome) nome.value = usuario.nome;
+  if (nome) nome.value = usuario.nomeCompleto || usuario.nome || '';
   if (email && usuario.email) email.value = usuario.email;
   if (telefone && usuario.telefone) telefone.value = usuario.telefone;
 }
@@ -197,6 +210,99 @@ async function carregarUsuario() {
   }
 }
 
+async function carregarMinhasCandidaturas() {
+  try {
+    const resp = await apiFetch('/candidaturas/me');
+    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
+    if (!resp.ok) {
+      mensagem('erro', 'Falha ao carregar suas candidaturas.');
+      minhasCandidaturas = [];
+      await renderApplications();
+      return;
+    }
+    const data = await resp.json();
+    minhasCandidaturas = Array.isArray(data?.candidaturas) ? data.candidaturas : [];
+    await renderApplications();
+  } catch (error) {
+    console.error('Erro ao carregar candidaturas:', error);
+    minhasCandidaturas = [];
+    await renderApplications();
+  }
+}
+
+function formatStatusLabel(status) {
+  if (!status) return 'Enviada';
+  const normalized = status.toLowerCase();
+  if (normalized.includes('analise')) return 'Em análise';
+  if (normalized.includes('aprov')) return 'Aprovada';
+  if (normalized.includes('final')) return 'Finalizada';
+  if (normalized.includes('reprov') || normalized.includes('cancel')) return 'Reprovada';
+  return status.charAt(0).toUpperCase() + status.slice(1);
+}
+
+async function obterVagaInfo(id) {
+  const key = String(id);
+  if (vagaCache.has(key)) return vagaCache.get(key);
+  const resp = await apiFetch(`/vagas/${id}`);
+  if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return null;
+  if (!resp.ok) return null;
+  const data = await resp.json().catch(() => ({}));
+  const vaga = data?.vaga || null;
+  if (vaga) vagaCache.set(key, vaga);
+  return vaga;
+}
+
+async function renderApplications() {
+  if (!applicationsList) return;
+  applicationsList.innerHTML = '';
+
+  if (!minhasCandidaturas.length) {
+    if (applicationsEmpty) applicationsEmpty.hidden = false;
+    return;
+  }
+
+  if (applicationsEmpty) applicationsEmpty.hidden = true;
+
+  const detalhes = await Promise.all(minhasCandidaturas.map(async (cand) => {
+    const vaga = await obterVagaInfo(cand.vagaId).catch(() => null);
+    return { candidatura: cand, vaga };
+  }));
+
+  detalhes.forEach(({ candidatura, vaga }) => {
+    const li = document.createElement('li');
+    li.className = 'applications-item';
+    li.dataset.id = candidatura.vagaId;
+    li.dataset.candidaturaId = candidatura.id;
+
+    const info = document.createElement('div');
+    info.className = 'applications-info';
+    const titulo = document.createElement('strong');
+    titulo.textContent = vaga?.titulo || `Vaga #${candidatura.vagaId}`;
+    const departamento = document.createElement('span');
+    departamento.textContent = vaga?.departamento || 'Departamento não informado';
+    info.appendChild(titulo);
+    info.appendChild(departamento);
+
+    const actions = document.createElement('div');
+    actions.className = 'applications-actions';
+    const status = document.createElement('span');
+    status.className = 'applications-status';
+    status.dataset.status = formatStatusLabel(candidatura.status);
+    status.textContent = formatStatusLabel(candidatura.status);
+    const quitBtn = document.createElement('button');
+    quitBtn.type = 'button';
+    quitBtn.className = 'applications-quit';
+    quitBtn.dataset.candidaturaId = candidatura.id;
+    quitBtn.textContent = 'Desistir';
+    actions.appendChild(status);
+    actions.appendChild(quitBtn);
+
+    li.appendChild(info);
+    li.appendChild(actions);
+    applicationsList.appendChild(li);
+  });
+}
+
 function highlightJobItem(id) {
   if (!jobListElement) return;
   Array.from(jobListElement.querySelectorAll('.job-item')).forEach((item) => {
@@ -241,19 +347,31 @@ async function loadJobList(preferredId) {
       return null;
     }
     const data = await resp.json();
-    vagasDisponiveis = Array.isArray(data?.vagas) ? data.vagas : [];
+    const todas = Array.isArray(data?.vagas) ? data.vagas : [];
+    todas.forEach((vaga) => {
+      if (vaga?.id_vaga) {
+        vagaCache.set(String(vaga.id_vaga), vaga);
+      }
+    });
+    const appliedIds = new Set(minhasCandidaturas.map((cand) => String(cand.vagaId)));
+    vagasDisponiveis = todas.filter((vaga) => !appliedIds.has(String(vaga.id_vaga)));
+
     if (!vagasDisponiveis.length) {
       jobListElement.innerHTML = '';
       jobListElement.hidden = true;
       if (jobListEmpty) jobListEmpty.hidden = false;
-      return null;
+      const preferida = preferredId && todas.find((vaga) => String(vaga.id_vaga) === String(preferredId));
+      return preferida ? String(preferida.id_vaga) : null;
     }
+
     jobListElement.hidden = false;
     if (jobListEmpty) jobListEmpty.hidden = true;
+
     const preferred = preferredId ? vagasDisponiveis.find((vaga) => String(vaga.id_vaga) === String(preferredId)) : null;
     const selected = preferred || vagasDisponiveis[0];
     renderJobList(selected?.id_vaga);
-    return selected?.id_vaga ? String(selected.id_vaga) : null;
+    if (selected?.id_vaga) return String(selected.id_vaga);
+    return preferredId ? String(preferredId) : null;
   } catch (error) {
     console.error('Erro ao carregar lista de vagas:', error);
     mensagem('erro', 'Erro ao carregar vagas disponíveis.');
@@ -275,6 +393,9 @@ async function carregarVaga(id) {
     }
     const data = await resp.json();
     vagaAtual = data.vaga;
+    if (vagaAtual) {
+      vagaCache.set(String(vagaAtual.id_vaga), vagaAtual);
+    }
     preencherDetalhesVaga();
     highlightJobItem(id);
     return true;
@@ -308,6 +429,30 @@ function preencherDetalhesVaga() {
   renderSection(document.getElementById('job-requirements'), 'Requisitos', vagaAtual.requisitos);
   renderSection(document.getElementById('job-differentials'), 'Diferenciais', vagaAtual.diferenciais);
   renderJobInfo(vagaAtual);
+}
+
+function atualizarFormularioDisponibilidade(vagaId) {
+  const form = document.getElementById('apply-form');
+  if (!form) return;
+  const applied = minhasCandidaturas.some((cand) => String(cand.vagaId) === String(vagaId));
+  const elements = Array.from(form.elements);
+  elements.forEach((el) => {
+    if (el.type === 'hidden') return;
+    if (el.tagName === 'BUTTON') return;
+    el.disabled = applied;
+  });
+  const submit = form.querySelector('button[type="submit"]');
+  if (submit) submit.disabled = applied;
+
+  const feedback = document.getElementById('apply-feedback');
+  if (!feedback) return;
+  if (applied) {
+    feedback.textContent = 'Você já se candidatou a esta vaga.';
+    feedback.hidden = false;
+  } else if (feedback.textContent === 'Você já se candidatou a esta vaga.') {
+    feedback.textContent = '';
+    feedback.hidden = true;
+  }
 }
 
 async function enviarCandidatura(event) {
@@ -364,11 +509,105 @@ async function enviarCandidatura(event) {
       feedback.hidden = false;
       feedback.textContent = `Candidatura registrada com ID ${data?.candidatura?.id}. Voce recebera atualizacoes por e-mail.`;
     }
+    await carregarMinhasCandidaturas();
+    const proximaId = await loadJobList(vagaAtual?.id_vaga);
+    if (proximaId) {
+      await selectVaga(proximaId, true);
+    } else {
+      atualizarFormularioDisponibilidade(vagaAtual?.id_vaga);
+    }
   } catch (err) {
     console.error('Erro ao enviar candidatura:', err);
     mensagem('erro', 'Falha ao enviar candidatura.');
   } finally {
     if (submit) submit.disabled = false;
+  }
+}
+
+function appendModalSection(title, content) {
+  if (!applicationModalBody || !content) return;
+  const sectionTitle = document.createElement('h4');
+  sectionTitle.textContent = title;
+  applicationModalBody.appendChild(sectionTitle);
+
+  const paragraphs = content.split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
+  if (!paragraphs.length) {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = content;
+    applicationModalBody.appendChild(paragraph);
+    return;
+  }
+
+  if (paragraphs.length === 1) {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = paragraphs[0];
+    applicationModalBody.appendChild(paragraph);
+    return;
+  }
+
+  const list = document.createElement('ul');
+  paragraphs.forEach((item) => {
+    const li = document.createElement('li');
+    li.textContent = item;
+    list.appendChild(li);
+  });
+  applicationModalBody.appendChild(list);
+}
+
+async function mostrarDetalhesCandidatura(vagaId) {
+  if (!applicationModal || !applicationModalBody || !applicationModalTitle) return;
+  const vaga = await obterVagaInfo(vagaId);
+  if (!vaga) {
+    mensagem('erro', 'Não foi possível carregar os detalhes da candidatura.');
+    return;
+  }
+
+  applicationModalBody.innerHTML = '';
+  applicationModalTitle.textContent = vaga.titulo || `Vaga #${vagaId}`;
+
+  const meta = document.createElement('p');
+  const partes = [];
+  if (vaga.departamento) partes.push(vaga.departamento);
+  if (vaga.nivel) partes.push(`Nível: ${vaga.nivel}`);
+  if (vaga.local) partes.push(vaga.local);
+  meta.textContent = partes.join(' • ');
+  applicationModalBody.appendChild(meta);
+
+  if (vaga.prazocandidatura) {
+    const prazo = document.createElement('p');
+    prazo.textContent = `Prazo: ${formatDate(vaga.prazocandidatura)}`;
+    applicationModalBody.appendChild(prazo);
+  }
+
+  appendModalSection('Responsabilidades', vaga.descricao);
+  appendModalSection('Requisitos', vaga.requisitos);
+  appendModalSection('Diferenciais', vaga.diferenciais);
+
+  applicationModal.removeAttribute('hidden');
+}
+
+async function desistirCandidatura(candidaturaId) {
+  if (!confirm('Deseja realmente desistir desta candidatura?')) return;
+  try {
+    const resp = await apiFetch(`/candidaturas/${candidaturaId}`, { method: 'DELETE' });
+    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
+    if (resp.status !== 204) {
+      const data = await resp.json().catch(() => ({}));
+      mensagem('erro', data?.error || 'Falha ao cancelar candidatura.');
+      return;
+    }
+    mensagem('sucesso', 'Candidatura cancelada.');
+    await carregarMinhasCandidaturas();
+    const currentVagaId = vagaAtual?.id_vaga;
+    const nextId = await loadJobList(currentVagaId);
+    if (nextId) {
+      await selectVaga(nextId, true);
+    } else {
+      atualizarFormularioDisponibilidade(currentVagaId);
+    }
+  } catch (error) {
+    console.error('Erro ao cancelar candidatura:', error);
+    mensagem('erro', 'Erro ao cancelar candidatura.');
   }
 }
 
@@ -381,6 +620,7 @@ async function selectVaga(id, updateHistory = true) {
     url.searchParams.set('id', id);
     window.history.replaceState({}, '', url);
   }
+  atualizarFormularioDisponibilidade(id);
 }
 
 if (jobListElement) {
@@ -393,20 +633,87 @@ if (jobListElement) {
   });
 }
 
+if (applicationsList) {
+  applicationsList.addEventListener('click', (event) => {
+    const quitButton = event.target.closest('.applications-quit');
+    if (quitButton) {
+      const candidaturaId = quitButton.dataset.candidaturaId;
+      if (!candidaturaId) return;
+      desistirCandidatura(candidaturaId);
+      return;
+    }
+    const item = event.target.closest('.applications-item');
+    if (!item) return;
+    const id = item.dataset.id;
+    if (!id) return;
+    mostrarDetalhesCandidatura(id);
+  });
+}
+
+if (applicationModalClose) {
+  applicationModalClose.addEventListener('click', () => {
+    applicationModal?.setAttribute('hidden', '');
+  });
+}
+
+if (applicationModal) {
+  applicationModal.addEventListener('click', (event) => {
+    if (event.target === applicationModal) {
+      applicationModal.setAttribute('hidden', '');
+    }
+  });
+}
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && applicationModal && !applicationModal.hasAttribute('hidden')) {
+    applicationModal.setAttribute('hidden', '');
+  }
+});
+
+tabButtons.forEach((button) => {
+  button.addEventListener('click', () => {
+    const tab = button.dataset.tab;
+    tabButtons.forEach((btn) => {
+      const isActive = btn === button;
+      btn.classList.toggle('is-active', isActive);
+      btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    });
+    tabPanels.forEach((panel) => {
+      const isActive = panel.id === `${tab}-content`;
+      panel.classList.toggle('is-active', isActive);
+      panel.hidden = !isActive;
+    });
+    const showApplications = tab === 'applications';
+    if (jobSummarySection) jobSummarySection.classList.toggle('is-hidden', showApplications);
+    if (jobDetailsSection) jobDetailsSection.classList.toggle('is-hidden', showApplications);
+    if (jobContainer) jobContainer.classList.toggle('single-column', showApplications);
+  });
+});
+
 document.addEventListener('DOMContentLoaded', async () => {
   const vagaIdParam = getVagaId();
+
+  const backButton = document.getElementById('back-to-list');
+  if (backButton) {
+    backButton.addEventListener('click', () => {
+      if (document.referrer && document.referrer.includes('vacancy')) {
+        window.history.back();
+      } else {
+        window.location.href = './homepage.html';
+      }
+    });
+  }
 
   const form = document.getElementById('apply-form');
   if (form) form.addEventListener('submit', enviarCandidatura);
 
-  await Promise.all([carregarUsuario(), carregarCurriculos()]);
+  await Promise.all([carregarUsuario(), carregarCurriculos(), carregarMinhasCandidaturas()]);
   const initialId = await loadJobList(vagaIdParam);
 
   if (!initialId) {
     mensagem('alerta', 'Nenhuma vaga disponível no momento.');
-    const formElement = document.getElementById('apply-form');
-    if (formElement) {
-      Array.from(formElement.elements).forEach((el) => {
+    if (form) {
+      Array.from(form.elements).forEach((el) => {
         el.disabled = true;
       });
     }

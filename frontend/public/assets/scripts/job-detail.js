@@ -4,7 +4,10 @@ import { mensagem, handleAuthError } from './padrao.js';
 let vagaAtual = null;
 let curriculos = [];
 let usuario = null;
+let vagasDisponiveis = [];
 const PERMISSION_MESSAGE = 'Você não tem permissão para acessar este recurso.';
+const jobListElement = document.getElementById('job-list');
+const jobListEmpty = document.getElementById('job-list-empty');
 
 function getVagaId() {
   const params = new URLSearchParams(window.location.search);
@@ -194,24 +197,91 @@ async function carregarUsuario() {
   }
 }
 
+function highlightJobItem(id) {
+  if (!jobListElement) return;
+  Array.from(jobListElement.querySelectorAll('.job-item')).forEach((item) => {
+    item.classList.toggle('is-active', item.dataset.id === String(id));
+  });
+}
+
+function renderJobList(selectedId) {
+  if (!jobListElement) return;
+  jobListElement.innerHTML = '';
+
+  vagasDisponiveis.forEach((vaga) => {
+    const li = document.createElement('li');
+    li.className = 'job-item';
+    li.dataset.id = vaga.id_vaga;
+    if (String(vaga.id_vaga) === String(selectedId)) {
+      li.classList.add('is-active');
+    }
+
+    const title = document.createElement('strong');
+    title.textContent = vaga.titulo || 'Vaga interna';
+
+    const department = document.createElement('span');
+    department.textContent = vaga.departamento || '';
+
+    li.appendChild(title);
+    li.appendChild(department);
+    jobListElement.appendChild(li);
+  });
+}
+
+async function loadJobList(preferredId) {
+  if (!jobListElement) return null;
+  try {
+    const resp = await apiFetch('/vagas');
+    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return null;
+    if (!resp.ok) {
+      mensagem('erro', 'Falha ao carregar vagas disponíveis.');
+      jobListElement.innerHTML = '';
+      jobListElement.hidden = true;
+      if (jobListEmpty) jobListEmpty.hidden = false;
+      return null;
+    }
+    const data = await resp.json();
+    vagasDisponiveis = Array.isArray(data?.vagas) ? data.vagas : [];
+    if (!vagasDisponiveis.length) {
+      jobListElement.innerHTML = '';
+      jobListElement.hidden = true;
+      if (jobListEmpty) jobListEmpty.hidden = false;
+      return null;
+    }
+    jobListElement.hidden = false;
+    if (jobListEmpty) jobListEmpty.hidden = true;
+    const preferred = preferredId ? vagasDisponiveis.find((vaga) => String(vaga.id_vaga) === String(preferredId)) : null;
+    const selected = preferred || vagasDisponiveis[0];
+    renderJobList(selected?.id_vaga);
+    return selected?.id_vaga ? String(selected.id_vaga) : null;
+  } catch (error) {
+    console.error('Erro ao carregar lista de vagas:', error);
+    mensagem('erro', 'Erro ao carregar vagas disponíveis.');
+    return null;
+  }
+}
+
 async function carregarVaga(id) {
   try {
     const resp = await apiFetch(`/vagas/${id}`);
-    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
+    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return false;
     if (resp.status === 404) {
       mensagem('alerta', 'Vaga nao encontrada.');
-      return;
+      return false;
     }
     if (!resp.ok) {
       mensagem('erro', 'Falha ao carregar vaga.');
-      return;
+      return false;
     }
     const data = await resp.json();
     vagaAtual = data.vaga;
     preencherDetalhesVaga();
+    highlightJobItem(id);
+    return true;
   } catch (err) {
     console.error('Erro ao carregar vaga:', err);
     mensagem('erro', 'Falha ao carregar dados da vaga.');
+    return false;
   }
 }
 
@@ -302,27 +372,48 @@ async function enviarCandidatura(event) {
   }
 }
 
-document.addEventListener('DOMContentLoaded', async () => {
-  const vagaId = getVagaId();
-  if (!vagaId) {
-    mensagem('alerta', 'Vaga nao informada.');
-    return;
+async function selectVaga(id, updateHistory = true) {
+  if (!id) return;
+  const carregada = await carregarVaga(id);
+  if (!carregada) return;
+  if (updateHistory) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('id', id);
+    window.history.replaceState({}, '', url);
   }
+}
 
-  const backButton = document.getElementById('back-to-list');
-  if (backButton) {
-    backButton.addEventListener('click', () => {
-      if (document.referrer && document.referrer.includes('vaga')) {
-        window.history.back();
-      } else {
-        window.location.href = './homepage.html';
-      }
-    });
-  }
+if (jobListElement) {
+  jobListElement.addEventListener('click', (event) => {
+    const item = event.target.closest('.job-item');
+    if (!item) return;
+    const id = item.dataset.id;
+    if (!id || id === String(vagaAtual?.id_vaga)) return;
+    selectVaga(id);
+  });
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  const vagaIdParam = getVagaId();
 
   const form = document.getElementById('apply-form');
   if (form) form.addEventListener('submit', enviarCandidatura);
 
-  await Promise.all([carregarUsuario(), carregarCurriculos(), carregarVaga(vagaId)]);
+  await Promise.all([carregarUsuario(), carregarCurriculos()]);
+  const initialId = await loadJobList(vagaIdParam);
+
+  if (!initialId) {
+    mensagem('alerta', 'Nenhuma vaga disponível no momento.');
+    const formElement = document.getElementById('apply-form');
+    if (formElement) {
+      Array.from(formElement.elements).forEach((el) => {
+        el.disabled = true;
+      });
+    }
+    return;
+  }
+
+  const shouldUpdateHistory = !vagaIdParam || (vagaIdParam && String(vagaIdParam) !== String(initialId));
+  await selectVaga(initialId, shouldUpdateHistory);
   preencherFormUsuario();
 });

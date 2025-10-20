@@ -12,7 +12,15 @@
   <div id="mensagem" style="display:none;"></div>
   <main class="job-container">
     <section class="job-summary" aria-live="polite">
-      <button id="back-to-list" class="back-link" type="button">&larr; Voltar para vagas</button>
+      <div class="job-list-container">
+        <div class="job-list-header">
+          <h2>Vagas disponíveis</h2>
+          <p class="job-list-hint">Selecione uma vaga para visualizar detalhes e se candidatar.</p>
+        </div>
+        <ul id="job-list" class="job-list" aria-label="Vagas disponíveis"></ul>
+        <p id="job-list-empty" class="job-list-empty" hidden>Nenhuma vaga disponível no momento.</p>
+      </div>
+      
       <header class="job-header">
         <div>
           <h1 id="job-title">Carregando...</h1>

@@ -1,25 +1,19 @@
-﻿import { apiFetch } from './api/apiFetch.js';
+import { apiFetch } from './api/apiFetch.js';
 import { voltarLogin, handleAuthError } from './padrao.js';
 
 const NAV_LINKS = {
-  common: [
-    { href: './homepage.html', label: 'Início' }
-  ],
+  common: [{ href: './homepage.html', label: 'Inicio' }],
   R: [
-    { href: './funcionarios.html', label: 'Cadastro de funcionários' }
+    { href: './departamentos.html', label: 'Departamentos' },
+    { href: './cargos.html', label: 'Cargos' },
+    { href: './funcionarios.html', label: 'Cadastro de funcionarios' }
   ],
-  C: [
-    { href: './profile.html', label: 'Perfil e meus documentos' }
-  ]
+  C: [{ href: './profile.html', label: 'Perfil e meus documentos' }]
 };
 
 const ACTION_BUTTONS = {
-  R: [
-    { href: './vacancy.html', label: 'Publicar Vaga', className: 'btn btn-outline' }
-  ],
-  C: [
-    { href: './job-detail.html', label: 'Candidatar-se a Vaga', className: 'btn btn-outline' }
-  ]
+  R: [{ href: './vacancy.html', label: 'Publicar Vaga', className: 'btn btn-outline' }],
+  C: [{ href: './job-detail.html', label: 'Candidatar-se a Vaga', className: 'btn btn-outline' }]
 };
 
 function highlightActiveLink() {
@@ -75,7 +69,7 @@ function updateUserArea(usuario) {
     return;
   }
   if (userArea) userArea.hidden = false;
-  if (userInfo) userInfo.textContent = `Olá, ${usuario.nome}`;
+  if (userInfo) userInfo.textContent = `Ola, ${usuario.nome}`;
 }
 
 async function fetchUsuario() {
@@ -86,7 +80,7 @@ async function fetchUsuario() {
     const data = await res.json();
     return data?.usuario || null;
   } catch (error) {
-    console.error('Falha ao buscar usuário para o header:', error);
+    console.error('Falha ao buscar usuario para o header:', error);
     return null;
   }
 }
@@ -105,3 +99,4 @@ async function loadHeader() {
 }
 
 loadHeader();
+

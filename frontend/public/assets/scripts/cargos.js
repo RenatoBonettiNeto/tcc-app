@@ -1,0 +1,829 @@
+import { apiFetch } from './api/apiFetch.js';
+import { mensagem, handleAuthError } from './padrao.js';
+
+const PERMISSION_MESSAGE = 'Você não tem permissão para acessar este módulo.';
+const DEFAULT_ERROR_MESSAGE = 'Não foi possível completar a operação.';
+
+const state = {
+  filters: {
+    q: '',
+    departamento_id: '',
+    status: '',
+    modelo_trabalho: '',
+    page: 1,
+    per_page: 10
+  },
+  pagination: {
+    total: 0,
+    page: 1,
+    total_pages: 1,
+    per_page: 10
+  },
+  options: {
+    departamentos: []
+  },
+  formSkills: [],
+  originalSkills: [],
+  currentDetail: null
+};
+
+const elements = {
+  searchInput: document.getElementById('filter-search'),
+  departmentSelect: document.getElementById('filter-department'),
+  statusSelect: document.getElementById('filter-status'),
+  modeloSelect: document.getElementById('filter-modelo'),
+  clearFiltersBtn: document.getElementById('btn-clear-filters'),
+  newRoleBtn: document.getElementById('btn-new-role'),
+  tableBody: document.getElementById('roles-table-body'),
+  emptyState: document.getElementById('roles-empty-state'),
+  paginationInfo: document.getElementById('pagination-info'),
+  prevPageBtn: document.getElementById('btn-prev-page'),
+  nextPageBtn: document.getElementById('btn-next-page'),
+  modal: document.getElementById('role-modal'),
+  modalClose: document.getElementById('role-modal-close'),
+  modalTitle: document.getElementById('role-modal-title'),
+  form: document.getElementById('role-form'),
+  formCancel: document.getElementById('role-form-cancel'),
+  hiddenId: document.getElementById('role-id'),
+  nomeInput: document.getElementById('input-nome'),
+  descricaoInput: document.getElementById('input-descricao'),
+  departamentoSelect: document.getElementById('select-departamento'),
+  modeloFormSelect: document.getElementById('select-modelo'),
+  jornadaInput: document.getElementById('input-jornada'),
+  regimeSelect: document.getElementById('select-regime'),
+  escolaridadeSelect: document.getElementById('select-escolaridade'),
+  experienciaInput: document.getElementById('input-experiencia'),
+  requisitosMinText: document.getElementById('textarea-requisitos-min'),
+  requisitosDesText: document.getElementById('textarea-requisitos-desejaveis'),
+  statusFormSelect: document.getElementById('select-status'),
+  skillsTable: document.getElementById('skills-table'),
+  addSkillBtn: document.getElementById('btn-add-skill'),
+  detailDrawer: document.getElementById('role-detail'),
+  detailClose: document.getElementById('detail-close'),
+  detailName: document.getElementById('detail-name'),
+  detailBody: document.getElementById('detail-body'),
+  detailEdit: document.getElementById('detail-edit'),
+  detailToggleStatus: document.getElementById('detail-toggle-status')
+};
+
+const skillTemplate = document.getElementById('skill-row-template');
+const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit'
+});
+
+function formatDate(value) {
+  if (!value) return '-';
+  try {
+    return dateFormatter.format(new Date(value));
+  } catch (error) {
+    return value;
+  }
+}
+
+function normalizeCargo(raw) {
+  if (!raw) return null;
+  const departamento = raw.departamento || raw.department || null;
+  const skills = raw.skills || raw.competencias || [];
+  return {
+    id: raw.id_cargo ?? raw.id ?? raw.cargo_id ?? null,
+    nome: raw.nome ?? '',
+    descricao: raw.descricao ?? '',
+    departamentoId: raw.departamento_id ?? departamento?.id_departamento ?? departamento?.id ?? null,
+    departamentoNome: departamento?.nome ?? raw.departamento_nome ?? raw.department_name ?? '',
+    modeloTrabalho: raw.modelo_trabalho ?? '',
+    jornada: raw.jornada ?? '',
+    regimeContratual: raw.regime_contratual ?? '',
+    escolaridadeMinima: raw.escolaridade_minima ?? '',
+    tempoExperiencia: raw.tempo_experiencia_meses ?? raw.tempo_experiencia ?? null,
+    requisitosMinimos: raw.requisitos_minimos ?? '',
+    requisitosDesejaveis: raw.requisitos_desejaveis ?? '',
+    status: raw.status ?? 'Ativo',
+    updatedAt: raw.updated_at ?? raw.updatedAt ?? null,
+    createdAt: raw.created_at ?? raw.createdAt ?? null,
+    skillsCount: raw.skills_count ?? skills.length ?? 0,
+    requiredCount: raw.required_skills_count ?? 0,
+    skills: Array.isArray(skills) ? skills : []
+  };
+}
+
+function normalizeSkill(raw) {
+  if (!raw) return null;
+  return {
+    id: raw.id_cargo_skill ?? raw.id ?? raw.skill_id ?? null,
+    skill: raw.skill ?? raw.nome ?? '',
+    nivel_requerido: Number(raw.nivel_requerido ?? raw.nivel ?? 0) || 0,
+    peso: Number(raw.peso ?? 0) || 0,
+    obrigatorio: Boolean(raw.obrigatorio),
+    observacao: raw.observacao ?? '',
+    uid: String(raw.uid ?? `${raw.id ?? Math.random()}`)
+  };
+}
+
+function resetForm() {
+  elements.form.reset();
+  elements.hiddenId.value = '';
+  state.formSkills = [];
+  state.originalSkills = [];
+  renderSkills();
+}
+
+function openModal(isEdit, cargo = null) {
+  if (isEdit && cargo) {
+    elements.modalTitle.textContent = 'Editar cargo';
+    populateForm(cargo);
+  } else {
+    elements.modalTitle.textContent = 'Novo cargo';
+    resetForm();
+  }
+  elements.modal.removeAttribute('hidden');
+  elements.nomeInput.focus();
+}
+
+function closeModal() {
+  elements.modal.setAttribute('hidden', '');
+  resetForm();
+}
+
+function populateForm(cargo) {
+  const data = normalizeCargo(cargo);
+  if (!data) return;
+  elements.hiddenId.value = data.id ?? '';
+  elements.nomeInput.value = data.nome ?? '';
+  elements.descricaoInput.value = data.descricao ?? '';
+  elements.departamentoSelect.value = data.departamentoId ? String(data.departamentoId) : '';
+  elements.modeloFormSelect.value = data.modeloTrabalho ?? '';
+  elements.jornadaInput.value = data.jornada ?? '';
+  elements.regimeSelect.value = data.regimeContratual ?? '';
+  elements.escolaridadeSelect.value = data.escolaridadeMinima ?? '';
+  elements.experienciaInput.value = data.tempoExperiencia ?? '';
+  elements.requisitosMinText.value = data.requisitosMinimos ?? '';
+  elements.requisitosDesText.value = data.requisitosDesejaveis ?? '';
+  elements.statusFormSelect.value = data.status ?? 'Ativo';
+}
+
+function uniqueId() {
+  return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function renderSkills() {
+  elements.skillsTable.innerHTML = '';
+  if (!state.formSkills.length) {
+    const placeholder = document.createElement('p');
+    placeholder.className = 'empty-state';
+    placeholder.textContent = 'Nenhuma competência adicionada.';
+    elements.skillsTable.appendChild(placeholder);
+    return;
+  }
+
+  state.formSkills.forEach((item) => {
+    const skill = { ...item };
+    const fragment = skillTemplate.content.cloneNode(true);
+    const row = fragment.querySelector('.skill-row');
+    row.dataset.uid = skill.uid;
+    const inputs = row.querySelectorAll('[data-field]');
+    inputs.forEach((input) => {
+      const field = input.dataset.field;
+      if (field === 'obrigatorio') {
+        input.checked = Boolean(skill.obrigatorio);
+      } else if (field === 'peso' || field === 'nivel_requerido') {
+        input.value = skill[field] ?? 0;
+      } else {
+        input.value = skill[field] ?? '';
+      }
+    });
+    elements.skillsTable.appendChild(fragment);
+  });
+}
+
+function addSkill(initial = null) {
+  const skill = initial
+    ? { ...initial, uid: initial.uid ?? uniqueId() }
+    : {
+        id: null,
+        skill: '',
+        nivel_requerido: 3,
+        peso: 0,
+        obrigatorio: false,
+        observacao: '',
+        uid: uniqueId()
+      };
+  state.formSkills.push(skill);
+  renderSkills();
+}
+
+function removeSkill(uid) {
+  state.formSkills = state.formSkills.filter((skill) => skill.uid !== uid);
+  renderSkills();
+}
+
+function updateSkill(uid, field, value) {
+  const index = state.formSkills.findIndex((skill) => skill.uid === uid);
+  if (index === -1) return;
+  const updated = { ...state.formSkills[index] };
+  if (field === 'obrigatorio') {
+    updated[field] = Boolean(value);
+  } else if (field === 'peso' || field === 'nivel_requerido') {
+    updated[field] = Number(value);
+  } else {
+    updated[field] = value;
+  }
+  state.formSkills[index] = updated;
+}
+
+async function loadDepartmentsOptions() {
+  try {
+    const params = new URLSearchParams({
+      status: 'Ativo',
+      per_page: 200,
+      page: 1,
+      sortBy: 'nome',
+      sortDir: 'asc'
+    });
+    const response = await apiFetch(`/departamentos?${params.toString()}`);
+    if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
+    if (!response.ok) {
+      throw new Error('Falha ao carregar departamentos.');
+    }
+    const data = await response.json();
+    const items = data.items ?? data.data ?? [];
+    state.options.departamentos = items
+      .map((item) => ({
+        id: String(item.id_departamento ?? item.id ?? item.departamento_id ?? ''),
+        nome: item.nome ?? ''
+      }))
+      .filter((item) => item.id && item.nome);
+  } catch (error) {
+    console.error(error);
+    mensagem('alerta', 'Não foi possível carregar os departamentos.');
+  } finally {
+    renderDepartmentFilters();
+  }
+}
+
+function renderDepartmentFilters() {
+  const currentFilter = elements.departmentSelect.value;
+  const currentForm = elements.departamentoSelect.value;
+  elements.departmentSelect.innerHTML = '<option value="">Todos</option>';
+  elements.departamentoSelect.innerHTML = '<option value="">Selecione</option>';
+  state.options.departamentos
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+    .forEach((dept) => {
+      const optFilter = document.createElement('option');
+      optFilter.value = String(dept.id);
+      optFilter.textContent = dept.nome;
+      elements.departmentSelect.appendChild(optFilter);
+
+      const optForm = optFilter.cloneNode(true);
+      elements.departamentoSelect.appendChild(optForm);
+    });
+  if (currentFilter) elements.departmentSelect.value = currentFilter;
+  if (currentForm) elements.departamentoSelect.value = currentForm;
+}
+
+function renderStatusChip(status) {
+  const span = document.createElement('span');
+  span.className = `status-chip ${status === 'Ativo' ? 'is-active' : 'is-inactive'}`;
+  span.textContent = status || 'Ativo';
+  return span;
+}
+
+function renderTable(items = []) {
+  elements.tableBody.innerHTML = '';
+  if (!items.length) {
+    elements.emptyState.hidden = false;
+    return;
+  }
+  elements.emptyState.hidden = true;
+
+  items.map(normalizeCargo).filter(Boolean).forEach((cargo) => {
+    const row = document.createElement('tr');
+    row.dataset.id = cargo.id;
+    row.innerHTML = `
+      <td>
+        <div class="table-cell-title">${cargo.nome || '-'}</div>
+        ${cargo.skillsCount ? `<small class="table-cell-sub">${cargo.skillsCount} competências</small>` : ''}
+      </td>
+      <td>${cargo.departamentoNome || '-'}</td>
+      <td>${cargo.modeloTrabalho || '-'}</td>
+      <td>${cargo.regimeContratual || '-'}</td>
+      <td></td>
+      <td>${formatDate(cargo.updatedAt)}</td>
+      <td>
+        <div class="table-actions">
+          <button type="button" class="table-action" data-action="view">Detalhes</button>
+          <button type="button" class="table-action" data-action="edit">Editar</button>
+          <button type="button" class="table-action" data-action="${cargo.status === 'Ativo' ? 'archive' : 'restore'}">
+            ${cargo.status === 'Ativo' ? 'Inativar' : 'Reativar'}
+          </button>
+        </div>
+      </td>
+    `;
+    row.children[4].appendChild(renderStatusChip(cargo.status));
+    elements.tableBody.appendChild(row);
+  });
+}
+
+function renderPagination() {
+  const { page, total_pages: totalPages, total } = state.pagination;
+  elements.paginationInfo.textContent = `Página ${page} de ${totalPages} • ${total} registros`;
+  elements.prevPageBtn.disabled = page <= 1;
+  elements.nextPageBtn.disabled = page >= totalPages;
+}
+
+async function loadRoles() {
+  try {
+    const params = new URLSearchParams({
+      page: state.filters.page,
+      per_page: state.filters.per_page,
+      sortBy: 'nome',
+      sortDir: 'asc'
+    });
+    if (state.filters.q) params.set('q', state.filters.q);
+    if (state.filters.status) params.set('status', state.filters.status);
+    if (state.filters.departamento_id) params.set('departamento_id', state.filters.departamento_id);
+    if (state.filters.modelo_trabalho) params.set('modelo_trabalho', state.filters.modelo_trabalho);
+
+    const response = await apiFetch(`/cargos?${params.toString()}`);
+    if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
+    if (!response.ok) {
+      throw new Error('Falha ao carregar cargos.');
+    }
+    const data = await response.json();
+    const items = data.items ?? data.data ?? [];
+    const total = data.total ?? data.meta?.total ?? items.length;
+    const page = data.page ?? data.meta?.page ?? state.filters.page;
+    const perPage = data.pageSize ?? data.meta?.pageSize ?? state.filters.per_page;
+    state.pagination = {
+      total,
+      page,
+      per_page: perPage,
+      total_pages: total && perPage ? Math.max(1, Math.ceil(total / perPage)) : 1
+    };
+    renderTable(items);
+    renderPagination();
+  } catch (error) {
+    console.error(error);
+    mensagem('erro', 'Falha ao carregar os cargos.');
+  }
+}
+
+function resetFilters() {
+  state.filters = {
+    ...state.filters,
+    q: '',
+    status: '',
+    departamento_id: '',
+    modelo_trabalho: '',
+    page: 1
+  };
+  elements.searchInput.value = '';
+  elements.statusSelect.value = '';
+  elements.departmentSelect.value = '';
+  elements.modeloSelect.value = '';
+  loadRoles();
+}
+
+function collectFormData() {
+  const payload = {
+    nome: elements.nomeInput.value.trim(),
+    descricao: elements.descricaoInput.value.trim() || null,
+    departamento_id: elements.departamentoSelect.value ? Number(elements.departamentoSelect.value) : null,
+    modelo_trabalho: elements.modeloFormSelect.value || null,
+    jornada: elements.jornadaInput.value.trim() || null,
+    regime_contratual: elements.regimeSelect.value || null,
+    escolaridade_minima: elements.escolaridadeSelect.value || null,
+    tempo_experiencia_meses: elements.experienciaInput.value ? Number(elements.experienciaInput.value) : null,
+    requisitos_minimos: elements.requisitosMinText.value.trim() || null,
+    requisitos_desejaveis: elements.requisitosDesText.value.trim() || null,
+    status: elements.statusFormSelect.value
+  };
+  if (!payload.nome) {
+    throw new Error('O nome do cargo é obrigatório.');
+  }
+  return payload;
+}
+
+function validateSkills() {
+  for (const skill of state.formSkills) {
+    if (!skill.skill || !skill.skill.trim()) {
+      throw new Error('Informe o nome de todas as competências.');
+    }
+    if (skill.peso < 0 || skill.peso > 100) {
+      throw new Error('O peso deve estar entre 0 e 100.');
+    }
+    if (skill.nivel_requerido < 1 || skill.nivel_requerido > 5) {
+      throw new Error('O nível requerido deve estar entre 1 e 5.');
+    }
+  }
+}
+
+function buildSkillPayload(skill) {
+  return {
+    skill: skill.skill.trim(),
+    nivel_requerido: Number(skill.nivel_requerido),
+    peso: Number(skill.peso),
+    obrigatorio: Boolean(skill.obrigatorio),
+    observacao: skill.observacao?.trim() || null
+  };
+}
+
+async function syncSkills(cargoId) {
+  const current = state.formSkills;
+  const original = state.originalSkills;
+  const originalMap = new Map(original.filter((item) => item.id).map((item) => [String(item.id), item]));
+  const currentMap = new Map(current.filter((item) => item.id).map((item) => [String(item.id), item]));
+
+  const toCreate = current.filter((item) => !item.id);
+  const toUpdate = [];
+  currentMap.forEach((value, key) => {
+    const originalSkill = originalMap.get(key);
+    if (!originalSkill) return;
+    const payloadOriginal = JSON.stringify(buildSkillPayload(originalSkill));
+    const payloadCurrent = JSON.stringify(buildSkillPayload(value));
+    if (payloadOriginal !== payloadCurrent) {
+      toUpdate.push(value);
+    }
+  });
+  const toDelete = [];
+  originalMap.forEach((value, key) => {
+    if (!currentMap.has(key)) {
+      toDelete.push(value);
+    }
+  });
+
+  try {
+    for (const skill of toCreate) {
+      const response = await apiFetch(`/cargos/${cargoId}/skills`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildSkillPayload(skill))
+      });
+      if (!response.ok) throw new Error('Falha ao adicionar competência.');
+    }
+    for (const skill of toUpdate) {
+      const response = await apiFetch(`/cargos/${cargoId}/skills/${skill.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildSkillPayload(skill))
+      });
+      if (!response.ok) throw new Error('Falha ao atualizar competência.');
+    }
+    for (const skill of toDelete) {
+      const response = await apiFetch(`/cargos/${cargoId}/skills/${skill.id}`, { method: 'DELETE' });
+      if (!response.ok) throw new Error('Falha ao remover competência.');
+    }
+  } catch (error) {
+    console.error(error);
+    mensagem('alerta', error.message || 'Não foi possível sincronizar as competências.');
+  }
+}
+
+async function submitForm(event) {
+  event.preventDefault();
+  try {
+    const payload = collectFormData();
+    validateSkills();
+    const id = elements.hiddenId.value;
+    const method = id ? 'PUT' : 'POST';
+    const url = id ? `/cargos/${id}` : '/cargos';
+    const response = await apiFetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
+    if (response.status === 400) {
+      const body = await response.json().catch(() => ({}));
+      const errors = body.errors ?? {};
+      const firstError = Object.values(errors)[0];
+      mensagem('alerta', Array.isArray(firstError) ? firstError[0] : firstError || DEFAULT_ERROR_MESSAGE);
+      return;
+    }
+    if (!response.ok) {
+      throw new Error('Falha ao salvar cargo.');
+    }
+    const body = await response.json().catch(() => ({}));
+    const cargoData = body.data ?? body.cargo ?? body;
+    const cargoId = cargoData?.id_cargo ?? cargoData?.id ?? id;
+    if (cargoId && state.formSkills.length) {
+      await syncSkills(cargoId);
+    }
+    mensagem('sucesso', id ? 'Cargo atualizado com sucesso.' : 'Cargo criado com sucesso.');
+    closeModal();
+    await loadRoles();
+  } catch (error) {
+    mensagem('erro', error.message || DEFAULT_ERROR_MESSAGE);
+  }
+}
+
+async function fetchRole(id) {
+  try {
+    const [cargoRes, skillsRes] = await Promise.all([
+      apiFetch(`/cargos/${id}`),
+      apiFetch(`/cargos/${id}/skills`)
+    ]);
+    if (await handleAuthError(cargoRes, { fallbackMessage: PERMISSION_MESSAGE })) return null;
+    if (await handleAuthError(skillsRes, { fallbackMessage: PERMISSION_MESSAGE })) return null;
+    if (cargoRes.status === 404) {
+      mensagem('alerta', 'Cargo não encontrado.');
+      return null;
+    }
+    if (!cargoRes.ok) {
+      throw new Error('Falha ao carregar cargo.');
+    }
+    const cargoData = await cargoRes.json();
+    const cargo = normalizeCargo(cargoData.data ?? cargoData.cargo ?? cargoData);
+
+    let skills = [];
+    if (skillsRes.ok) {
+      const skillsBody = await skillsRes.json();
+      const items = skillsBody.items ?? skillsBody.data ?? [];
+      skills = items.map(normalizeSkill).filter(Boolean);
+    }
+
+    state.formSkills = skills.map((skill) => ({ ...skill, uid: uniqueId() }));
+    state.originalSkills = skills.map((skill) => ({ ...skill }));
+    renderSkills();
+    return cargo;
+  } catch (error) {
+    mensagem('erro', error.message || DEFAULT_ERROR_MESSAGE);
+    return null;
+  }
+}
+
+async function archiveRole(id) {
+  const confirmArchive = window.confirm('Confirma inativar este cargo?');
+  if (!confirmArchive) return false;
+  try {
+    const response = await apiFetch(`/cargos/${id}`, { method: 'DELETE' });
+    if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return false;
+    if (!response.ok) {
+      throw new Error('Falha ao inativar cargo.');
+    }
+    mensagem('sucesso', 'Cargo inativado.');
+    await loadRoles();
+    return true;
+  } catch (error) {
+    mensagem('erro', error.message || DEFAULT_ERROR_MESSAGE);
+    return false;
+  }
+}
+
+async function restoreRole(id) {
+  try {
+    const response = await apiFetch(`/cargos/${id}/restaurar`, { method: 'PATCH' });
+    if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return false;
+    if (!response.ok) {
+      throw new Error('Falha ao reativar cargo.');
+    }
+    mensagem('sucesso', 'Cargo reativado.');
+    await loadRoles();
+    return true;
+  } catch (error) {
+    mensagem('erro', error.message || DEFAULT_ERROR_MESSAGE);
+    return false;
+  }
+}
+
+function renderDetail(cargo, skills = []) {
+  state.currentDetail = { cargo, skills };
+  elements.detailName.textContent = cargo.nome || 'Cargo';
+  const statusBadge = `<span class="badge">${cargo.status}</span>`;
+  const overviewSection = `
+    <section class="detail-body-section">
+      <h3>Informações gerais</h3>
+      <div class="detail-item"><span>Status</span>${statusBadge}</div>
+      <div class="detail-item"><span>Departamento</span>${cargo.departamentoNome || '-'}</div>
+      <div class="detail-item"><span>Modelo de trabalho</span>${cargo.modeloTrabalho || '-'}</div>
+      <div class="detail-item"><span>Regime contratual</span>${cargo.regimeContratual || '-'}</div>
+    </section>
+  `;
+
+  const detalhesSection = `
+    <section class="detail-body-section">
+      <h3>Detalhes do cargo</h3>
+      <div class="detail-item"><span>Descrição</span>${cargo.descricao || '-'}</div>
+      <div class="detail-item"><span>Jornada</span>${cargo.jornada || '-'}</div>
+      <div class="detail-item"><span>Escolaridade mínima</span>${cargo.escolaridadeMinima || '-'}</div>
+      <div class="detail-item"><span>Experiência</span>${cargo.tempoExperiencia ? `${cargo.tempoExperiencia} meses` : '-'}</div>
+    </section>
+  `;
+
+  const requisitosSection = `
+    <section class="detail-body-section">
+      <h3>Requisitos</h3>
+      <div class="detail-item"><span>Mínimos</span>${cargo.requisitosMinimos || '-'}</div>
+      <div class="detail-item"><span>Desejáveis</span>${cargo.requisitosDesejaveis || '-'}</div>
+    </section>
+  `;
+
+  const skillsSummary = skills.length
+    ? skills.map((skill) => `<span class="skill-chip ${skill.obrigatorio ? 'is-required' : ''}">${skill.skill} • Nível ${skill.nivel_requerido} • Peso ${skill.peso}</span>`).join('')
+    : '<p class="detail-item">Nenhuma competência cadastrada.</p>';
+
+  const skillsSection = `
+    <section class="detail-body-section">
+      <h3>Competências (${skills.length})</h3>
+      <div class="skills-summary">${skillsSummary}</div>
+    </section>
+  `;
+
+  const auditoriaSection = `
+    <section class="detail-body-section">
+      <h3>Auditoria</h3>
+      <div class="detail-item"><span>Criado em</span>${formatDate(cargo.createdAt)}</div>
+      <div class="detail-item"><span>Atualizado em</span>${formatDate(cargo.updatedAt)}</div>
+    </section>
+  `;
+
+  elements.detailBody.innerHTML = overviewSection + detalhesSection + requisitosSection + skillsSection + auditoriaSection;
+  updateDetailActions(cargo.status);
+  elements.detailDrawer.removeAttribute('hidden');
+}
+
+function updateDetailActions(status) {
+  if (status === 'Ativo') {
+    elements.detailToggleStatus.textContent = 'Inativar';
+    elements.detailToggleStatus.dataset.action = 'archive';
+  } else {
+    elements.detailToggleStatus.textContent = 'Reativar';
+    elements.detailToggleStatus.dataset.action = 'restore';
+  }
+}
+
+async function handleTableAction(event) {
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  const row = button.closest('tr');
+  const id = row?.dataset.id;
+  if (!id) return;
+  const action = button.dataset.action;
+
+  if (action === 'edit') {
+    const cargo = await fetchRole(id);
+    if (cargo) {
+      openModal(true, cargo);
+    }
+    return;
+  }
+
+  if (action === 'view') {
+    const cargo = await fetchRole(id);
+    if (cargo) {
+      renderDetail(cargo, state.formSkills.map((skill) => ({ ...skill })));
+    }
+    return;
+  }
+
+  if (action === 'archive') {
+    await archiveRole(id);
+    return;
+  }
+
+  if (action === 'restore') {
+    await restoreRole(id);
+  }
+}
+
+async function handleDetailAction(event) {
+  const action = event.target.dataset.action;
+  if (!state.currentDetail?.cargo?.id) return;
+  const id = state.currentDetail.cargo.id;
+  if (action === 'archive') {
+    const success = await archiveRole(id);
+    if (success) {
+      const cargo = await fetchRole(id);
+      if (cargo) {
+        renderDetail(cargo, state.formSkills.map((skill) => ({ ...skill })));
+      } else {
+        elements.detailDrawer.setAttribute('hidden', '');
+      }
+    }
+    return;
+  }
+  if (action === 'restore') {
+    const success = await restoreRole(id);
+    if (success) {
+      const cargo = await fetchRole(id);
+      if (cargo) {
+        renderDetail(cargo, state.formSkills.map((skill) => ({ ...skill })));
+      } else {
+        elements.detailDrawer.setAttribute('hidden', '');
+      }
+    }
+  }
+}
+
+function setupEvents() {
+  elements.searchInput.addEventListener('input', (event) => {
+    state.filters.q = event.target.value.trim();
+    state.filters.page = 1;
+    loadRoles();
+  });
+
+  elements.statusSelect.addEventListener('change', (event) => {
+    state.filters.status = event.target.value;
+    state.filters.page = 1;
+    loadRoles();
+  });
+
+  elements.departmentSelect.addEventListener('change', (event) => {
+    state.filters.departamento_id = event.target.value;
+    state.filters.page = 1;
+    loadRoles();
+  });
+
+  elements.modeloSelect.addEventListener('change', (event) => {
+    state.filters.modelo_trabalho = event.target.value;
+    state.filters.page = 1;
+    loadRoles();
+  });
+
+  elements.clearFiltersBtn.addEventListener('click', resetFilters);
+
+  elements.newRoleBtn.addEventListener('click', () => {
+    openModal(false, null);
+  });
+
+  elements.modalClose.addEventListener('click', closeModal);
+  elements.formCancel.addEventListener('click', closeModal);
+  elements.form.addEventListener('submit', submitForm);
+
+  elements.tableBody.addEventListener('click', handleTableAction);
+
+  elements.prevPageBtn.addEventListener('click', () => {
+    if (state.pagination.page <= 1) return;
+    state.filters.page = state.pagination.page - 1;
+    loadRoles();
+  });
+
+  elements.nextPageBtn.addEventListener('click', () => {
+    if (state.pagination.page >= state.pagination.total_pages) return;
+    state.filters.page = state.pagination.page + 1;
+    loadRoles();
+  });
+
+  elements.addSkillBtn.addEventListener('click', () => addSkill());
+
+  elements.skillsTable.addEventListener('input', (event) => {
+    const target = event.target;
+    if (!target.dataset.field) return;
+    const row = target.closest('.skill-row');
+    if (!row) return;
+    const uid = row.dataset.uid;
+    const field = target.dataset.field;
+    const value = field === 'obrigatorio' ? target.checked : target.value;
+    updateSkill(uid, field, value);
+  });
+
+  elements.skillsTable.addEventListener('change', (event) => {
+    const target = event.target;
+    if (!target.dataset.field) return;
+    const row = target.closest('.skill-row');
+    if (!row) return;
+    const uid = row.dataset.uid;
+    const field = target.dataset.field;
+    const value = field === 'obrigatorio' ? target.checked : target.value;
+    updateSkill(uid, field, value);
+  });
+
+  elements.skillsTable.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-action="remove"]');
+    if (!button) return;
+    const row = button.closest('.skill-row');
+    if (!row) return;
+    removeSkill(row.dataset.uid);
+  });
+
+  elements.detailClose.addEventListener('click', () => {
+    elements.detailDrawer.setAttribute('hidden', '');
+    state.currentDetail = null;
+  });
+
+  elements.detailEdit.addEventListener('click', async () => {
+    if (!state.currentDetail?.cargo?.id) return;
+    const cargo = await fetchRole(state.currentDetail.cargo.id);
+    if (cargo) {
+      openModal(true, cargo);
+    }
+  });
+
+  elements.detailToggleStatus.addEventListener('click', handleDetailAction);
+
+  elements.detailDrawer.addEventListener('click', (event) => {
+    if (event.target === elements.detailDrawer) {
+      elements.detailDrawer.setAttribute('hidden', '');
+      state.currentDetail = null;
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  await loadDepartmentsOptions();
+  await loadRoles();
+  setupEvents();
+});

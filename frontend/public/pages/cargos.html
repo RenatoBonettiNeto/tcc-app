@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cargos</title>
+  <link rel="stylesheet" href="../assets/styles/padrao.css">
+  <link rel="stylesheet" href="../assets/styles/header.css">
+  <link rel="stylesheet" href="../assets/styles/cargos.css">
+</head>
+<body>
+  <div id="mensagem" style="display:none;"></div>
+  <main class="roles-page">
+    <section class="roles-toolbar">
+      <div class="toolbar-primary">
+        <div>
+          <h1>Cargos</h1>
+          <p class="toolbar-subtitle">Cadastre cargos e suas competências requeridas.</p>
+        </div>
+        <button type="button" id="btn-new-role" class="btn-primary">Novo cargo</button>
+      </div>
+      <div class="filters">
+        <div class="filter-group">
+          <label for="filter-search">Busca</label>
+          <input type="search" id="filter-search" placeholder="Nome do cargo">
+        </div>
+        <div class="filter-group">
+          <label for="filter-department">Departamento</label>
+          <select id="filter-department">
+            <option value="">Todos</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="filter-status">Status</label>
+          <select id="filter-status">
+            <option value="">Todos</option>
+            <option value="Ativo">Ativo</option>
+            <option value="Inativo">Inativo</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="filter-modelo">Modelo de trabalho</label>
+          <select id="filter-modelo">
+            <option value="">Todos</option>
+            <option value="Presencial">Presencial</option>
+            <option value="Híbrido">Híbrido</option>
+            <option value="Remoto">Remoto</option>
+          </select>
+        </div>
+        <button type="button" id="btn-clear-filters" class="btn-outline">Limpar filtros</button>
+      </div>
+    </section>
+
+    <section class="roles-table-section">
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Cargo</th>
+              <th>Departamento</th>
+              <th>Modelo</th>
+              <th>Regime</th>
+              <th>Status</th>
+              <th>Atualizado em</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="roles-table-body"></tbody>
+        </table>
+        <p id="roles-empty-state" class="empty-state" hidden>Nenhum cargo encontrado.</p>
+      </div>
+      <div class="pagination">
+        <button type="button" id="btn-prev-page" class="btn-outline" disabled>Anterior</button>
+        <span id="pagination-info"></span>
+        <button type="button" id="btn-next-page" class="btn-outline" disabled>Próxima</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="role-modal" class="modal" hidden>
+    <div class="modal-backdrop"></div>
+    <div class="modal-content">
+      <header class="modal-header">
+        <h2 id="role-modal-title">Novo cargo</h2>
+        <button type="button" id="role-modal-close" aria-label="Fechar formulário">&times;</button>
+      </header>
+      <form id="role-form" novalidate>
+        <input type="hidden" id="role-id">
+        <div class="form-section">
+          <h3>Informações gerais</h3>
+          <div class="form-grid">
+            <div class="field-group full-width">
+              <label for="input-nome">Nome *</label>
+              <input type="text" id="input-nome" required maxlength="140">
+            </div>
+            <div class="field-group full-width">
+              <label for="input-descricao">Descrição</label>
+              <textarea id="input-descricao" rows="3" maxlength="800"></textarea>
+            </div>
+            <div class="field-group">
+              <label for="select-departamento">Departamento</label>
+              <select id="select-departamento">
+                <option value="">Selecione</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="select-modelo">Modelo de trabalho</label>
+              <select id="select-modelo">
+                <option value="">Selecione</option>
+                <option value="Presencial">Presencial</option>
+                <option value="Híbrido">Híbrido</option>
+                <option value="Remoto">Remoto</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="input-jornada">Jornada</label>
+              <input type="text" id="input-jornada" maxlength="120" placeholder="Ex.: 40h semanais">
+            </div>
+            <div class="field-group">
+              <label for="select-regime">Regime contratual</label>
+              <select id="select-regime">
+                <option value="">Selecione</option>
+                <option value="CLT">CLT</option>
+                <option value="PJ">PJ</option>
+                <option value="Estágio">Estágio</option>
+                <option value="Aprendiz">Aprendiz</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="select-escolaridade">Escolaridade mínima</label>
+              <select id="select-escolaridade">
+                <option value="">Selecione</option>
+                <option value="Ensino Médio">Ensino Médio</option>
+                <option value="Técnico">Técnico</option>
+                <option value="Tecnólogo">Tecnólogo</option>
+                <option value="Graduação">Graduação</option>
+                <option value="Pós-graduação">Pós-graduação</option>
+                <option value="Mestrado">Mestrado</option>
+                <option value="Doutorado">Doutorado</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="input-experiencia">Tempo de experiência (meses)</label>
+              <input type="number" id="input-experiencia" min="0" max="600" step="1">
+            </div>
+            <div class="field-group full-width">
+              <label for="textarea-requisitos-min">Requisitos mínimos</label>
+              <textarea id="textarea-requisitos-min" rows="3" maxlength="800"></textarea>
+            </div>
+            <div class="field-group full-width">
+              <label for="textarea-requisitos-desejaveis">Requisitos desejáveis</label>
+              <textarea id="textarea-requisitos-desejaveis" rows="3" maxlength="800"></textarea>
+            </div>
+            <div class="field-group">
+              <label for="select-status">Status</label>
+              <select id="select-status">
+                <option value="Ativo">Ativo</option>
+                <option value="Inativo">Inativo</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <div class="skills-header">
+            <h3>Competências do cargo</h3>
+            <div class="skills-actions">
+              <button type="button" id="btn-add-skill" class="btn-outline">Adicionar competência</button>
+            </div>
+          </div>
+          <p class="skills-hint">Peso entre 0 e 100. Informe nível requerido de 1 a 5. Marque como obrigatória quando essencial.</p>
+          <div id="skills-table" class="skills-table"></div>
+        </div>
+
+        <footer class="modal-footer">
+          <button type="button" id="role-form-cancel" class="btn-outline">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <aside id="role-detail" class="detail-drawer" hidden aria-live="polite">
+    <div class="detail-content">
+      <header class="detail-header">
+        <h2 id="detail-name">Detalhes do cargo</h2>
+        <button type="button" id="detail-close" aria-label="Fechar detalhes">&times;</button>
+      </header>
+      <div id="detail-body"></div>
+      <footer class="detail-footer">
+        <button type="button" id="detail-edit" class="btn-primary">Editar</button>
+        <button type="button" id="detail-toggle-status" class="btn-outline" data-action="archive">Inativar</button>
+      </footer>
+    </div>
+  </aside>
+
+  <template id="skill-row-template">
+    <div class="skill-row">
+      <div class="skill-field">
+        <label>Competência *</label>
+        <input type="text" data-field="skill" required maxlength="160" placeholder="Ex.: Comunicação, SQL, Liderança">
+      </div>
+      <div class="skill-field">
+        <label>Nível requerido *</label>
+        <select data-field="nivel_requerido">
+          <option value="1">1 - Básico</option>
+          <option value="2">2 - Fundamental</option>
+          <option value="3">3 - Intermediário</option>
+          <option value="4">4 - Avançado</option>
+          <option value="5">5 - Especialista</option>
+        </select>
+      </div>
+      <div class="skill-field">
+        <label>Peso *</label>
+        <input type="number" data-field="peso" min="0" max="100" step="1">
+      </div>
+      <div class="skill-field checkbox-field">
+        <label>
+          <input type="checkbox" data-field="obrigatorio">
+          Obrigatória
+        </label>
+      </div>
+      <div class="skill-field full-width">
+        <label>Observação</label>
+        <textarea data-field="observacao" rows="2" maxlength="400" placeholder="Detalhes ou exemplos"></textarea>
+      </div>
+      <button type="button" class="skill-remove" data-action="remove">Remover</button>
+    </div>
+  </template>
+
+  <script type="module" src="../assets/scripts/header.js"></script>
+  <script type="module" src="../assets/scripts/cargos.js"></script>
+</body>
+</html>
+

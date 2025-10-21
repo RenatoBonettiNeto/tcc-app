@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Departamentos</title>
+  <link rel="stylesheet" href="../assets/styles/padrao.css">
+  <link rel="stylesheet" href="../assets/styles/header.css">
+  <link rel="stylesheet" href="../assets/styles/departamentos.css">
+</head>
+<body>
+  <div id="mensagem" style="display:none;"></div>
+  <main class="departments-page">
+    <section class="departments-toolbar">
+      <div class="toolbar-primary">
+        <div>
+          <h1>Departamentos</h1>
+          <p class="toolbar-subtitle">Gerencie estrutura organizacional, hierarquias e gestores.</p>
+        </div>
+        <button type="button" id="btn-new-department" class="btn-primary">Novo departamento</button>
+      </div>
+      <div class="filters">
+        <div class="filter-group">
+          <label for="filter-search">Busca</label>
+          <input type="search" id="filter-search" placeholder="Nome ou sigla do departamento">
+        </div>
+        <div class="filter-group">
+          <label for="filter-status">Status</label>
+          <select id="filter-status">
+            <option value="">Todos</option>
+            <option value="Ativo">Ativo</option>
+            <option value="Inativo">Inativo</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="filter-tree-view">Visualização</label>
+          <select id="filter-tree-view">
+            <option value="list">Tabela</option>
+            <option value="tree">Árvore</option>
+          </select>
+        </div>
+        <button type="button" id="btn-clear-filters" class="btn-outline">Limpar filtros</button>
+      </div>
+    </section>
+
+    <section id="departments-table-section" class="departments-table-section">
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Nome</th>
+              <th>Sigla</th>
+              <th>Gestor</th>
+              <th>E-mail setorial</th>
+              <th>Status</th>
+              <th>Atualizado em</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="departments-table-body"></tbody>
+        </table>
+        <p id="departments-empty-state" class="empty-state" hidden>Nenhum departamento encontrado.</p>
+      </div>
+      <div class="pagination">
+        <button type="button" id="btn-prev-page" class="btn-outline" disabled>Anterior</button>
+        <span id="pagination-info"></span>
+        <button type="button" id="btn-next-page" class="btn-outline" disabled>Próxima</button>
+      </div>
+    </section>
+
+    <section id="departments-tree-section" class="departments-tree-section" hidden>
+      <header class="tree-header">
+        <h2>Mapa hierárquico</h2>
+        <p>Visualize rapidamente a relação pai/filho entre setores.</p>
+      </header>
+      <div id="departments-tree" class="tree-container"></div>
+    </section>
+  </main>
+
+  <div id="department-modal" class="modal" hidden>
+    <div class="modal-backdrop"></div>
+    <div class="modal-content">
+      <header class="modal-header">
+        <h2 id="department-modal-title">Novo departamento</h2>
+        <button type="button" id="department-modal-close" aria-label="Fechar formulário">&times;</button>
+      </header>
+      <form id="department-form" novalidate>
+        <input type="hidden" id="department-id">
+        <div class="form-grid">
+          <div class="field-group full-width">
+            <label for="input-nome">Nome *</label>
+            <input type="text" id="input-nome" required maxlength="120">
+          </div>
+          <div class="field-group">
+            <label for="input-sigla">Sigla</label>
+            <input type="text" id="input-sigla" maxlength="12">
+          </div>
+          <div class="field-group">
+            <label for="select-parent">Departamento pai</label>
+            <select id="select-parent">
+              <option value="">Sem vínculo</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="select-gestor">Gestor responsável</label>
+            <select id="select-gestor">
+              <option value="">Selecione</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="input-email">E-mail setorial</label>
+            <input type="email" id="input-email" maxlength="160" placeholder="contato@empresa.com.br">
+          </div>
+          <div class="field-group">
+            <label for="input-localizacao">Localização</label>
+            <input type="text" id="input-localizacao" maxlength="160" placeholder="Prédio, andar ou cidade">
+          </div>
+          <div class="field-group">
+            <label for="select-status">Status</label>
+            <select id="select-status">
+              <option value="Ativo">Ativo</option>
+              <option value="Inativo">Inativo</option>
+            </select>
+          </div>
+          <div class="field-group full-width">
+            <label for="input-missao">Missão</label>
+            <textarea id="input-missao" rows="3" maxlength="600"></textarea>
+          </div>
+          <div class="field-group full-width">
+            <label for="input-objetivos">Objetivos</label>
+            <textarea id="input-objetivos" rows="3" maxlength="600"></textarea>
+          </div>
+        </div>
+        <footer class="modal-footer">
+          <button type="button" id="department-form-cancel" class="btn-outline">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <aside id="department-detail" class="detail-drawer" hidden aria-live="polite">
+    <div class="detail-content">
+      <header class="detail-header">
+        <h2 id="detail-name">Detalhes do departamento</h2>
+        <button type="button" id="detail-close" aria-label="Fechar detalhes">&times;</button>
+      </header>
+      <div id="detail-body"></div>
+      <footer class="detail-footer">
+        <button type="button" id="detail-edit" class="btn-primary">Editar</button>
+        <button type="button" id="detail-toggle-status" class="btn-outline" data-action="archive">Inativar</button>
+      </footer>
+    </div>
+  </aside>
+
+  <template id="tree-node-template">
+    <details class="tree-node" open>
+      <summary class="tree-node-summary">
+        <span class="tree-node-name"></span>
+        <span class="tree-node-meta"></span>
+        <button type="button" class="tree-node-action" data-action="view">Detalhes</button>
+      </summary>
+      <div class="tree-children"></div>
+    </details>
+  </template>
+
+  <script type="module" src="../assets/scripts/header.js"></script>
+  <script type="module" src="../assets/scripts/departamentos.js"></script>
+</body>
+</html>
+

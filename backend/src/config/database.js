@@ -56,6 +56,7 @@ Departamentos.belongsTo(Departamentos, { foreignKey: 'parent_departamento_id', a
 Departamentos.hasMany(Departamentos, { foreignKey: 'parent_departamento_id', as: 'subdepartamentos' });
 Departamentos.hasMany(Cargos, { foreignKey: 'departamento_id', as: 'cargos' });
 Departamentos.hasMany(Funcionarios, { foreignKey: 'departamento_id', as: 'funcionarios' });
+Departamentos.belongsTo(Funcionarios, { foreignKey: 'gestor_id', as: 'gestor' });
 
 Cargos.belongsTo(Departamentos, { foreignKey: 'departamento_id', as: 'departamento' });
 Cargos.hasMany(Funcionarios, { foreignKey: 'cargo_id', as: 'funcionarios' });
@@ -69,6 +70,7 @@ Funcionarios.belongsTo(Funcionarios, { foreignKey: 'gestor_id', as: 'gestor' });
 Funcionarios.hasMany(Funcionarios, { foreignKey: 'gestor_id', as: 'subordinados' });
 Funcionarios.belongsTo(Usuarios, { foreignKey: 'user_id', as: 'usuario' });
 Usuarios.hasOne(Funcionarios, { foreignKey: 'user_id', as: 'funcionario' });
+Funcionarios.hasMany(Departamentos, { foreignKey: 'gestor_id', as: 'departamentosGerenciados' });
 
 const syncDatabase = async () => {
   try {

@@ -4,6 +4,8 @@ const arquivoRoutes = require('./src/routes/arquivoRoute');
 const vagaRoutes = require('./src/routes/vagaRoute');
 const candidaturaRoutes = require('./src/routes/candidaturaRoute');
 const funcionarioRoutes = require('./src/routes/funcionarioRoute');
+const departamentoRoutes = require('./src/routes/departamentoRoute');
+const cargoRoutes = require('./src/routes/cargoRoute');
 const express = require('express');
 const cookieParser = require('cookie-parser');
 
@@ -26,6 +28,8 @@ app.use('/api/arquivos', arquivoRoutes);
 app.use('/api/vagas', vagaRoutes);
 app.use('/api/candidaturas', candidaturaRoutes);
 app.use('/api/funcionarios', funcionarioRoutes);
+app.use('/api/departamentos', departamentoRoutes);
+app.use('/api/cargos', cargoRoutes);
 
 syncDatabase().then(() => {
   app.listen(PORT, () => {

@@ -93,6 +93,7 @@
         <div class="tablist" role="tablist">
           <button type="button" class="tab-button is-active" data-tab="dados">Dados Pessoais</button>
           <button type="button" class="tab-button" data-tab="organizacao">Vínculo Organizacional</button>
+          <button type="button" class="tab-button" data-tab="usuario">Usuario</button>
           <button type="button" class="tab-button" data-tab="trabalho">Trabalho</button>
           <button type="button" class="tab-button" data-tab="mobilidade">Mobilidade Interna</button>
           <button type="button" class="tab-button" data-tab="contato">Contato</button>
@@ -155,13 +156,60 @@
               <label for="input-gestor">Gestor (ID do funcionário)</label>
               <input type="number" id="input-gestor" min="1" step="1" placeholder="Ex.: 12">
             </div>
-            <div class="field-group">
-              <label for="input-user-id">Usuário vinculado (ID)</label>
-              <input type="number" id="input-user-id" min="1" step="1" placeholder="Informe o ID do usuário">
-            </div>
           </div>
         </section>
 
+
+        <section class="tab-panel" data-content="usuario" hidden>
+          <div class="user-link-tab">
+            <div class="user-link-column">
+              <header class="user-link-header">
+                <div>
+                  <h3>Disponiveis</h3>
+                  <p>Usuarios do tipo colaborador ainda sem vinculo.</p>
+                </div>
+                <span id="user-available-count" class="count-pill"></span>
+              </header>
+              <div class="user-link-search">
+                <input type="search" id="user-search-input" placeholder="Buscar por nome ou e-mail">
+                <button type="button" id="user-search-clear" class="btn-outline">Limpar</button>
+              </div>
+              <div class="user-list-wrapper">
+                <ul id="user-available-list" class="user-list"></ul>
+                <p id="user-available-empty" class="empty-state" hidden>Nenhum usuario disponivel.</p>
+              </div>
+              <div class="user-subsection">
+                <div class="user-subsection-header">
+                  <h4>Funcionarios sem usuario</h4>
+                  <span id="employee-available-count" class="count-pill"></span>
+                </div>
+                <ul id="employee-available-list" class="user-list is-compact"></ul>
+                <p id="employee-available-empty" class="empty-state" hidden>Nenhum funcionario pendente.</p>
+              </div>
+            </div>
+            <div class="user-link-column">
+              <header class="user-link-header">
+                <div>
+                  <h3>Vinculos</h3>
+                  <p>Usuarios ja associados a funcionarios.</p>
+                </div>
+                <span id="user-linked-count" class="count-pill"></span>
+              </header>
+              <div class="user-list-wrapper">
+                <ul id="user-linked-list" class="user-list"></ul>
+                <p id="user-linked-empty" class="empty-state" hidden>Nenhum vinculo encontrado.</p>
+              </div>
+              <div class="user-selection-panel">
+                <h4>Vinculo selecionado</h4>
+                <div id="user-selection-info" class="user-selection-info">
+                  <p>Nenhum usuario selecionado.</p>
+                </div>
+                <button type="button" id="btn-user-unlink" class="btn-outline">Remover vinculo</button>
+                <small>Selecione um usuario disponivel a esquerda e salve o formulario para confirmar.</small>
+              </div>
+            </div>
+          </div>
+        </section>
         <section class="tab-panel" data-content="trabalho" hidden>
           <div class="form-grid">
             <div class="field-group">

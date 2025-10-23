@@ -82,6 +82,35 @@ module.exports = {
     }
   },
 
+
+  async listAvailableUsers(req, res) {
+    try {
+      const resultado = await funcionarioService.listarUsuariosColaboradoresDisponiveis({
+        page: req.query.page,
+        perPage: req.query.per_page,
+        q: req.query.q,
+        incluirInativos: req.query.incluirInativos
+      });
+      res.json(resultado);
+    } catch (error) {
+      handleError(res, error, 'Falha ao listar usuarios disponiveis.');
+    }
+  },
+
+  async listLinkedUsers(req, res) {
+    try {
+      const resultado = await funcionarioService.listarUsuariosColaboradoresVinculados({
+        page: req.query.page,
+        perPage: req.query.per_page,
+        q: req.query.q,
+        incluirInativos: req.query.incluirInativos
+      });
+      res.json(resultado);
+    } catch (error) {
+      handleError(res, error, 'Falha ao listar usuarios vinculados.');
+    }
+  },
+
   async options(req, res) {
     try {
       const opcoes = await funcionarioService.listarOpcoes();
@@ -91,3 +120,4 @@ module.exports = {
     }
   }
 };
+

@@ -24,7 +24,20 @@ const state = {
     cargos: []
   },
   currentEmployeeId: null,
-  skills: []
+  skills: [],
+  userLink: {
+    availableUsers: [],
+    availableEmployees: [],
+    linkedUsers: [],
+    searchTerm: '',
+    selectedUserId: null,
+    selectedUser: null,
+    loadingAvailable: false,
+    loadingLinked: false,
+    availableTotal: 0,
+    employeeAvailableTotal: 0,
+    linkedTotal: 0
+  }
 };
 
 const elements = {
@@ -56,7 +69,6 @@ const elements = {
   formCargoSelect: document.getElementById('select-cargo'),
   statusSelectForm: document.getElementById('select-status'),
   gestorInput: document.getElementById('input-gestor'),
-  userInput: document.getElementById('input-user-id'),
   dataAdmissaoInput: document.getElementById('input-data-admissao'),
   modeloTrabalhoSelect: document.getElementById('select-modelo-trabalho'),
   jornadaInput: document.getElementById('input-jornada'),
@@ -78,7 +90,20 @@ const elements = {
   detailBody: document.getElementById('detail-body'),
   detailEdit: document.getElementById('detail-edit'),
   detailToggleStatus: document.getElementById('detail-toggle-status'),
-  hiddenId: document.getElementById('employee-id')
+  hiddenId: document.getElementById('employee-id'),
+  userSearchInput: document.getElementById('user-search-input'),
+  userSearchClear: document.getElementById('user-search-clear'),
+  userAvailableList: document.getElementById('user-available-list'),
+  userAvailableEmpty: document.getElementById('user-available-empty'),
+  userAvailableCount: document.getElementById('user-available-count'),
+  employeeAvailableList: document.getElementById('employee-available-list'),
+  employeeAvailableEmpty: document.getElementById('employee-available-empty'),
+  employeeAvailableCount: document.getElementById('employee-available-count'),
+  userLinkedList: document.getElementById('user-linked-list'),
+  userLinkedEmpty: document.getElementById('user-linked-empty'),
+  userLinkedCount: document.getElementById('user-linked-count'),
+  userSelectionInfo: document.getElementById('user-selection-info'),
+  userUnlinkBtn: document.getElementById('btn-user-unlink')
 };
 
 const detailState = {
@@ -233,6 +258,313 @@ function renderCargoOptions(targetSelect = null) {
   });
 }
 
+function getUserDisplayName(usuario) {
+  if (!usuario) return 'Usuario';
+  return usuario.nomecompleto || usuario.nome || 'Usuario';
+}
+
+function resetUserLinkState() {
+  state.userLink.availableUsers = [];
+  state.userLink.availableEmployees = [];
+  state.userLink.linkedUsers = [];
+  state.userLink.searchTerm = '';
+  state.userLink.selectedUserId = null;
+  state.userLink.selectedUser = null;
+  state.userLink.loadingAvailable = false;
+  state.userLink.loadingLinked = false;
+  state.userLink.availableTotal = 0;
+  state.userLink.employeeAvailableTotal = 0;
+  state.userLink.linkedTotal = 0;
+  if (elements.userSearchInput) {
+    elements.userSearchInput.value = '';
+  }
+  renderAvailableUsers();
+  renderAvailableEmployees();
+  renderLinkedUsers();
+  updateUserSelectionInfo();
+}
+
+function renderAvailableUsers() {
+  if (!elements.userAvailableList) return;
+  const { availableUsers, availableTotal, selectedUserId } = state.userLink;
+  elements.userAvailableList.innerHTML = '';
+  if (elements.userAvailableCount) {
+    elements.userAvailableCount.textContent = String(availableTotal || availableUsers.length || 0);
+  }
+
+  if (!availableUsers.length) {
+    if (elements.userAvailableEmpty) elements.userAvailableEmpty.hidden = false;
+    return;
+  }
+
+  if (elements.userAvailableEmpty) elements.userAvailableEmpty.hidden = true;
+
+  availableUsers.forEach((usuario) => {
+    const li = document.createElement('li');
+    li.className = 'user-item';
+    li.dataset.userId = String(usuario.id_usuario);
+    if (selectedUserId && Number(selectedUserId) === Number(usuario.id_usuario)) {
+      li.classList.add('is-selected');
+    }
+
+    const title = document.createElement('strong');
+    title.textContent = getUserDisplayName(usuario);
+
+    const email = document.createElement('span');
+    email.textContent = usuario.email || 'Sem e-mail cadastrado';
+
+    const meta = document.createElement('div');
+    meta.className = 'user-item-meta';
+    const idSpan = document.createElement('span');
+    idSpan.textContent = `ID: ${usuario.id_usuario}`;
+    meta.appendChild(idSpan);
+
+    const container = document.createElement('div');
+    container.appendChild(title);
+    container.appendChild(email);
+
+    li.appendChild(container);
+    li.appendChild(meta);
+    elements.userAvailableList.appendChild(li);
+  });
+}
+
+function renderAvailableEmployees() {
+  if (!elements.employeeAvailableList) return;
+  const { availableEmployees, employeeAvailableTotal } = state.userLink;
+  elements.employeeAvailableList.innerHTML = '';
+  if (elements.employeeAvailableCount) {
+    elements.employeeAvailableCount.textContent = String(employeeAvailableTotal || availableEmployees.length || 0);
+  }
+
+  if (!availableEmployees.length) {
+    if (elements.employeeAvailableEmpty) elements.employeeAvailableEmpty.hidden = false;
+    return;
+  }
+
+  if (elements.employeeAvailableEmpty) elements.employeeAvailableEmpty.hidden = true;
+
+  availableEmployees.forEach((funcionario) => {
+    const li = document.createElement('li');
+    li.className = 'user-item';
+
+    const title = document.createElement('strong');
+    title.textContent = funcionario.nome_completo || 'Funcionário';
+    li.appendChild(title);
+
+    const meta = document.createElement('div');
+    meta.className = 'user-item-meta';
+
+    const idSpan = document.createElement('span');
+    idSpan.textContent = `ID: ${funcionario.id_funcionario}`;
+    meta.appendChild(idSpan);
+
+    if (funcionario.matricula) {
+      const matriculaSpan = document.createElement('span');
+      matriculaSpan.textContent = `Matrícula: ${funcionario.matricula}`;
+      meta.appendChild(matriculaSpan);
+    }
+
+    li.appendChild(meta);
+    elements.employeeAvailableList.appendChild(li);
+  });
+}
+
+function renderLinkedUsers() {
+  if (!elements.userLinkedList) return;
+  const { linkedUsers, linkedTotal, selectedUserId } = state.userLink;
+  elements.userLinkedList.innerHTML = '';
+  if (elements.userLinkedCount) {
+    elements.userLinkedCount.textContent = String(linkedTotal || linkedUsers.length || 0);
+  }
+
+  if (!linkedUsers.length) {
+    if (elements.userLinkedEmpty) elements.userLinkedEmpty.hidden = false;
+    return;
+  }
+
+  if (elements.userLinkedEmpty) elements.userLinkedEmpty.hidden = true;
+
+  linkedUsers.forEach((usuario) => {
+    const li = document.createElement('li');
+    li.className = 'user-item';
+    li.dataset.userId = String(usuario.id_usuario);
+    if (selectedUserId && Number(selectedUserId) === Number(usuario.id_usuario)) {
+      li.classList.add('is-selected');
+    }
+
+    const title = document.createElement('strong');
+    title.textContent = getUserDisplayName(usuario);
+    const email = document.createElement('span');
+    email.textContent = usuario.email || 'Sem e-mail cadastrado';
+
+    const meta = document.createElement('div');
+    meta.className = 'user-item-meta';
+
+    const idSpan = document.createElement('span');
+    idSpan.textContent = `ID usuário: ${usuario.id_usuario}`;
+    meta.appendChild(idSpan);
+
+    if (usuario.funcionario) {
+      const funcionarioSpan = document.createElement('span');
+      const nomeFuncionario = usuario.funcionario.nome_completo || 'Funcionário';
+      const matricula = usuario.funcionario.matricula ? ` (${usuario.funcionario.matricula})` : '';
+      funcionarioSpan.textContent = `Funcionário: ${nomeFuncionario}${matricula}`;
+      meta.appendChild(funcionarioSpan);
+    }
+
+    const container = document.createElement('div');
+    container.appendChild(title);
+    container.appendChild(email);
+
+    li.appendChild(container);
+    li.appendChild(meta);
+    elements.userLinkedList.appendChild(li);
+  });
+}
+
+function updateUserSelectionInfo() {
+  if (!elements.userSelectionInfo) return;
+  const { selectedUserId } = state.userLink;
+  elements.userSelectionInfo.innerHTML = '';
+
+  if (!selectedUserId) {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = 'Nenhum usuário selecionado.';
+    elements.userSelectionInfo.appendChild(paragraph);
+    if (elements.userUnlinkBtn) elements.userUnlinkBtn.disabled = true;
+    return;
+  }
+
+  const selected = state.userLink.selectedUser
+    || state.userLink.availableUsers.find((usuario) => Number(usuario.id_usuario) === Number(selectedUserId))
+    || state.userLink.linkedUsers.find((usuario) => Number(usuario.id_usuario) === Number(selectedUserId));
+
+  const fragment = document.createDocumentFragment();
+  const name = document.createElement('strong');
+  name.textContent = getUserDisplayName(selected);
+  fragment.appendChild(name);
+
+  const idSpan = document.createElement('span');
+  idSpan.textContent = `ID: ${selectedUserId}`;
+  fragment.appendChild(idSpan);
+
+  if (selected?.email) {
+    const emailSpan = document.createElement('span');
+    emailSpan.textContent = selected.email;
+    fragment.appendChild(emailSpan);
+  }
+
+  if (selected?.funcionario) {
+    const funcionarioSpan = document.createElement('span');
+    const nomeFuncionario = selected.funcionario.nome_completo || 'Funcionário';
+    const matricula = selected.funcionario.matricula ? ` (${selected.funcionario.matricula})` : '';
+    funcionarioSpan.textContent = `Atualmente vinculado a: ${nomeFuncionario}${matricula}`;
+    fragment.appendChild(funcionarioSpan);
+  }
+
+  elements.userSelectionInfo.appendChild(fragment);
+  if (elements.userUnlinkBtn) elements.userUnlinkBtn.disabled = false;
+}
+
+async function loadAvailableUsers(searchTerm = state.userLink.searchTerm) {
+  if (!elements.userAvailableList) return;
+  state.userLink.loadingAvailable = true;
+  const term = (searchTerm || '').trim();
+  state.userLink.searchTerm = term;
+  try {
+    const params = new URLSearchParams({ per_page: 20 });
+    if (term) params.set('q', term);
+
+    const response = await apiFetch(`/funcionarios/usuarios/disponiveis?${params.toString()}`);
+    if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
+    if (!response.ok) {
+      mensagem('alerta', 'Nao foi possivel carregar os usuarios disponiveis.');
+      return;
+    }
+
+    const data = await response.json();
+    const usuarios = data?.usuarios?.items || [];
+    const funcionarios = data?.funcionarios?.items || [];
+
+    state.userLink.availableUsers = usuarios;
+    state.userLink.availableEmployees = funcionarios;
+    state.userLink.availableTotal = data?.usuarios?.total ?? usuarios.length;
+    state.userLink.employeeAvailableTotal = data?.funcionarios?.total ?? funcionarios.length;
+    renderAvailableUsers();
+    renderAvailableEmployees();
+  } catch (error) {
+    console.error('Erro ao carregar usuarios disponiveis:', error);
+    mensagem('alerta', 'Nao foi possivel carregar os usuarios disponiveis.');
+  } finally {
+    state.userLink.loadingAvailable = false;
+  }
+}
+
+async function loadLinkedUsers(searchTerm = '') {
+  if (!elements.userLinkedList) return;
+  state.userLink.loadingLinked = true;
+  const term = (searchTerm || '').trim();
+  try {
+    const params = new URLSearchParams({ per_page: 20 });
+    if (term) params.set('q', term);
+
+    const response = await apiFetch(`/funcionarios/usuarios/vinculados?${params.toString()}`);
+    if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
+    if (!response.ok) {
+      mensagem('alerta', 'Nao foi possivel carregar os usuarios vinculados.');
+      return;
+    }
+
+    const data = await response.json();
+    const usuarios = data?.items || [];
+    state.userLink.linkedUsers = usuarios;
+    state.userLink.linkedTotal = data?.total ?? usuarios.length;
+
+    if (state.userLink.selectedUserId) {
+      const selected = usuarios.find((usuario) => Number(usuario.id_usuario) === Number(state.userLink.selectedUserId));
+      if (selected) {
+        state.userLink.selectedUser = selected;
+      }
+    }
+
+    renderLinkedUsers();
+    updateUserSelectionInfo();
+  } catch (error) {
+    console.error('Erro ao carregar usuarios vinculados:', error);
+    mensagem('alerta', 'Nao foi possivel carregar os usuarios vinculados.');
+  } finally {
+    state.userLink.loadingLinked = false;
+  }
+}
+
+async function refreshUserLinkData() {
+  await loadAvailableUsers();
+  await loadLinkedUsers();
+}
+
+function handleAvailableUserClick(event) {
+  const item = event.target.closest('li[data-user-id]');
+  if (!item) return;
+  const userId = Number(item.dataset.userId);
+  if (state.userLink.selectedUserId === userId) {
+    mensagem('alerta', 'Usuario ja selecionado para este funcionario.');
+    return;
+  }
+  const usuario = state.userLink.availableUsers.find((user) => Number(user.id_usuario) === userId);
+  if (!usuario) return 'Usuario';
+  state.userLink.selectedUserId = userId;
+  state.userLink.selectedUser = usuario;
+  renderAvailableUsers();
+  renderLinkedUsers();
+  updateUserSelectionInfo();
+  mensagem('alerta', 'Usuario selecionado. Salve o formulario para confirmar.');
+}
+
+const debouncedLoadAvailableUsers = debounce(() => {
+  loadAvailableUsers(state.userLink.searchTerm);
+}, 400);
+
 async function loadEmployees() {
   try {
     const query = buildQueryParams();
@@ -309,6 +641,7 @@ function openModal(isEdit = false, funcionario = null) {
   state.currentEmployeeId = isEdit && funcionario ? funcionario.id_funcionario : null;
   state.skills = [];
   elements.form.reset();
+  resetUserLinkState();
   elements.matriculaInput.value = '';
   elements.matriculaInput.parentElement.hidden = !isEdit;
   elements.modalTitle.textContent = isEdit ? 'Editar funcionário' : 'Novo funcionário';
@@ -356,7 +689,6 @@ function openModal(isEdit = false, funcionario = null) {
     elements.formCargoSelect.value = cargo_id ? String(cargo_id) : '';
     elements.statusSelectForm.value = status || 'Ativo';
     elements.gestorInput.value = gestor_id || '';
-    elements.userInput.value = user_id || '';
     elements.dataAdmissaoInput.value = data_admissao || '';
     elements.modeloTrabalhoSelect.value = modelo_trabalho || '';
     elements.jornadaInput.value = jornada || '';
@@ -369,21 +701,41 @@ function openModal(isEdit = false, funcionario = null) {
     elements.ufInput.value = uf || '';
     elements.paisInput.value = pais || '';
     elements.observacoesInput.value = observacoes || '';
+
+    const existingUserId = user_id || funcionario?.usuario?.id_usuario || null;
+    if (existingUserId) {
+      state.userLink.selectedUserId = Number(existingUserId);
+      if (funcionario.usuario) {
+        state.userLink.selectedUser = {
+          ...funcionario.usuario,
+          id_usuario: Number(existingUserId),
+          funcionario: {
+            id_funcionario: funcionario.id_funcionario,
+            nome_completo,
+            matricula: matricula || null
+          }
+        };
+      }
+    }
   } else {
     elements.hiddenId.value = '';
     elements.formDeptSelect.value = '';
     renderCargoOptions(elements.formCargoSelect);
+    resetUserLinkState();
   }
 
   updateSkillsTags();
+  updateUserSelectionInfo();
   activateTab('dados');
   elements.modal.removeAttribute('hidden');
   elements.nomeInput.focus();
+  refreshUserLinkData();
 }
 
 function closeModal() {
   elements.modal.setAttribute('hidden', '');
   state.currentEmployeeId = null;
+  resetUserLinkState();
 }
 
 function activateTab(tabName) {
@@ -461,7 +813,7 @@ function serializeForm() {
     cargo_id: elements.formCargoSelect.value ? Number(elements.formCargoSelect.value) : null,
     status: elements.statusSelectForm.value,
     gestor_id: elements.gestorInput.value ? Number(elements.gestorInput.value) : null,
-    user_id: elements.userInput.value ? Number(elements.userInput.value) : null,
+    user_id: state.userLink.selectedUserId ? Number(state.userLink.selectedUserId) : null,
     data_admissao: elements.dataAdmissaoInput.value || null,
     modelo_trabalho: elements.modeloTrabalhoSelect.value || null,
     jornada: elements.jornadaInput.value.trim() || null,
@@ -824,7 +1176,40 @@ function setupEvents() {
     const button = event.target.closest('button[data-skill]');
     if (!button) return;
     removeSkill(button.dataset.skill);
+    updateSkillsTags();
   });
+
+  if (elements.userSearchInput) {
+    elements.userSearchInput.addEventListener('input', (event) => {
+      state.userLink.searchTerm = event.target.value.trim();
+      debouncedLoadAvailableUsers();
+    });
+  }
+
+  if (elements.userSearchClear) {
+    elements.userSearchClear.addEventListener('click', () => {
+      if (elements.userSearchInput) {
+        elements.userSearchInput.value = '';
+      }
+      state.userLink.searchTerm = '';
+      loadAvailableUsers('');
+    });
+  }
+
+  if (elements.userAvailableList) {
+    elements.userAvailableList.addEventListener('click', handleAvailableUserClick);
+  }
+
+  if (elements.userUnlinkBtn) {
+    elements.userUnlinkBtn.addEventListener('click', () => {
+      state.userLink.selectedUserId = null;
+      state.userLink.selectedUser = null;
+      renderAvailableUsers();
+      renderLinkedUsers();
+      updateUserSelectionInfo();
+      mensagem('alerta', 'Vinculo removido. Salve o formulario para confirmar.');
+    });
+  }
 
   elements.tabButtons.forEach((button) => {
     button.addEventListener('click', () => activateTab(button.dataset.tab));
@@ -866,5 +1251,6 @@ function setupEvents() {
 document.addEventListener('DOMContentLoaded', async () => {
   await loadOptions();
   setupEvents();
+  resetUserLinkState();
   await loadEmployees();
 });

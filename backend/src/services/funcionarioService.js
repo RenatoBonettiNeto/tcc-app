@@ -14,6 +14,14 @@ const MATRICULA_PREFIXO = 'FUNC';
 const MATRICULA_DIGITOS = 6;
 const LIKE_OPERATOR = (typeof db.getDialect === 'function' && db.getDialect() === 'postgres') ? Op.iLike : Op.like;
 
+function parsePositiveInt(value, fallback) {
+  const parsed = Number.parseInt(value, 10);
+  if (Number.isNaN(parsed) || parsed <= 0) {
+    return fallback;
+  }
+  return parsed;
+}
+
 async function gerarMatricula(transaction) {
   const ultimo = await Funcionarios.findOne({
     attributes: ['matricula'],
@@ -429,6 +437,136 @@ async function listarOpcoes() {
   };
 }
 
+async function listarUsuariosColaboradoresDisponiveis(params = {}) {
+  const page = parsePositiveInt(params.page, 1);
+  const pageSize = Math.min(parsePositiveInt(params.perPage || params.per_page, 10), 50);
+  const offset = (page - 1) * pageSize;
+
+  const baseWhere = {
+    tipo: 'C'
+  };
+
+  if (params.incluirInativos !== 'true') {
+    baseWhere.situacao = 'S';
+  }
+
+  const usuariosWhere = { ...baseWhere };
+
+  if (params.q) {
+    const searchTerm = `%${params.q.trim()}%`;
+    usuariosWhere[Op.or] = [
+      { nome: { [LIKE_OPERATOR]: searchTerm } },
+      { nomecompleto: { [LIKE_OPERATOR]: searchTerm } },
+      { email: { [LIKE_OPERATOR]: searchTerm } }
+    ];
+  }
+
+  usuariosWhere['$funcionario.id_funcionario$'] = { [Op.is]: null };
+
+  const usuariosQuery = await Usuarios.findAndCountAll({
+    where: usuariosWhere,
+    include: [
+      {
+        model: Funcionarios,
+        as: 'funcionario',
+        attributes: ['id_funcionario'],
+        required: false
+      }
+    ],
+    order: [['nome', 'ASC']],
+    distinct: true,
+    offset,
+    limit: pageSize
+  });
+
+  const funcionariosWhere = {
+    user_id: null
+  };
+
+  if (params.q) {
+    const searchTerm = `%${params.q.trim()}%`;
+    funcionariosWhere[Op.or] = [
+      { nome_completo: { [LIKE_OPERATOR]: searchTerm } },
+      { matricula: { [LIKE_OPERATOR]: searchTerm } }
+    ];
+  }
+
+  const funcionariosQuery = await Funcionarios.findAndCountAll({
+    where: funcionariosWhere,
+    order: [['nome_completo', 'ASC']],
+    offset,
+    limit: pageSize
+  });
+
+  return {
+    usuarios: {
+      items: usuariosQuery.rows.map((row) => row.get({ plain: true })),
+      total: usuariosQuery.count,
+      page,
+      pageSize
+    },
+    funcionarios: {
+      items: funcionariosQuery.rows.map((row) => row.get({ plain: true })),
+      total: funcionariosQuery.count,
+      page,
+      pageSize
+    }
+  };
+}
+
+async function listarUsuariosColaboradoresVinculados(params = {}) {
+  const page = parsePositiveInt(params.page, 1);
+  const pageSize = Math.min(parsePositiveInt(params.perPage || params.per_page, 10), 50);
+  const offset = (page - 1) * pageSize;
+
+  const baseWhere = {
+    tipo: 'C'
+  };
+
+  if (params.incluirInativos !== 'true') {
+    baseWhere.situacao = 'S';
+  }
+
+  const where = { ...baseWhere };
+
+  if (params.q) {
+    const searchTerm = `%${params.q.trim()}%`;
+    where[Op.or] = [
+      { nome: { [LIKE_OPERATOR]: searchTerm } },
+      { nomecompleto: { [LIKE_OPERATOR]: searchTerm } },
+      { email: { [LIKE_OPERATOR]: searchTerm } },
+      { '$funcionario.nome_completo$': { [LIKE_OPERATOR]: searchTerm } },
+      { '$funcionario.matricula$': { [LIKE_OPERATOR]: searchTerm } }
+    ];
+  }
+
+  where['$funcionario.id_funcionario$'] = { [Op.not]: null };
+
+  const { rows, count } = await Usuarios.findAndCountAll({
+    where,
+    include: [
+      {
+        model: Funcionarios,
+        as: 'funcionario',
+        attributes: ['id_funcionario', 'nome_completo', 'matricula', 'status', 'deleted_at'],
+        required: true,
+        paranoid: false
+      }
+    ],
+    order: [['nome', 'ASC']],
+    distinct: true,
+    offset,
+    limit: pageSize
+  });
+
+  return {
+    items: rows.map((row) => row.get({ plain: true })),
+    total: count,
+    page,
+    pageSize
+  };
+}
+
 module.exports = {
   criarFuncionario,
   listarFuncionarios,
@@ -436,5 +574,7 @@ module.exports = {
   atualizarFuncionario,
   removerFuncionario,
   restaurarFuncionario,
-  listarOpcoes
+  listarOpcoes,
+  listarUsuariosColaboradoresDisponiveis,
+  listarUsuariosColaboradoresVinculados
 };

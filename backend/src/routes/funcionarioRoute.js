@@ -10,6 +10,8 @@ router.use(authMiddleware, requireRecruiter);
 router.post('/', funcionarioController.create);
 router.get('/', funcionarioController.list);
 router.get('/opcoes', funcionarioController.options);
+router.get('/usuarios/disponiveis', funcionarioController.listAvailableUsers);
+router.get('/usuarios/vinculados', funcionarioController.listLinkedUsers);
 router.patch('/:id/restaurar', funcionarioController.restore);
 router.get('/:id', funcionarioController.show);
 router.put('/:id', funcionarioController.update);

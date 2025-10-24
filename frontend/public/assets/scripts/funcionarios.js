@@ -68,7 +68,6 @@ const elements = {
   formDeptSelect: document.getElementById('select-departamento'),
   formCargoSelect: document.getElementById('select-cargo'),
   statusSelectForm: document.getElementById('select-status'),
-  gestorInput: document.getElementById('input-gestor'),
   dataAdmissaoInput: document.getElementById('input-data-admissao'),
   modeloTrabalhoSelect: document.getElementById('select-modelo-trabalho'),
   jornadaInput: document.getElementById('input-jornada'),
@@ -688,7 +687,6 @@ function openModal(isEdit = false, funcionario = null) {
     renderCargoOptions(elements.formCargoSelect);
     elements.formCargoSelect.value = cargo_id ? String(cargo_id) : '';
     elements.statusSelectForm.value = status || 'Ativo';
-    elements.gestorInput.value = gestor_id || '';
     elements.dataAdmissaoInput.value = data_admissao || '';
     elements.modeloTrabalhoSelect.value = modelo_trabalho || '';
     elements.jornadaInput.value = jornada || '';
@@ -812,7 +810,6 @@ function serializeForm() {
     departamento_id: elements.formDeptSelect.value ? Number(elements.formDeptSelect.value) : null,
     cargo_id: elements.formCargoSelect.value ? Number(elements.formCargoSelect.value) : null,
     status: elements.statusSelectForm.value,
-    gestor_id: elements.gestorInput.value ? Number(elements.gestorInput.value) : null,
     user_id: state.userLink.selectedUserId ? Number(state.userLink.selectedUserId) : null,
     data_admissao: elements.dataAdmissaoInput.value || null,
     modelo_trabalho: elements.modeloTrabalhoSelect.value || null,

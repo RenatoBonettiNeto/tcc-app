@@ -317,6 +317,11 @@ tbody tr:hover {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 }
 
+.tab-panel[data-content="mobilidade"] .field-group,
+.tab-panel[data-content="observacoes"] .field-group {
+  grid-column: 1 / -1;
+}
+
 .field-group {
   display: flex;
   flex-direction: column;
@@ -350,6 +355,14 @@ tbody tr:hover {
   outline: none;
   border-color: var(--emp-accent);
   box-shadow: 0 0 0 3px var(--emp-accent-soft);
+}
+
+.field-group textarea {
+  resize: vertical;
+  min-height: 96px;
+  max-height: 220px;
+  width: 100%;
+  overflow-y: auto;
 }
 
 .tag-input {

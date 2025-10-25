@@ -327,6 +327,23 @@
     </div>
   </div>
 
+  <div id="employee-status-modal" class="modal" hidden>
+    <div class="modal-backdrop"></div>
+    <div class="modal-content modal-confirm">
+      <header class="modal-header">
+        <h2 id="employee-status-modal-title">Atualizar status do funcionário</h2>
+        <button type="button" id="employee-status-modal-close" aria-label="Fechar janela">&times;</button>
+      </header>
+      <div class="modal-body">
+        <p id="employee-status-modal-text"></p>
+      </div>
+      <footer class="modal-footer">
+        <button type="button" id="employee-status-modal-cancel" class="btn-outline">Cancelar</button>
+        <button type="button" id="employee-status-modal-confirm" class="btn-primary">Confirmar</button>
+      </footer>
+    </div>
+  </div>
+
   <script type="module" src="../assets/scripts/header.js"></script>
   <script type="module" src="../assets/scripts/funcionarios.js"></script>
 </body>

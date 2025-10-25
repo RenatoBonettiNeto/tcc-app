@@ -1,4 +1,4 @@
-import { apiFetch } from './api/apiFetch.js';
+﻿import { apiFetch } from './api/apiFetch.js';
 import { mensagem, handleAuthError } from './padrao.js';
 
 const PERMISSION_MESSAGE = 'Você não tem permissão para acessar este módulo.';
@@ -108,6 +108,12 @@ const elements = {
   userStatusModalConfirm: document.getElementById('user-status-modal-confirm'),
   userStatusModalCancel: document.getElementById('user-status-modal-cancel'),
   userStatusModalClose: document.getElementById('user-status-modal-close'),
+  employeeStatusModal: document.getElementById('employee-status-modal'),
+  employeeStatusModalTitle: document.getElementById('employee-status-modal-title'),
+  employeeStatusModalText: document.getElementById('employee-status-modal-text'),
+  employeeStatusModalConfirm: document.getElementById('employee-status-modal-confirm'),
+  employeeStatusModalCancel: document.getElementById('employee-status-modal-cancel'),
+  employeeStatusModalClose: document.getElementById('employee-status-modal-close'),
   userUnlinkBtn: document.getElementById('btn-user-unlink')
 };
 
@@ -119,6 +125,12 @@ const detailState = {
 const userStatusModalState = {
   userId: null,
   targetSituacao: null
+};
+
+const employeeStatusModalState = {
+  employeeId: null,
+  targetStatus: null,
+  employeeName: ''
 };
 
 function sanitizeCPF(value) {
@@ -624,6 +636,11 @@ function renderEmployees(funcionarios) {
         </div>
       </td>
     `;
+    const toggleButton = tr.querySelector('button[data-action="toggle-status"]');
+    if (toggleButton) {
+      toggleButton.dataset.name = funcionario.nome_completo || '';
+      toggleButton.dataset.matricula = funcionario.matricula || '';
+    }
     elements.tableBody.appendChild(tr);
   });
 }
@@ -1101,6 +1118,13 @@ function showUserStatusModal(funcionario, targetStatus) {
   elements.userStatusModalConfirm.classList.remove('btn-danger', 'btn-primary');
   elements.userStatusModalConfirm.classList.add(isInactivate ? 'btn-danger' : 'btn-primary');
   elements.userStatusModal.removeAttribute('hidden');
+
+  const userModalVerb = isInactivate ? 'Inativar' : 'Ativar';
+  const userModalAction = isInactivate ? 'inativar' : 'ativar';
+  elements.userStatusModalTitle.textContent = `${userModalVerb} Usuário vinculado?`;
+  elements.userStatusModalText.textContent = `Deseja também ${userModalAction} o usuário ${usuario.nome} (${usuario.email}) vinculado ao funcionário ${funcionario.nome_completo}?`;
+  elements.userStatusModalConfirm.textContent = `Sim, ${userModalAction} usuário`;
+  elements.userStatusModalCancel.textContent = 'Não, manter como está';
 }
 
 function closeUserStatusModal() {
@@ -1123,6 +1147,62 @@ async function confirmUserStatusModal() {
 
 function cancelUserStatusModal() {
   closeUserStatusModal();
+}
+
+function setUserStatusModalCopy({ verb, action, usuario, funcionario }) {
+  elements.userStatusModalTitle.textContent = `${verb} usuário vinculado?`;
+  elements.userStatusModalText.textContent = `Deseja também ${action} o usuário ${usuario.nome} (${usuario.email}) vinculado ao funcionário ${funcionario.nome_completo}?`;
+  elements.userStatusModalConfirm.textContent = `Sim, ${action} usuário`;
+  elements.userStatusModalCancel.textContent = 'Não, manter como está';
+}
+
+function showEmployeeStatusModal({ id, targetStatus, name }) {
+  if (!elements.employeeStatusModal) {
+    handleEmployeeStatusChange(id, targetStatus);
+    return;
+  }
+  const isInactivate = targetStatus === 'Desativado';
+  employeeStatusModalState.employeeId = id;
+  employeeStatusModalState.targetStatus = targetStatus;
+  employeeStatusModalState.employeeName = name || 'selecionado';
+  elements.employeeStatusModalTitle.textContent = `${isInactivate ? 'Inativar' : 'Ativar'} funcionário?`;
+  elements.employeeStatusModalText.textContent = `Deseja ${isInactivate ? 'inativar' : 'ativar'} o funcionário ${employeeStatusModalState.employeeName}?`;
+  elements.employeeStatusModalConfirm.textContent = isInactivate ? 'Sim, inativar' : 'Sim, ativar';
+  elements.employeeStatusModalConfirm.classList.remove('btn-danger', 'btn-primary');
+  elements.employeeStatusModalConfirm.classList.add(isInactivate ? 'btn-danger' : 'btn-primary');
+  elements.employeeStatusModal.removeAttribute('hidden');
+
+  const employeeModalVerb = isInactivate ? 'Inativar' : 'Ativar';
+  const employeeModalAction = isInactivate ? 'inativar' : 'ativar';
+  elements.employeeStatusModalTitle.textContent = `${employeeModalVerb} funcionário?`;
+  elements.employeeStatusModalText.textContent = `Deseja ${employeeModalAction} o funcionário ${employeeStatusModalState.employeeName}?`;
+}
+
+function closeEmployeeStatusModal() {
+  if (!elements.employeeStatusModal) return;
+  elements.employeeStatusModal.setAttribute('hidden', '');
+  employeeStatusModalState.employeeId = null;
+  employeeStatusModalState.targetStatus = null;
+  employeeStatusModalState.employeeName = '';
+}
+
+function cancelEmployeeStatusModal() {
+  closeEmployeeStatusModal();
+}
+
+function setEmployeeStatusModalCopy({ verb, action, employeeName }) {
+  elements.employeeStatusModalTitle.textContent = `${verb} funcionário?`;
+  elements.employeeStatusModalText.textContent = `Deseja ${action} o funcionário ${employeeName}?`;
+}
+
+async function confirmEmployeeStatusModal() {
+  const { employeeId, targetStatus } = employeeStatusModalState;
+  if (!employeeId || !targetStatus) {
+    closeEmployeeStatusModal();
+    return;
+  }
+  closeEmployeeStatusModal();
+  await handleEmployeeStatusChange(employeeId, targetStatus);
 }
 
 async function handleEmployeeStatusChange(id, targetStatus) {
@@ -1158,9 +1238,10 @@ function handleTableAction(event) {
   if (action === 'toggle-status') {
     const targetStatus = button.dataset.targetStatus;
     if (!targetStatus) return;
-    const question = targetStatus === 'Desativado' ? 'Deseja inativar este funcionário?' : 'Deseja ativar este funcionário?';
-    if (!confirm(question)) return;
-    handleEmployeeStatusChange(id, targetStatus);
+    const name = button.dataset.name;
+    const matricula = button.dataset.matricula;
+    const label = name ? `${name}${matricula ? ` (${matricula})` : ''}` : 'selecionado';
+    showEmployeeStatusModal({ id, targetStatus, name: label });
   }
 }
 
@@ -1169,9 +1250,10 @@ function handleDetailAction() {
   const id = detailState.current.id_funcionario;
   const currentStatus = detailState.status;
   const targetStatus = currentStatus === 'Desativado' ? 'Ativo' : 'Desativado';
-  const question = targetStatus === 'Desativado' ? 'Deseja inativar este funcionário?' : 'Deseja ativar este funcionário?';
-  if (!confirm(question)) return;
-  handleEmployeeStatusChange(id, targetStatus);
+  const label = detailState.current
+    ? `${detailState.current.nome_completo}${detailState.current.matricula ? ` (${detailState.current.matricula})` : ''}`
+    : 'selecionado';
+  showEmployeeStatusModal({ id, targetStatus, name: label });
 }
 
 function setupEvents() {
@@ -1318,10 +1400,31 @@ function setupEvents() {
       }
     });
   }
+  if (elements.employeeStatusModalConfirm) {
+    elements.employeeStatusModalConfirm.addEventListener('click', confirmEmployeeStatusModal);
+  }
+  if (elements.employeeStatusModalCancel) {
+    elements.employeeStatusModalCancel.addEventListener('click', cancelEmployeeStatusModal);
+  }
+  if (elements.employeeStatusModalClose) {
+    elements.employeeStatusModalClose.addEventListener('click', cancelEmployeeStatusModal);
+  }
+  if (elements.employeeStatusModal) {
+    elements.employeeStatusModal.addEventListener('click', (event) => {
+      if (event.target === elements.employeeStatusModal || event.target.classList.contains('modal-backdrop')) {
+        cancelEmployeeStatusModal();
+      }
+    });
+  }
 
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && elements.userStatusModal && !elements.userStatusModal.hasAttribute('hidden')) {
-      cancelUserStatusModal();
+    if (event.key === 'Escape') {
+      if (elements.userStatusModal && !elements.userStatusModal.hasAttribute('hidden')) {
+        cancelUserStatusModal();
+      }
+      if (elements.employeeStatusModal && !elements.employeeStatusModal.hasAttribute('hidden')) {
+        cancelEmployeeStatusModal();
+      }
     }
   });
 

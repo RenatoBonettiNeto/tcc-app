@@ -27,7 +27,7 @@
             <option value="">Todos</option>
             <option value="Ativo">Ativo</option>
             <option value="Afastado">Afastado</option>
-            <option value="Desligado">Desligado</option>
+            <option value="Desativado">Desativado</option>
           </select>
         </div>
         <div class="filter-group">
@@ -149,7 +149,7 @@
               <select id="select-status" required>
                 <option value="Ativo">Ativo</option>
                 <option value="Afastado">Afastado</option>
-                <option value="Desligado">Desligado</option>
+                <option value="Desativado">Desativado</option>
               </select>
             </div>
           </div>
@@ -305,10 +305,27 @@
       <div id="detail-body"></div>
       <footer class="detail-footer">
         <button type="button" id="detail-edit" class="btn-primary">Editar</button>
-        <button type="button" id="detail-toggle-status" class="btn-outline">Arquivar</button>
+        <button type="button" id="detail-toggle-status" class="btn-outline">Inativar</button>
       </footer>
     </div>
   </aside>
+
+  <div id="user-status-modal" class="modal" hidden>
+    <div class="modal-backdrop"></div>
+    <div class="modal-content modal-confirm">
+      <header class="modal-header">
+        <h2 id="user-status-modal-title">Atualizar usuário vinculado</h2>
+        <button type="button" id="user-status-modal-close" aria-label="Fechar janela">&times;</button>
+      </header>
+      <div class="modal-body">
+        <p id="user-status-modal-text"></p>
+      </div>
+      <footer class="modal-footer">
+        <button type="button" id="user-status-modal-cancel" class="btn-outline">Manter usuário</button>
+        <button type="button" id="user-status-modal-confirm" class="btn-primary">Atualizar usuário</button>
+      </footer>
+    </div>
+  </div>
 
   <script type="module" src="../assets/scripts/header.js"></script>
   <script type="module" src="../assets/scripts/funcionarios.js"></script>

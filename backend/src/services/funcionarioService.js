@@ -8,7 +8,7 @@ const {
 } = require('../config/database');
 const { sanitizeCPF, isValidCPF, isValidEmail, normalizeSkills } = require('../utils/validators');
 
-const STATUS_VALUES = ['Ativo', 'Afastado', 'Desligado'];
+const STATUS_VALUES = ['Ativo', 'Afastado', 'Desativado'];
 const MODELO_TRABALHO_VALUES = ['Presencial', 'Hibrido', 'Remoto'];
 const MATRICULA_PREFIXO = 'FUNC';
 const MATRICULA_DIGITOS = 6;
@@ -101,7 +101,7 @@ async function validarUsuario(userId, transaction, funcionarioAtualId = null) {
 
 function validarStatus(status) {
   if (!STATUS_VALUES.includes(status)) {
-    const error = new Error('Status inválido. Valores permitidos: Ativo, Afastado ou Desligado.');
+    const error = new Error('Status inválido. Valores permitidos: Ativo, Afastado ou Desativado.');
     error.status = 400;
     throw error;
   }

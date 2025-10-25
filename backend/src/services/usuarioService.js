@@ -174,5 +174,27 @@ module.exports = {
   async getById(id_usuario) {
     const usuario = await Usuarios.findByPk(id_usuario);
     return usuario ? buildUsuarioPayload(usuario) : null;
+  },
+
+  async updateSituacao(id_usuario, situacao) {
+    const valor = (situacao || '').toString().trim().toUpperCase();
+    if (!['S', 'N'].includes(valor)) {
+      const err = new Error('Situacao invalida. Use S para ativo ou N para inativo.');
+      err.status = 400;
+      throw err;
+    }
+
+    const usuario = await Usuarios.findByPk(id_usuario);
+    if (!usuario) {
+      const err = new Error('Usuario nao encontrado.');
+      err.status = 404;
+      throw err;
+    }
+
+    usuario.situacao = valor;
+    usuario.atualizadoEm = new Date();
+    await usuario.save();
+
+    return buildUsuarioPayload(usuario);
   }
 };

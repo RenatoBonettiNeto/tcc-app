@@ -145,9 +145,9 @@ tbody tr:hover {
   color: #c2410c;
 }
 
-.status-chip[data-status="Desligado"] {
-  background: rgba(220, 38, 38, 0.12);
-  color: var(--emp-danger);
+.status-chip[data-status="Desativado"] {
+    background: rgba(220, 38, 38, 0.12);
+    color: var(--emp-danger);
 }
 
 .actions {

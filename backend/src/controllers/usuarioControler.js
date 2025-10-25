@@ -96,5 +96,18 @@ module.exports = {
   async logout(req, res) {
     res.clearCookie('token', { httpOnly: true, secure: false, sameSite: 'lax' });
     res.json({ mensagem: 'Logout realizado com sucesso.' });
+  },
+
+  async updateSituacao(req, res) {
+    try {
+      const { situacao } = req.body;
+      const usuario = await usuarioService.updateSituacao(req.params.id, situacao);
+      res.json({ usuario });
+    } catch (error) {
+      console.error('Erro ao atualizar situacao do usuario:', error);
+      res.status(error.status || 500).json({
+        error: error.message || 'Erro ao atualizar situacao do usuario.'
+      });
+    }
   }
 };

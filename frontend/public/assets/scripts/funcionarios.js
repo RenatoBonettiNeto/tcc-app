@@ -102,12 +102,23 @@ const elements = {
   userLinkedEmpty: document.getElementById('user-linked-empty'),
   userLinkedCount: document.getElementById('user-linked-count'),
   userSelectionInfo: document.getElementById('user-selection-info'),
+  userStatusModal: document.getElementById('user-status-modal'),
+  userStatusModalTitle: document.getElementById('user-status-modal-title'),
+  userStatusModalText: document.getElementById('user-status-modal-text'),
+  userStatusModalConfirm: document.getElementById('user-status-modal-confirm'),
+  userStatusModalCancel: document.getElementById('user-status-modal-cancel'),
+  userStatusModalClose: document.getElementById('user-status-modal-close'),
   userUnlinkBtn: document.getElementById('btn-user-unlink')
 };
 
 const detailState = {
   current: null,
-  isArchived: false
+  status: null
+};
+
+const userStatusModalState = {
+  userId: null,
+  targetSituacao: null
 };
 
 function sanitizeCPF(value) {
@@ -594,6 +605,10 @@ function renderEmployees(funcionarios) {
 
   funcionarios.forEach((funcionario) => {
     const tr = document.createElement('tr');
+    const isInactive = funcionario.status === 'Desativado';
+    const toggleLabel = isInactive ? 'Ativar' : 'Inativar';
+    const toggleClass = isInactive ? 'btn-primary' : 'btn-danger';
+    const targetStatus = isInactive ? 'Ativo' : 'Desativado';
     tr.innerHTML = `
       <td>${funcionario.matricula || '—'}</td>
       <td>${funcionario.nome_completo}</td>
@@ -605,7 +620,7 @@ function renderEmployees(funcionarios) {
         <div class="actions">
           <button type="button" class="btn-outline btn-small" data-action="detail" data-id="${funcionario.id_funcionario}">Detalhes</button>
           <button type="button" class="btn-outline btn-small" data-action="edit" data-id="${funcionario.id_funcionario}">Editar</button>
-          <button type="button" class="btn-danger btn-small" data-action="archive" data-id="${funcionario.id_funcionario}">Arquivar</button>
+          <button type="button" class="${toggleClass} btn-small" data-action="toggle-status" data-target-status="${targetStatus}" data-id="${funcionario.id_funcionario}">${toggleLabel}</button>
         </div>
       </td>
     `;
@@ -927,7 +942,7 @@ async function fetchEmployee(id) {
 
 function renderDetail(funcionario) {
   detailState.current = funcionario;
-  detailState.isArchived = Boolean(funcionario.deleted_at);
+  detailState.status = funcionario.status;
   elements.detailName.textContent = `${funcionario.nome_completo} (${funcionario.matricula || 'sem matrícula'})`;
 
   const sections = [
@@ -1013,8 +1028,11 @@ function renderDetail(funcionario) {
     elements.detailBody.appendChild(wrapper);
   });
 
-  elements.detailToggleStatus.textContent = detailState.isArchived ? 'Restaurar' : 'Arquivar';
-  elements.detailToggleStatus.dataset.action = detailState.isArchived ? 'restore' : 'archive';
+  const isInactiveDetail = detailState.status === 'Desativado';
+  elements.detailToggleStatus.textContent = isInactiveDetail ? 'Ativar' : 'Inativar';
+  elements.detailToggleStatus.dataset.action = 'toggle-status';
+  elements.detailToggleStatus.dataset.targetStatus = isInactiveDetail ? 'Ativo' : 'Desativado';
+  elements.detailToggleStatus.className = isInactiveDetail ? 'btn-primary' : 'btn-outline btn-danger';
 
   elements.detailDrawer.removeAttribute('hidden');
 }
@@ -1025,41 +1043,97 @@ async function openDetail(id) {
   renderDetail(funcionario);
 }
 
-async function archiveEmployee(id) {
+async function updateEmployeeStatus(id, status) {
   try {
-    const response = await apiFetch(`/funcionarios/${id}`, { method: 'DELETE' });
+    const response = await apiFetch(`/funcionarios/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status })
+    });
+    if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return null;
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      mensagem('erro', data?.detail || 'Falha ao atualizar status do funcionário.');
+      return null;
+    }
+    mensagem('sucesso', status === 'Desativado' ? 'Funcionário inativado.' : 'Funcionário ativado.');
+    return data.data;
+  } catch (error) {
+    console.error('Erro ao atualizar status do funcionário:', error);
+    mensagem('erro', 'Erro ao atualizar status do funcionário.');
+    return null;
+  }
+}
+
+async function updateUserSituacao(userId, situacao) {
+  try {
+    const response = await apiFetch(`/usuarios/${userId}/situacao`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ situacao })
+    });
     if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return false;
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      mensagem('erro', data?.detail || 'Falha ao arquivar funcionário.');
+      mensagem('erro', data?.error || data?.detail || 'Falha ao atualizar usuário vinculado.');
       return false;
     }
-    mensagem('sucesso', 'Funcionário arquivado.');
-    await loadEmployees();
+    mensagem('sucesso', situacao === 'S' ? 'Usuário ativado.' : 'Usuário inativado.');
     return true;
   } catch (error) {
-    console.error('Erro ao arquivar funcionário:', error);
-    mensagem('erro', 'Erro ao arquivar funcionário.');
+    console.error('Erro ao atualizar situação do usuário vinculado:', error);
+    mensagem('erro', 'Erro ao atualizar situação do usuário.');
     return false;
   }
 }
 
-async function restoreEmployee(id) {
-  try {
-    const response = await apiFetch(`/funcionarios/${id}/restaurar`, { method: 'PATCH' });
-    if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return false;
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      mensagem('erro', data?.detail || 'Falha ao restaurar funcionário.');
-      return false;
-    }
-    mensagem('sucesso', 'Funcionário restaurado.');
-    await loadEmployees();
-    return data.data;
-  } catch (error) {
-    console.error('Erro ao restaurar funcionário:', error);
-    mensagem('erro', 'Erro ao restaurar funcionário.');
-    return false;
+function showUserStatusModal(funcionario, targetStatus) {
+  if (!elements.userStatusModal || !funcionario?.usuario) return;
+  const usuario = funcionario.usuario;
+  const isInactivate = targetStatus === 'Desativado';
+  const actionVerb = isInactivate ? 'inativar' : 'ativar';
+  userStatusModalState.userId = usuario.id_usuario;
+  userStatusModalState.targetSituacao = isInactivate ? 'N' : 'S';
+  elements.userStatusModalTitle.textContent = `${isInactivate ? 'Inativar' : 'Ativar'} usuário vinculado?`;
+  elements.userStatusModalText.textContent = `Deseja também ${actionVerb} o usuário ${usuario.nome} (${usuario.email}) vinculado ao funcionário ${funcionario.nome_completo}?`;
+  elements.userStatusModalConfirm.textContent = `Sim, ${actionVerb} usuário`;
+  elements.userStatusModalCancel.textContent = 'Não, manter como está';
+  elements.userStatusModalConfirm.classList.remove('btn-danger', 'btn-primary');
+  elements.userStatusModalConfirm.classList.add(isInactivate ? 'btn-danger' : 'btn-primary');
+  elements.userStatusModal.removeAttribute('hidden');
+}
+
+function closeUserStatusModal() {
+  if (!elements.userStatusModal) return;
+  elements.userStatusModal.setAttribute('hidden', '');
+  userStatusModalState.userId = null;
+  userStatusModalState.targetSituacao = null;
+}
+
+async function confirmUserStatusModal() {
+  if (!userStatusModalState.userId || !userStatusModalState.targetSituacao) {
+    closeUserStatusModal();
+    return;
+  }
+  const success = await updateUserSituacao(userStatusModalState.userId, userStatusModalState.targetSituacao);
+  if (success) {
+    closeUserStatusModal();
+  }
+}
+
+function cancelUserStatusModal() {
+  closeUserStatusModal();
+}
+
+async function handleEmployeeStatusChange(id, targetStatus) {
+  const funcionario = await updateEmployeeStatus(id, targetStatus);
+  if (!funcionario) return;
+  if (detailState.current && detailState.current.id_funcionario === id) {
+    renderDetail(funcionario);
+  }
+  loadEmployees();
+  if (funcionario.usuario) {
+    showUserStatusModal(funcionario, targetStatus);
   }
 }
 
@@ -1081,32 +1155,23 @@ function handleTableAction(event) {
     });
     return;
   }
-  if (action === 'archive') {
-    if (confirm('Deseja arquivar este funcionário?')) {
-      archiveEmployee(id);
-    }
+  if (action === 'toggle-status') {
+    const targetStatus = button.dataset.targetStatus;
+    if (!targetStatus) return;
+    const question = targetStatus === 'Desativado' ? 'Deseja inativar este funcionário?' : 'Deseja ativar este funcionário?';
+    if (!confirm(question)) return;
+    handleEmployeeStatusChange(id, targetStatus);
   }
 }
 
 function handleDetailAction() {
   if (!detailState.current) return;
   const id = detailState.current.id_funcionario;
-  if (detailState.isArchived) {
-    restoreEmployee(id).then((funcionario) => {
-      if (funcionario) {
-        detailState.isArchived = false;
-        renderDetail(funcionario);
-      }
-    });
-  } else if (confirm('Deseja arquivar este funcionário?')) {
-    archiveEmployee(id).then((success) => {
-      if (success) {
-        detailState.isArchived = true;
-        elements.detailToggleStatus.textContent = 'Restaurar';
-        elements.detailToggleStatus.dataset.action = 'restore';
-      }
-    });
-  }
+  const currentStatus = detailState.status;
+  const targetStatus = currentStatus === 'Desativado' ? 'Ativo' : 'Desativado';
+  const question = targetStatus === 'Desativado' ? 'Deseja inativar este funcionário?' : 'Deseja ativar este funcionário?';
+  if (!confirm(question)) return;
+  handleEmployeeStatusChange(id, targetStatus);
 }
 
 function setupEvents() {
@@ -1237,6 +1302,28 @@ function setupEvents() {
   });
 
   elements.detailToggleStatus.addEventListener('click', handleDetailAction);
+  if (elements.userStatusModalConfirm) {
+    elements.userStatusModalConfirm.addEventListener('click', confirmUserStatusModal);
+  }
+  if (elements.userStatusModalCancel) {
+    elements.userStatusModalCancel.addEventListener('click', cancelUserStatusModal);
+  }
+  if (elements.userStatusModalClose) {
+    elements.userStatusModalClose.addEventListener('click', cancelUserStatusModal);
+  }
+  if (elements.userStatusModal) {
+    elements.userStatusModal.addEventListener('click', (event) => {
+      if (event.target === elements.userStatusModal || event.target.classList.contains('modal-backdrop')) {
+        cancelUserStatusModal();
+      }
+    });
+  }
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && elements.userStatusModal && !elements.userStatusModal.hasAttribute('hidden')) {
+      cancelUserStatusModal();
+    }
+  });
 
   elements.detailDrawer.addEventListener('click', (event) => {
     if (event.target === elements.detailDrawer) {

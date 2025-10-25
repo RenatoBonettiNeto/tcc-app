@@ -63,7 +63,7 @@ module.exports = (sequelize, DataTypes) => {
       allowNull: false
     },
     status: {
-      type: DataTypes.ENUM('Ativo', 'Afastado', 'Desligado'),
+      type: DataTypes.ENUM('Ativo', 'Afastado', 'Desativado'),
       allowNull: false,
       defaultValue: 'Ativo'
     },

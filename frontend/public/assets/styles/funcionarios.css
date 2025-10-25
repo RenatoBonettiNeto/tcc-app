@@ -412,6 +412,10 @@ tbody tr:hover {
   flex-direction: column;
   gap: 20px;
   box-shadow: -12px 0 32px rgba(15, 23, 42, 0.2);
+  height: 100vh;
+  max-height: 100vh;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 .detail-header {
@@ -435,6 +439,13 @@ tbody tr:hover {
 .detail-body-section + .detail-body-section {
   border-top: 1px solid var(--emp-border);
   padding-top: 16px;
+}
+
+#detail-body {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 6px;
 }
 
 .detail-body-section h3 {

@@ -82,7 +82,6 @@ document.addEventListener('DOMContentLoaded', function(){
       return text.length > max ? text.slice(0, max - 1) + '…' : text;
     };
 
-    const PERMISSION_MESSAGE = 'Você não tem permissão para acessar este recurso.';
 
     async function loadVagas() {
       if (!tableBody) return;

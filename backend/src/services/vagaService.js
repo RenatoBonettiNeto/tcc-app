@@ -1,36 +1,112 @@
-const { Vaga } = require('../config/database');
 const { Op } = require('sequelize');
+const {
+  Vaga,
+  Departamentos,
+  Cargos,
+  db
+} = require('../config/database');
+
+const BASE_ATTRIBUTES = [
+  'id_vaga',
+  'titulo',
+  'descricao',
+  'departamento',
+  'departamento_id',
+  'setor_id',
+  'requisitos',
+  'diferenciais',
+  'local',
+  'cargahoraria',
+  'nivel',
+  'prazocandidatura',
+  'gestorresponsavel',
+  'tags',
+  'situacao',
+  'criadoEm',
+  'atualizadoEm'
+];
+
+const INCLUDE_RELATIONS = [
+  {
+    model: Departamentos,
+    as: 'departamentoRef',
+    attributes: ['id_departamento', 'nome', 'sigla', 'status']
+  },
+  {
+    model: Cargos,
+    as: 'setorRef',
+    attributes: ['id_cargo', 'nome', 'status', 'departamento_id']
+  }
+];
+
+function toPlain(record) {
+  return record ? record.get({ plain: true }) : null;
+}
+
+function normalizeTags(tags) {
+  if (!tags) return null;
+  if (Array.isArray(tags)) return tags;
+  return null;
+}
+
+function parseDate(value) {
+  if (!value) return null;
+  const dt = new Date(value);
+  return Number.isNaN(dt.getTime()) ? null : dt;
+}
+
+async function getDepartamentoAtivo(id, transaction) {
+  const parsed = Number(id);
+  if (!parsed) {
+    const error = new Error('Departamento Ǹ obrigat��rio.');
+    error.status = 400;
+    throw error;
+  }
+  const departamento = await Departamentos.findByPk(parsed, { transaction });
+  if (!departamento || departamento.status !== 'Ativo') {
+    const error = new Error('Departamento informado Ǹ invǭlido ou estǭ inativo.');
+    error.status = 400;
+    throw error;
+  }
+  return departamento;
+}
+
+async function getSetorAtivo(id, departamentoId, transaction) {
+  const parsed = Number(id);
+  if (!parsed) {
+    const error = new Error('Setor Ǹ obrigat��rio.');
+    error.status = 400;
+    throw error;
+  }
+  const setor = await Cargos.findByPk(parsed, { transaction });
+  if (!setor || setor.status !== 'Ativo') {
+    const error = new Error('Setor informado Ǹ invǭlido ou estǭ inativo.');
+    error.status = 400;
+    throw error;
+  }
+  if (departamentoId && Number(setor.departamento_id) !== Number(departamentoId)) {
+    const error = new Error('Setor selecionado nǜo pertence ao departamento informado.');
+    error.status = 400;
+    throw error;
+  }
+  return setor;
+}
 
 module.exports = {
   async listAtivas() {
     const registros = await Vaga.findAll({
       where: { situacao: true },
       order: [['criadoEm', 'DESC']],
-      attributes: [
-        'id_vaga',
-        'titulo',
-        'descricao',
-        'departamento',
-        'requisitos',
-        'diferenciais',
-        'local',
-        'cargahoraria',
-        'nivel',
-        'prazocandidatura',
-        'gestorresponsavel',
-        'tags',
-        'situacao',
-        'criadoEm',
-        'atualizadoEm',
-      ],
+      attributes: BASE_ATTRIBUTES,
+      include: INCLUDE_RELATIONS
     });
-    return registros;
+    return registros.map(toPlain);
   },
+
   async register(data) {
     const {
       titulo,
       descricao,
-      departamento,
       requisitos,
       diferenciais,
       local,
@@ -40,88 +116,126 @@ module.exports = {
       gestorresponsavel,
       tags,
       situacao,
+      departamento_id,
+      setor_id
     } = data;
 
-    const exists = await Vaga.findOne({
-      where: {
-        titulo: { [Op.iLike]: titulo },
-        departamento: { [Op.iLike]: departamento },
-        situacao: true,
-      },
+    return db.transaction(async (transaction) => {
+      const departamento = await getDepartamentoAtivo(departamento_id, transaction);
+      const setor = await getSetorAtivo(setor_id, departamento.id_departamento, transaction);
+
+      const exists = await Vaga.findOne({
+        where: {
+          titulo: { [Op.iLike]: titulo },
+          departamento_id: departamento.id_departamento,
+          situacao: true
+        },
+        transaction
+      });
+      if (exists) {
+        const err = new Error('Jǭ existe uma vaga ativa com este t��tulo neste departamento.');
+        err.status = 409;
+        throw err;
+      }
+
+      const registro = await Vaga.create({
+        titulo,
+        descricao,
+        departamento: departamento.nome,
+        departamento_id: departamento.id_departamento,
+        setor_id: setor.id_cargo,
+        requisitos: requisitos || null,
+        diferenciais: diferenciais || null,
+        local: local || null,
+        cargahoraria: cargahoraria || null,
+        nivel: nivel || null,
+        prazocandidatura: parseDate(prazocandidatura),
+        gestorresponsavel: gestorresponsavel || null,
+        tags: normalizeTags(tags),
+        situacao: typeof situacao === 'boolean' ? situacao : true
+      }, { transaction });
+
+      await registro.reload({ transaction, attributes: BASE_ATTRIBUTES, include: INCLUDE_RELATIONS });
+      return toPlain(registro);
     });
-    if (exists) {
-      const err = new Error('Já existe uma vaga ativa com este título neste departamento.');
-      err.status = 409;
-      throw err;
-    }
-
-    let prazo = null;
-    if (prazocandidatura) {
-      const dt = new Date(prazocandidatura);
-      prazo = isNaN(dt.getTime()) ? null : dt;
-    }
-
-    const registro = await Vaga.create({
-      titulo,
-      descricao,
-      departamento,
-      requisitos: requisitos || null,
-      diferenciais: diferenciais || null,
-      local: local || null,
-      cargahoraria: cargahoraria || null,
-      nivel: nivel || null,
-      prazocandidatura: prazo,
-      gestorresponsavel: gestorresponsavel || null,
-      tags: Array.isArray(tags) ? tags : null,
-      situacao: typeof situacao === 'boolean' ? situacao : true,
-    });
-
-    return registro;
   },
+
   async getById(id) {
-    const registro = await Vaga.findByPk(id);
-    return registro;
+    const registro = await Vaga.findByPk(id, {
+      attributes: BASE_ATTRIBUTES,
+      include: INCLUDE_RELATIONS
+    });
+    return toPlain(registro);
   },
+
   async update(id, data) {
-    const registro = await Vaga.findByPk(id);
-    if (!registro) {
-      const err = new Error('Vaga não encontrada.');
-      err.status = 404;
-      throw err;
-    }
+    return db.transaction(async (transaction) => {
+      const registro = await Vaga.findByPk(id, { transaction });
+      if (!registro) {
+        const err = new Error('Vaga nǜo encontrada.');
+        err.status = 404;
+        throw err;
+      }
 
-    const atualizaveis = [
-      'titulo','descricao','departamento','requisitos','diferenciais','local',
-      'cargahoraria','nivel','prazocandidatura','gestorresponsavel','tags','situacao'
-    ];
+      const departamento = await getDepartamentoAtivo(
+        data.departamento_id ?? registro.departamento_id,
+        transaction
+      );
+      const setor = await getSetorAtivo(
+        data.setor_id ?? registro.setor_id,
+        departamento.id_departamento,
+        transaction
+      );
 
-    const payload = {};
-    for (const k of atualizaveis) {
-      if (k in data) payload[k] = data[k];
-    }
+      const payload = {};
+      const camposLivres = [
+        'titulo',
+        'descricao',
+        'requisitos',
+        'diferenciais',
+        'local',
+        'cargahoraria',
+        'nivel',
+        'prazocandidatura',
+        'gestorresponsavel',
+        'tags',
+        'situacao'
+      ];
 
-    if (payload.prazocandidatura) {
-      const dt = new Date(payload.prazocandidatura);
-      payload.prazocandidatura = isNaN(dt.getTime()) ? null : dt;
-    }
-    if (payload.tags && !Array.isArray(payload.tags)) {
-      payload.tags = null;
-    }
-    if (typeof payload.situacao !== 'undefined') {
-      payload.situacao = !!payload.situacao;
-    }
+      camposLivres.forEach((campo) => {
+        if (Object.prototype.hasOwnProperty.call(data, campo)) {
+          payload[campo] = data[campo];
+        }
+      });
 
-    await registro.update(payload);
-    return registro;
+      payload.departamento_id = departamento.id_departamento;
+      payload.departamento = departamento.nome;
+      payload.setor_id = setor.id_cargo;
+
+      if (Object.prototype.hasOwnProperty.call(payload, 'prazocandidatura')) {
+        payload.prazocandidatura = parseDate(payload.prazocandidatura);
+      }
+      if (Object.prototype.hasOwnProperty.call(payload, 'tags')) {
+        payload.tags = normalizeTags(payload.tags);
+      }
+      if (Object.prototype.hasOwnProperty.call(payload, 'situacao')) {
+        payload.situacao = !!payload.situacao;
+      }
+
+      await registro.update(payload, { transaction });
+      await registro.reload({ transaction, attributes: BASE_ATTRIBUTES, include: INCLUDE_RELATIONS });
+      return toPlain(registro);
+    });
   },
+
   async remove(id) {
     const registro = await Vaga.findByPk(id);
     if (!registro) {
-      const err = new Error('Vaga não encontrada.');
+      const err = new Error('Vaga nǜo encontrada.');
       err.status = 404;
       throw err;
     }
     await registro.destroy();
     return true;
-  },
+  }
 };

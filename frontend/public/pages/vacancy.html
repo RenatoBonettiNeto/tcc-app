@@ -22,7 +22,14 @@
                     <input type="text" name="titulo" id="titulo" placeholder="Título da Vaga" title="Título da Vaga">
 
                     <label for="departamento">Departamento</label>
-                    <input type="text" name="departamento" id="departamento" placeholder="Departamento" title="Departamento">
+                    <select name="departamento_id" id="departamento" title="Departamento" required>
+                        <option value="">Selecione um departamento</option>
+                    </select>
+
+                    <label for="setor">Setor</label>
+                    <select name="setor_id" id="setor" title="Setor" required disabled>
+                        <option value="">Selecione um departamento primeiro</option>
+                    </select>
 
                     <label for="descricao">Descrição</label>
                     <textarea name="descricao" id="descricao" placeholder="Descrição" title="Descrição"></textarea>
@@ -76,7 +83,14 @@
                     <input type="text" id="edit-titulo" placeholder="Título da Vaga" title="Título da Vaga">
 
                     <label for="edit-departamento">Departamento</label>
-                    <input type="text" id="edit-departamento" placeholder="Departamento" title="Departamento">
+                    <select id="edit-departamento" title="Departamento" required>
+                        <option value="">Selecione um departamento</option>
+                    </select>
+
+                    <label for="edit-setor">Setor</label>
+                    <select id="edit-setor" title="Setor" required disabled>
+                        <option value="">Selecione um departamento primeiro</option>
+                    </select>
 
                     <label for="edit-descricao">Descrição</label>
                     <textarea id="edit-descricao" placeholder="Descrição" title="Descrição"></textarea>
@@ -130,6 +144,9 @@
                     <label for="view-departamento">Departamento</label>
                     <input type="text" id="view-departamento" readonly title="Departamento">
 
+                    <label for="view-setor">Setor</label>
+                    <input type="text" id="view-setor" readonly title="Setor">
+
                     <label for="view-descricao">Descrição</label>
                     <textarea id="view-descricao" readonly title="Descrição"></textarea>
 
@@ -165,13 +182,14 @@
         <section class="vacancy-list-section">
             <div class="list-header">
                 <h2>Vagas Disponíveis</h2>
-                <button id="open-vacancy-modal" class="btn btn-primary">Adicionar nova vaga</button>
+                <button id="open-vacancy-modal" class="btn-new-vacancy" type="button">Adicionar nova vaga</button>
             </div>
             <table id="vacancy-table">
                 <thead>
                     <tr>
                         <th>Título</th>
                         <th>Departamento</th>
+                        <th>Setor</th>
                         <th>Descrição</th>
                         <th>Ações</th>
                     </tr>
@@ -186,3 +204,5 @@
     <script type="module" src="../assets/scripts/vacancy.js"></script>
 </body>
 </html>
+
+

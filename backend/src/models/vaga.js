@@ -15,9 +15,29 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.TEXT,
       allowNull: false
     },
+    departamento_id: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      references: {
+        model: 'departamentos',
+        key: 'id_departamento'
+      },
+      onUpdate: 'CASCADE',
+      onDelete: 'RESTRICT'
+    },
     departamento: {
       type: DataTypes.STRING,
       allowNull: false
+    },
+    setor_id: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      references: {
+        model: 'cargos',
+        key: 'id_cargo'
+      },
+      onUpdate: 'CASCADE',
+      onDelete: 'RESTRICT'
     },
     requisitos: {
       type: DataTypes.TEXT,

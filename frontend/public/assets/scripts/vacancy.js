@@ -1,346 +1,521 @@
 import { mensagem, handleAuthError } from "./padrao.js";
 import { apiFetch } from "./api/apiFetch.js";
 
-document.addEventListener('DOMContentLoaded', function(){
-    const form = document.getElementById('vacancy-form');
-    const modal = document.getElementById('vacancy-modal');
-    const openBtn = document.getElementById('open-vacancy-modal');
-    const closeBtn = document.getElementById('close-vacancy-modal');
-    const tableBody = document.querySelector('#vacancy-table tbody');
-    const editModal = document.getElementById('vacancy-edit-modal');
-    const editCloseBtn = document.getElementById('close-vacancy-edit-modal');
-    const editForm = document.getElementById('vacancy-edit-form');
-    const viewModal = document.getElementById('vacancy-view-modal');
-    const viewCloseBtn = document.getElementById('close-vacancy-view-modal');
-    const PERMISSION_MESSAGE = 'Você não tem permissão para acessar este recurso.';
+const PERMISSION_MESSAGE = 'Voc\u00ea n\u00e3o tem permiss\u00e3o para acessar este recurso.';
 
-    const openModal = () => {
-      if (!modal) return;
-      modal.classList.add('open');
-      document.body.classList.add('modal-open');
-      const firstInput = modal.querySelector('#titulo');
-      if (firstInput) {
-        setTimeout(() => firstInput.focus(), 50);
+document.addEventListener('DOMContentLoaded', async () => {
+  const state = {
+    departamentos: [],
+    setores: []
+  };
+
+  const elements = {
+    form: document.getElementById('vacancy-form'),
+    modal: document.getElementById('vacancy-modal'),
+    openModalBtn: document.getElementById('open-vacancy-modal'),
+    closeModalBtn: document.getElementById('close-vacancy-modal'),
+    tableBody: document.querySelector('#vacancy-table tbody'),
+    editModal: document.getElementById('vacancy-edit-modal'),
+    editForm: document.getElementById('vacancy-edit-form'),
+    closeEditModalBtn: document.getElementById('close-vacancy-edit-modal'),
+    viewModal: document.getElementById('vacancy-view-modal'),
+    closeViewModalBtn: document.getElementById('close-vacancy-view-modal'),
+    formDeptSelect: document.getElementById('departamento'),
+    formSetorSelect: document.getElementById('setor'),
+    editDeptSelect: document.getElementById('edit-departamento'),
+    editSetorSelect: document.getElementById('edit-setor')
+  };
+
+  const truncate = (text, max = 120) => {
+    if (!text) return '';
+    return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+  };
+
+  const showModal = (modal) => {
+    if (!modal) return;
+    modal.classList.add('open');
+    document.body.classList.add('modal-open');
+  };
+
+  const hideModal = (modal) => {
+    if (!modal) return;
+    modal.classList.remove('open');
+    if (!document.querySelector('.modal.open')) {
+      document.body.classList.remove('modal-open');
+    }
+  };
+
+  const attachModalDismiss = (modal, closeFn) => {
+    if (!modal) return;
+    modal.addEventListener('click', (event) => {
+      if (event.target === modal) closeFn();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && modal.classList.contains('open')) {
+        closeFn();
       }
-    };
+    });
+  };
 
-    const closeModal = () => {
-      if (!modal) return;
-      modal.classList.remove('open');
-      document.body.classList.remove('modal-open');
-    };
-
-    const openEditModal = () => {
-      if (!editModal) return;
-      editModal.classList.add('open');
-      document.body.classList.add('modal-open');
-      const firstInput = editModal.querySelector('#edit-titulo');
-      if (firstInput) setTimeout(() => firstInput.focus(), 50);
-    };
-
-    const closeEditModal = () => {
-      if (!editModal) return;
-      editModal.classList.remove('open');
-      document.body.classList.remove('modal-open');
-    };
-
-    const openViewModal = () => {
-      if (!viewModal) return;
-      viewModal.classList.add('open');
-      document.body.classList.add('modal-open');
-    };
-
-    const closeViewModal = () => {
-      if (!viewModal) return;
-      viewModal.classList.remove('open');
-      document.body.classList.remove('modal-open');
-    };
-
-    if (openBtn) openBtn.addEventListener('click', openModal);
-    if (closeBtn) closeBtn.addEventListener('click', closeModal);
-    if (editCloseBtn) editCloseBtn.addEventListener('click', closeEditModal);
-    if (viewCloseBtn) viewCloseBtn.addEventListener('click', closeViewModal);
-    if (modal) {
-      modal.addEventListener('click', (e) => {
-        if (e.target === modal) closeModal();
+  function renderDepartamentoSelect(select, placeholderText = 'Selecione') {
+    if (!select) return;
+    const currentValue = select.value;
+    select.innerHTML = `<option value="">${placeholderText}</option>`;
+    state.departamentos
+      .slice()
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+      .forEach((dept) => {
+        const option = document.createElement('option');
+        option.value = dept.id;
+        option.textContent = dept.nome;
+        select.appendChild(option);
       });
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && modal.classList.contains('open')) closeModal();
+    if (currentValue && select.querySelector(`option[value="${currentValue}"]`)) {
+      select.value = currentValue;
+    } else {
+      select.value = '';
+    }
+    select.disabled = state.departamentos.length === 0;
+  }
+
+  function renderSetorSelect(select, departamentoId, selectedId = '') {
+    if (!select) return;
+    if (!departamentoId) {
+      select.innerHTML = '<option value="">Selecione um departamento primeiro</option>';
+      select.value = '';
+      select.disabled = true;
+      return;
+    }
+    const options = state.setores
+      .filter((setor) => setor.departamentoId === String(departamentoId))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+
+    select.innerHTML = '<option value="">Selecione um setor</option>';
+    options.forEach((setor) => {
+      const option = document.createElement('option');
+      option.value = setor.id;
+      option.textContent = setor.nome;
+      select.appendChild(option);
+    });
+    select.disabled = options.length === 0;
+    const desiredValue = selectedId || select.value;
+    if (desiredValue && select.querySelector(`option[value="${desiredValue}"]`)) {
+      select.value = desiredValue;
+    } else {
+      select.value = '';
+    }
+  }
+
+  const resetFormSelects = () => {
+    renderDepartamentoSelect(elements.formDeptSelect, 'Selecione um departamento');
+    renderSetorSelect(elements.formSetorSelect, '', '');
+  };
+
+  async function loadDepartamentos() {
+    try {
+      const params = new URLSearchParams({
+        status: 'Ativo',
+        per_page: 200,
+        page: 1,
+        sortBy: 'nome',
+        sortDir: 'asc'
       });
-    }
-    if (editModal) {
-      editModal.addEventListener('click', (e) => { if (e.target === editModal) closeEditModal(); });
-      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && editModal.classList.contains('open')) closeEditModal(); });
-    }
-    if (viewModal) {
-      viewModal.addEventListener('click', (e) => { if (e.target === viewModal) closeViewModal(); });
-      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && viewModal.classList.contains('open')) closeViewModal(); });
-    }
-
-    const truncate = (text, max = 120) => {
-      if (!text) return '';
-      return text.length > max ? text.slice(0, max - 1) + '…' : text;
-    };
-
-
-    async function loadVagas() {
-      if (!tableBody) return;
-      tableBody.innerHTML = '<tr><td colspan="4">Carregando...</td></tr>';
-      try {
-        const res = await apiFetch('/vagas');
-        if (await handleAuthError(res, { fallbackMessage: PERMISSION_MESSAGE })) return;
-        if (!res.ok) throw new Error('Falha ao buscar vagas');
-        const data = await res.json();
-        const vagas = Array.isArray(data?.vagas) ? data.vagas : [];
-        if (vagas.length === 0) {
-          tableBody.innerHTML = '<tr><td colspan="4">Nenhuma vaga encontrada.</td></tr>';
-          return;
-        }
-        const rows = vagas.map(v => {
-          const titulo = v.titulo ?? '';
-          const departamento = v.departamento ?? '';
-          const descricao = truncate(v.descricao ?? '', 160);
-          return `
-            <tr class="vacancy-row" data-id="${v.id_vaga ?? ''}">
-              <td data-label="Título">${titulo}</td>
-              <td data-label="Departamento">${departamento}</td>
-              <td data-label="Descrição">${descricao}</td>
-              <td data-label="Ações">
-                <button class="action-btn js-edit" data-id="${v.id_vaga ?? ''}">Editar</button>
-                <button class="action-btn danger js-delete" data-id="${v.id_vaga ?? ''}">Excluir</button>
-              </td>
-            </tr>`;
-        }).join('');
-        tableBody.innerHTML = rows;
-      } catch (err) {
-        console.error(err);
-        tableBody.innerHTML = '<tr><td colspan="4">Erro ao carregar vagas.</td></tr>';
-        mensagem('erro', 'Não foi possível carregar as vagas.');
+      const response = await apiFetch(`/departamentos?${params.toString()}`);
+      if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
+      if (!response.ok) {
+        throw new Error('Falha ao carregar departamentos.');
       }
+      const data = await response.json();
+      const items = data.items ?? data.data ?? [];
+      state.departamentos = items
+        .map((item) => ({
+          id: String(item.id_departamento ?? item.id ?? item.departamento_id ?? ''),
+          nome: item.nome ?? ''
+        }))
+        .filter((item) => item.id && item.nome);
+    } catch (error) {
+      console.error(error);
+      mensagem('alerta', 'N\u00e3o foi poss\u00edvel carregar os departamentos.');
+      state.departamentos = [];
+    } finally {
+      renderDepartamentoSelect(elements.formDeptSelect, 'Selecione um departamento');
+      renderDepartamentoSelect(elements.editDeptSelect, 'Selecione um departamento');
     }
-    
-    loadVagas();
+  }
 
-    async function fetchVaga(id) {
-      const res = await apiFetch(`/vagas/${id}`);
-      if (await handleAuthError(res, { fallbackMessage: PERMISSION_MESSAGE })) throw new Error('Sem permissão');
-      if (!res.ok) throw new Error('Falha ao buscar vaga');
+  async function loadSetores() {
+    try {
+      const params = new URLSearchParams({
+        status: 'Ativo',
+        per_page: 200,
+        page: 1
+      });
+      const response = await apiFetch(`/cargos?${params.toString()}`);
+      if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
+      if (!response.ok) {
+        throw new Error('Falha ao carregar setores.');
+      }
+      const data = await response.json();
+      const items = data.items ?? data.data ?? [];
+      state.setores = items
+        .map((item) => {
+          const departamento = item.departamento || item.department || {};
+          const departamentoId = item.departamento_id ?? departamento.id_departamento ?? departamento.id ?? null;
+          return {
+            id: String(item.id_cargo ?? item.id ?? item.cargo_id ?? ''),
+            nome: item.nome ?? '',
+            departamentoId: departamentoId ? String(departamentoId) : ''
+          };
+        })
+        .filter((item) => item.id && item.nome && item.departamentoId);
+    } catch (error) {
+      console.error(error);
+      mensagem('alerta', 'N\u00e3o foi poss\u00edvel carregar os setores.');
+      state.setores = [];
+    } finally {
+      renderSetorSelect(elements.formSetorSelect, elements.formDeptSelect?.value ?? '', '');
+      renderSetorSelect(elements.editSetorSelect, elements.editDeptSelect?.value ?? '', '');
+    }
+  }
+
+  async function loadReferenceData() {
+    await Promise.all([loadDepartamentos(), loadSetores()]);
+    if (elements.formDeptSelect) {
+      elements.formDeptSelect.addEventListener('change', (event) => {
+        renderSetorSelect(elements.formSetorSelect, event.target.value, '');
+      });
+    }
+    if (elements.editDeptSelect) {
+      elements.editDeptSelect.addEventListener('change', (event) => {
+        renderSetorSelect(elements.editSetorSelect, event.target.value, '');
+      });
+    }
+  }
+
+  async function loadVagas() {
+    if (!elements.tableBody) return;
+    elements.tableBody.innerHTML = '<tr><td colspan="5">Carregando...</td></tr>';
+    try {
+      const res = await apiFetch('/vagas');
+      if (await handleAuthError(res, { fallbackMessage: PERMISSION_MESSAGE })) return;
+      if (!res.ok) throw new Error('Falha ao buscar vagas.');
       const data = await res.json();
-      return data.vaga;
-    }
-
-    function fillView(v) {
-      const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val ?? ''; };
-      set('view-titulo', v.titulo);
-      set('view-departamento', v.departamento);
-      set('view-descricao', v.descricao);
-      set('view-requisitos', v.requisitos);
-      set('view-diferenciais', v.diferenciais);
-      set('view-local', v.local);
-      set('view-cargahoraria', v.cargahoraria);
-      set('view-nivel', v.nivel);
-      let prazo = '';
-      if (v.prazocandidatura) {
-        const d = new Date(v.prazocandidatura);
-        prazo = isNaN(d) ? '' : d.toLocaleDateString('pt-BR');
+      const vagas = Array.isArray(data?.vagas) ? data.vagas : [];
+      if (!vagas.length) {
+        elements.tableBody.innerHTML = '<tr><td colspan="5">Nenhuma vaga encontrada.</td></tr>';
+        return;
       }
-      set('view-prazocandidatura', prazo);
-      set('view-gestorresponsavel', v.gestorresponsavel);
-      set('view-tags', Array.isArray(v.tags) ? v.tags.join(', ') : '');
-      set('view-situacao', v.situacao ? 'Ativa' : 'Inativa');
+      const rows = vagas.map((vaga) => {
+        const departamentoNome = vaga?.departamentoRef?.nome ?? vaga.departamento ?? '';
+        const setorNome = vaga?.setorRef?.nome ?? '';
+        const descricao = truncate(vaga.descricao ?? '', 160);
+        return `
+          <tr class="vacancy-row" data-id="${vaga.id_vaga ?? ''}">
+            <td data-label="T\u00edtulo">${vaga.titulo ?? ''}</td>
+            <td data-label="Departamento">${departamentoNome}</td>
+            <td data-label="Setor">${setorNome || '-'}</td>
+            <td data-label="Descri\u00e7\u00e3o">${descricao}</td>
+            <td data-label="A\u00e7\u00f5es">
+              <button class="action-btn js-edit" data-id="${vaga.id_vaga ?? ''}">Editar</button>
+              <button class="action-btn danger js-delete" data-id="${vaga.id_vaga ?? ''}">Excluir</button>
+            </td>
+          </tr>`;
+      }).join('');
+      elements.tableBody.innerHTML = rows;
+    } catch (error) {
+      console.error(error);
+      elements.tableBody.innerHTML = '<tr><td colspan="5">Erro ao carregar vagas.</td></tr>';
+      mensagem('erro', 'N\u00e3o foi poss\u00edvel carregar as vagas.');
+    }
+  }
+
+  async function fetchVaga(id) {
+    const res = await apiFetch(`/vagas/${id}`);
+    if (await handleAuthError(res, { fallbackMessage: PERMISSION_MESSAGE })) {
+      throw new Error('Sem permiss\u00e3o');
+    }
+    if (!res.ok) throw new Error('Falha ao buscar vaga.');
+    const data = await res.json();
+    return data.vaga;
+  }
+
+  function setFieldValue(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.value = value ?? '';
+  }
+
+  function fillView(vaga) {
+    setFieldValue('view-titulo', vaga.titulo);
+    const departamentoNome = vaga?.departamentoRef?.nome ?? vaga.departamento ?? '';
+    const setorNome = vaga?.setorRef?.nome ?? '';
+    setFieldValue('view-departamento', departamentoNome);
+    setFieldValue('view-setor', setorNome);
+    setFieldValue('view-descricao', vaga.descricao);
+    setFieldValue('view-requisitos', vaga.requisitos);
+    setFieldValue('view-diferenciais', vaga.diferenciais);
+    setFieldValue('view-local', vaga.local);
+    setFieldValue('view-cargahoraria', vaga.cargahoraria);
+    setFieldValue('view-nivel', vaga.nivel);
+    if (vaga.prazocandidatura) {
+      const d = new Date(vaga.prazocandidatura);
+      setFieldValue('view-prazocandidatura', Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR'));
+    } else {
+      setFieldValue('view-prazocandidatura', '');
+    }
+    setFieldValue('view-gestorresponsavel', vaga.gestorresponsavel);
+    setFieldValue('view-tags', Array.isArray(vaga.tags) ? vaga.tags.join(', ') : '');
+    setFieldValue('view-situacao', vaga.situacao ? 'Ativa' : 'Inativa');
+  }
+
+  function fillEdit(vaga) {
+    setFieldValue('edit-id', vaga.id_vaga);
+    setFieldValue('edit-titulo', vaga.titulo);
+    setFieldValue('edit-descricao', vaga.descricao);
+    setFieldValue('edit-requisitos', vaga.requisitos);
+    setFieldValue('edit-diferenciais', vaga.diferenciais);
+    setFieldValue('edit-local', vaga.local);
+    setFieldValue('edit-cargahoraria', vaga.cargahoraria);
+    setFieldValue('edit-nivel', vaga.nivel);
+    setFieldValue('edit-gestorresponsavel', vaga.gestorresponsavel);
+    setFieldValue('edit-tags', Array.isArray(vaga.tags) ? vaga.tags.join(', ') : '');
+    const situacaoSelect = document.getElementById('edit-situacao');
+    if (situacaoSelect) situacaoSelect.value = vaga.situacao ? 'true' : 'false';
+
+    if (vaga.prazocandidatura) {
+      const d = new Date(vaga.prazocandidatura);
+      if (!Number.isNaN(d.getTime())) {
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        setFieldValue('edit-prazocandidatura', `${yyyy}-${mm}-${dd}`);
+      } else {
+        setFieldValue('edit-prazocandidatura', '');
+      }
+    } else {
+      setFieldValue('edit-prazocandidatura', '');
     }
 
-    function fillEdit(v) {
-      const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val ?? ''; };
-      set('edit-id', v.id_vaga);
-      set('edit-titulo', v.titulo);
-      set('edit-departamento', v.departamento);
-      set('edit-descricao', v.descricao);
-      set('edit-requisitos', v.requisitos);
-      set('edit-diferenciais', v.diferenciais);
-      set('edit-local', v.local);
-      set('edit-cargahoraria', v.cargahoraria);
-      set('edit-nivel', v.nivel);
-      if (v.prazocandidatura) {
-        const d = new Date(v.prazocandidatura);
-        if (!isNaN(d)) {
-          const yyyy = d.getFullYear();
-          const mm = String(d.getMonth()+1).padStart(2,'0');
-          const dd = String(d.getDate()).padStart(2,'0');
-          set('edit-prazocandidatura', `${yyyy}-${mm}-${dd}`);
-        }
-      } else set('edit-prazocandidatura','');
-      set('edit-gestorresponsavel', v.gestorresponsavel);
-      set('edit-tags', Array.isArray(v.tags) ? v.tags.join(', ') : '');
-      const sit = document.getElementById('edit-situacao');
-      if (sit) sit.value = v.situacao ? 'true' : 'false';
+    const departamentoId = String(vaga.departamento_id ?? vaga.departamentoRef?.id_departamento ?? '');
+    if (elements.editDeptSelect) {
+      elements.editDeptSelect.value = departamentoId;
+      renderSetorSelect(elements.editSetorSelect, departamentoId, String(vaga.setor_id ?? vaga.setorRef?.id_cargo ?? ''));
     }
+  }
 
-    // Delegação de eventos na tabela
-    if (tableBody) {
-      tableBody.addEventListener('click', async (e) => {
-        const target = e.target;
-        const tr = target.closest('tr');
-        const id = target.getAttribute('data-id') || tr?.getAttribute('data-id');
-        if (!tr || !id) return;
+  function collectFormValues(prefix = '') {
+    const fields = [
+      'titulo',
+      'departamento',
+      'setor',
+      'descricao',
+      'requisitos',
+      'diferenciais',
+      'local',
+      'cargahoraria',
+      'nivel',
+      'prazocandidatura',
+      'gestorresponsavel',
+      'tags',
+      'situacao'
+    ];
+    return fields.reduce((acc, field) => {
+      const el = document.getElementById(prefix ? `${prefix}-${field}` : field);
+      acc[field] = (el?.value ?? '').trim();
+      return acc;
+    }, {});
+  }
 
-        if (target.classList.contains('js-edit')) {
-          e.stopPropagation();
-          try {
-            const vaga = await fetchVaga(id);
-            fillEdit(vaga);
-            openEditModal();
-          } catch (err) {
-            mensagem('erro', 'Não foi possível carregar a vaga para edição.');
-          }
-          return;
-        }
+  function validateRequired(values, labels) {
+    for (const [field, label] of Object.entries(labels)) {
+      if (!values[field]) {
+        mensagem('alerta', `${label} \u00e9 obrigat\u00f3rio!`);
+        return false;
+      }
+    }
+    return true;
+  }
 
-        if (target.classList.contains('js-delete')) {
-          e.stopPropagation();
-          if (!confirm('Tem certeza que deseja excluir esta vaga?')) return;
-          try {
-            const res = await apiFetch(`/vagas/${id}`, { method: 'DELETE' });
-            if (await handleAuthError(res, { fallbackMessage: PERMISSION_MESSAGE })) return;
-            if (res.ok || res.status === 204) {
-              mensagem('sucesso', 'Vaga excluída com sucesso!');
-              await loadVagas();
-            } else {
-              mensagem('erro', 'Falha ao excluir a vaga.');
-            }
-          } catch (err) {
-            mensagem('erro', 'Erro ao excluir a vaga.');
-          }
-          return;
-        }
+  function buildPayload(values) {
+    return {
+      titulo: values.titulo,
+      descricao: values.descricao,
+      requisitos: values.requisitos,
+      diferenciais: values.diferenciais,
+      local: values.local,
+      cargahoraria: values.cargahoraria,
+      nivel: values.nivel,
+      prazocandidatura: values.prazocandidatura,
+      gestorresponsavel: values.gestorresponsavel,
+      situacao: values.situacao === 'true',
+      tags: values.tags
+        .split(',')
+        .map((tag) => tag.trim())
+        .filter(Boolean),
+      departamento_id: Number(values.departamento),
+      setor_id: Number(values.setor)
+    };
+  }
 
+  async function handleCreate(event) {
+    event.preventDefault();
+    const values = collectFormValues('');
+    const requiredLabels = {
+      titulo: 'T\u00edtulo',
+      departamento: 'Departamento',
+      setor: 'Setor',
+      descricao: 'Descri\u00e7\u00e3o',
+      requisitos: 'Requisitos',
+      diferenciais: 'Diferenciais',
+      local: 'Local',
+      cargahoraria: 'Carga hor\u00e1ria',
+      nivel: 'N\u00edvel',
+      prazocandidatura: 'Prazo para candidatura',
+      gestorresponsavel: 'Gestor Respons\u00e1vel',
+      tags: 'Tags',
+      situacao: 'Situa\u00e7\u00e3o'
+    };
+    if (!validateRequired(values, requiredLabels)) return;
+    const payload = buildPayload(values);
+    if (!payload.tags.length) {
+      mensagem('alerta', 'Informe ao menos uma tag.');
+      return;
+    }
+    try {
+      const response = await apiFetch('/vagas/register', {
+        method: 'POST',
+        headers: { 'Content-type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
+      const data = await response.json().catch(() => ({}));
+      if (response.ok) {
+        mensagem('sucesso', 'Vaga registrada com sucesso!');
+        elements.form.reset();
+        renderSetorSelect(elements.formSetorSelect, '', '');
+        hideModal(elements.modal);
+        await loadVagas();
+      } else if (response.status === 409 && data?.message) {
+        mensagem('alerta', data.message);
+      } else {
+        mensagem('erro', data?.message || 'Falha no registro. Verifique os dados informados.');
+      }
+    } catch (error) {
+      console.error(error);
+      mensagem('erro', 'N\u00e3o foi poss\u00edvel registrar a vaga.');
+    }
+  }
+
+  async function handleEditSubmit(event) {
+    event.preventDefault();
+    const id = document.getElementById('edit-id')?.value;
+    if (!id) return;
+    const values = collectFormValues('edit');
+    const requiredLabels = {
+      titulo: 'T\u00edtulo',
+      departamento: 'Departamento',
+      setor: 'Setor',
+      descricao: 'Descri\u00e7\u00e3o'
+    };
+    if (!validateRequired(values, requiredLabels)) return;
+    const payload = buildPayload(values);
+    try {
+      const response = await apiFetch(`/vagas/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
+      const data = await response.json().catch(() => ({}));
+      if (response.ok) {
+        mensagem('sucesso', 'Vaga atualizada com sucesso!');
+        hideModal(elements.editModal);
+        await loadVagas();
+      } else {
+        mensagem('erro', data?.message || 'Falha ao atualizar a vaga.');
+      }
+    } catch (error) {
+      console.error(error);
+      mensagem('erro', 'Erro ao atualizar a vaga.');
+    }
+  }
+
+  function attachTableEvents() {
+    if (!elements.tableBody) return;
+    elements.tableBody.addEventListener('click', async (event) => {
+      const target = event.target;
+      const actionBtn = target.closest('button');
+      const row = target.closest('tr');
+      const id = actionBtn?.dataset.id || row?.dataset.id;
+      if (!row || !id) return;
+
+      if (actionBtn?.classList.contains('js-edit')) {
+        event.stopPropagation();
         try {
           const vaga = await fetchVaga(id);
-          fillView(vaga);
-          openViewModal();
-        } catch (err) {
-          mensagem('erro', 'Não foi possível carregar os detalhes da vaga.');
+          fillEdit(vaga);
+          showModal(elements.editModal);
+        } catch (error) {
+          console.error(error);
+          mensagem('erro', 'N\u00e3o foi poss\u00edvel carregar a vaga para edi\u00e7\u00e3o.');
         }
-      });
-    }
-
-    if (editForm) {
-      editForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const id = document.getElementById('edit-id')?.value;
-        if (!id) return;
-        const dataRaw = {
-          titulo: document.getElementById('edit-titulo')?.value?.trim() || '',
-          departamento: document.getElementById('edit-departamento')?.value?.trim() || '',
-          descricao: document.getElementById('edit-descricao')?.value?.trim() || '',
-          requisitos: document.getElementById('edit-requisitos')?.value?.trim() || '',
-          diferenciais: document.getElementById('edit-diferenciais')?.value?.trim() || '',
-          local: document.getElementById('edit-local')?.value?.trim() || '',
-          cargahoraria: document.getElementById('edit-cargahoraria')?.value?.trim() || '',
-          nivel: document.getElementById('edit-nivel')?.value?.trim() || '',
-          prazocandidatura: document.getElementById('edit-prazocandidatura')?.value || '',
-          gestorresponsavel: document.getElementById('edit-gestorresponsavel')?.value?.trim() || '',
-          tags: (document.getElementById('edit-tags')?.value || '')
-            .split(',').map(t => t.trim()).filter(Boolean),
-          situacao: (document.getElementById('edit-situacao')?.value === 'true')
-        };
-
-        if (!dataRaw.titulo || !dataRaw.departamento || !dataRaw.descricao) {
-          mensagem('alerta', 'Título, Departamento e Descrição são obrigatórios.');
-          return;
-        }
-
-        try {
-          const res = await apiFetch(`/vagas/${id}`, {
-            method: 'PUT',
-            headers: { 'Content-type': 'application/json' },
-            body: JSON.stringify(dataRaw)
-          });
-          if (await handleAuthError(res, { fallbackMessage: PERMISSION_MESSAGE })) return;
-          if (res.ok) {
-            mensagem('sucesso', 'Vaga atualizada com sucesso!');
-            closeEditModal();
-            await loadVagas();
-          } else {
-            const d = await res.json().catch(() => ({}));
-            mensagem('erro', d?.message || 'Falha ao atualizar a vaga.');
-          }
-        } catch (err) {
-          mensagem('erro', 'Erro ao atualizar a vaga.');
-        }
-      });
-    }
-
-    form.addEventListener('submit', async function (event) {
-      event.preventDefault();
-
-      const getValue = (id) => document.getElementById(id).value.trim();
-
-      const fields = {
-        titulo: { label: 'Título', required: true },
-        departamento: { label: 'Departamento', required: true },
-        descricao: { label: 'Descrição', required: true },
-        requisitos: { label: 'Requisitos', required: true },
-        diferenciais: { label: 'Diferenciais', required: true },
-        local: { label: 'Local', required: true },
-        cargahoraria: { label: 'Carga Horária', required: true },
-        nivel: { label: 'Nível', required: true },
-        prazocandidatura: { label: 'Prazo para candidatura', required: true },
-        gestorresponsavel: { label: 'Gestor Responsável', required: true },
-        tags: { label: 'Tags', required: true },
-        situacao: { label: 'Situação', required: true },
-      };
-
-      const dataRaw = Object.keys(fields).reduce((acc, key) => {
-        acc[key] = getValue(key);
-        return acc;
-      }, {});
-
-      for (const [key, meta] of Object.entries(fields)) {
-        if (meta.required && !dataRaw[key]) {
-          mensagem('alerta', `${meta.label} é obrigatório!`);
-          return;
-        }
+        return;
       }
 
-      const payload = {
-        ...dataRaw,
-        situacao: dataRaw.situacao === 'true',
-        tags: dataRaw.tags
-          .split(',')
-          .map((t) => t.trim())
-          .filter((t) => t.length > 0),
-      };
-
-      if (fields.tags.required && payload.tags.length === 0) {
-        mensagem('alerta', 'Informe ao menos uma tag.');
+      if (actionBtn?.classList.contains('js-delete')) {
+        event.stopPropagation();
+        if (!confirm('Tem certeza que deseja excluir esta vaga?')) return;
+        try {
+          const res = await apiFetch(`/vagas/${id}`, { method: 'DELETE' });
+          if (await handleAuthError(res, { fallbackMessage: PERMISSION_MESSAGE })) return;
+          if (res.ok || res.status === 204) {
+            mensagem('sucesso', 'Vaga exclu\u00edda com sucesso!');
+            await loadVagas();
+          } else {
+            mensagem('erro', 'Falha ao excluir a vaga.');
+          }
+        } catch (error) {
+          console.error(error);
+          mensagem('erro', 'Erro ao excluir a vaga.');
+        }
         return;
       }
 
       try {
-        const response = await apiFetch('/vagas/register',{
-            method: 'POST',
-            headers: {
-                'Content-type': 'application/json'
-            },
-            body: JSON.stringify(payload)
-        });
-
-        if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
-        const data = await response.json();
-        if(response.ok){
-            mensagem('sucesso', 'Vaga registrada com sucesso!');
-            form.reset();
-            closeModal();
-            loadVagas();
-        } else if(response.status === 409 && data && data.message){
-            mensagem('alerta', data.message);
-        } else {
-            mensagem('erro', 'Falha no registro. Verifique os dados informados.');
-        }
-      } catch (error){
-          console.error('Erro ao registrar a vaga:', error);
-          mensagem('alerta', 'Não foi possível registrar a vaga!')
+        const vaga = await fetchVaga(id);
+        fillView(vaga);
+        showModal(elements.viewModal);
+      } catch (error) {
+        console.error(error);
+        mensagem('erro', 'N\u00e3o foi poss\u00edvel carregar os detalhes da vaga.');
       }
-    })
+    });
+  }
+
+  function attachModalEvents() {
+    if (elements.openModalBtn) elements.openModalBtn.addEventListener('click', () => showModal(elements.modal));
+    if (elements.closeModalBtn) elements.closeModalBtn.addEventListener('click', () => hideModal(elements.modal));
+    if (elements.closeEditModalBtn) elements.closeEditModalBtn.addEventListener('click', () => hideModal(elements.editModal));
+    if (elements.closeViewModalBtn) elements.closeViewModalBtn.addEventListener('click', () => hideModal(elements.viewModal));
+
+    attachModalDismiss(elements.modal, () => hideModal(elements.modal));
+    attachModalDismiss(elements.editModal, () => hideModal(elements.editModal));
+    attachModalDismiss(elements.viewModal, () => hideModal(elements.viewModal));
+  }
+
+  function attachFormEvents() {
+    if (elements.form) {
+      elements.form.addEventListener('submit', handleCreate);
+    }
+    if (elements.editForm) {
+      elements.editForm.addEventListener('submit', handleEditSubmit);
+    }
+  }
+
+  // Initialize
+  attachModalEvents();
+  attachTableEvents();
+  attachFormEvents();
+  resetFormSelects();
+  await loadReferenceData();
+  await loadVagas();
 });

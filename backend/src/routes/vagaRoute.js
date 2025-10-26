@@ -7,7 +7,7 @@ const vagaController = require('../controllers/vagaController');
 router.post(
   '/register',
   authMiddleware,
-  validaFields(['titulo', 'descricao', 'departamento']),
+  validaFields(['titulo', 'descricao', 'departamento_id', 'setor_id']),
   vagaController.register
 );
 

@@ -10,6 +10,7 @@
 }
 
 body {
+  margin: 0;
   background-color: var(--job-bg);
   color: var(--job-text);
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;

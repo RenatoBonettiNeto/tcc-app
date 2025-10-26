@@ -616,37 +616,6 @@ tbody tr:hover {
   cursor: pointer;
 }
 
-.user-subsection {
-  border: 1px dashed var(--emp-border);
-  border-radius: 10px;
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  background: rgba(15, 23, 42, 0.02);
-}
-
-.user-subsection-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.user-subsection-header h4 {
-  margin: 0;
-  font-size: 0.9rem;
-}
-
-.user-list.is-compact .user-item {
-  padding: 10px 12px;
-  gap: 4px;
-  cursor: default;
-}
-
-.user-list.is-compact .user-item:hover {
-  background: transparent;
-}
-
 .user-selection-panel {
   border: 1px solid rgba(37, 99, 235, 0.3);
   border-radius: 10px;

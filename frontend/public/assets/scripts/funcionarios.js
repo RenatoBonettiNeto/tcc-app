@@ -27,7 +27,6 @@ const state = {
   skills: [],
   userLink: {
     availableUsers: [],
-    availableEmployees: [],
     linkedUsers: [],
     searchTerm: '',
     selectedUserId: null,
@@ -35,7 +34,6 @@ const state = {
     loadingAvailable: false,
     loadingLinked: false,
     availableTotal: 0,
-    employeeAvailableTotal: 0,
     linkedTotal: 0
   }
 };
@@ -95,9 +93,6 @@ const elements = {
   userAvailableList: document.getElementById('user-available-list'),
   userAvailableEmpty: document.getElementById('user-available-empty'),
   userAvailableCount: document.getElementById('user-available-count'),
-  employeeAvailableList: document.getElementById('employee-available-list'),
-  employeeAvailableEmpty: document.getElementById('employee-available-empty'),
-  employeeAvailableCount: document.getElementById('employee-available-count'),
   userLinkedList: document.getElementById('user-linked-list'),
   userLinkedEmpty: document.getElementById('user-linked-empty'),
   userLinkedCount: document.getElementById('user-linked-count'),
@@ -287,7 +282,6 @@ function getUserDisplayName(usuario) {
 
 function resetUserLinkState() {
   state.userLink.availableUsers = [];
-  state.userLink.availableEmployees = [];
   state.userLink.linkedUsers = [];
   state.userLink.searchTerm = '';
   state.userLink.selectedUserId = null;
@@ -295,33 +289,36 @@ function resetUserLinkState() {
   state.userLink.loadingAvailable = false;
   state.userLink.loadingLinked = false;
   state.userLink.availableTotal = 0;
-  state.userLink.employeeAvailableTotal = 0;
   state.userLink.linkedTotal = 0;
   if (elements.userSearchInput) {
     elements.userSearchInput.value = '';
   }
   renderAvailableUsers();
-  renderAvailableEmployees();
   renderLinkedUsers();
   updateUserSelectionInfo();
 }
 
 function renderAvailableUsers() {
   if (!elements.userAvailableList) return;
-  const { availableUsers, availableTotal, selectedUserId } = state.userLink;
+  const { availableUsers, selectedUserId, linkedUsers } = state.userLink;
+  const linkedIds = new Set(
+    (linkedUsers || []).map((usuario) => Number(usuario.id_usuario)).filter((id) => !Number.isNaN(id))
+  );
+  const displayUsers = availableUsers.filter((usuario) => !linkedIds.has(Number(usuario.id_usuario)));
+
   elements.userAvailableList.innerHTML = '';
   if (elements.userAvailableCount) {
-    elements.userAvailableCount.textContent = String(availableTotal || availableUsers.length || 0);
+    elements.userAvailableCount.textContent = String(displayUsers.length);
   }
 
-  if (!availableUsers.length) {
+  if (!displayUsers.length) {
     if (elements.userAvailableEmpty) elements.userAvailableEmpty.hidden = false;
     return;
   }
 
   if (elements.userAvailableEmpty) elements.userAvailableEmpty.hidden = true;
 
-  availableUsers.forEach((usuario) => {
+  displayUsers.forEach((usuario) => {
     const li = document.createElement('li');
     li.className = 'user-item';
     li.dataset.userId = String(usuario.id_usuario);
@@ -348,47 +345,6 @@ function renderAvailableUsers() {
     li.appendChild(container);
     li.appendChild(meta);
     elements.userAvailableList.appendChild(li);
-  });
-}
-
-function renderAvailableEmployees() {
-  if (!elements.employeeAvailableList) return;
-  const { availableEmployees, employeeAvailableTotal } = state.userLink;
-  elements.employeeAvailableList.innerHTML = '';
-  if (elements.employeeAvailableCount) {
-    elements.employeeAvailableCount.textContent = String(employeeAvailableTotal || availableEmployees.length || 0);
-  }
-
-  if (!availableEmployees.length) {
-    if (elements.employeeAvailableEmpty) elements.employeeAvailableEmpty.hidden = false;
-    return;
-  }
-
-  if (elements.employeeAvailableEmpty) elements.employeeAvailableEmpty.hidden = true;
-
-  availableEmployees.forEach((funcionario) => {
-    const li = document.createElement('li');
-    li.className = 'user-item';
-
-    const title = document.createElement('strong');
-    title.textContent = funcionario.nome_completo || 'Funcionário';
-    li.appendChild(title);
-
-    const meta = document.createElement('div');
-    meta.className = 'user-item-meta';
-
-    const idSpan = document.createElement('span');
-    idSpan.textContent = `ID: ${funcionario.id_funcionario}`;
-    meta.appendChild(idSpan);
-
-    if (funcionario.matricula) {
-      const matriculaSpan = document.createElement('span');
-      matriculaSpan.textContent = `Matrícula: ${funcionario.matricula}`;
-      meta.appendChild(matriculaSpan);
-    }
-
-    li.appendChild(meta);
-    elements.employeeAvailableList.appendChild(li);
   });
 }
 
@@ -506,15 +462,13 @@ async function loadAvailableUsers(searchTerm = state.userLink.searchTerm) {
     }
 
     const data = await response.json();
-    const usuarios = data?.usuarios?.items || [];
-    const funcionarios = data?.funcionarios?.items || [];
+    const usuarios = (data?.usuarios?.items || []).filter(
+      (usuario) => !usuario?.funcionario?.id_funcionario
+    );
 
     state.userLink.availableUsers = usuarios;
-    state.userLink.availableEmployees = funcionarios;
-    state.userLink.availableTotal = data?.usuarios?.total ?? usuarios.length;
-    state.userLink.employeeAvailableTotal = data?.funcionarios?.total ?? funcionarios.length;
+    state.userLink.availableTotal = usuarios.length;
     renderAvailableUsers();
-    renderAvailableEmployees();
   } catch (error) {
     console.error('Erro ao carregar usuarios disponiveis:', error);
     mensagem('alerta', 'Nao foi possivel carregar os usuarios disponiveis.');
@@ -552,6 +506,7 @@ async function loadLinkedUsers(searchTerm = '') {
 
     renderLinkedUsers();
     updateUserSelectionInfo();
+    renderAvailableUsers();
   } catch (error) {
     console.error('Erro ao carregar usuarios vinculados:', error);
     mensagem('alerta', 'Nao foi possivel carregar os usuarios vinculados.');
@@ -860,7 +815,6 @@ function serializeForm() {
   if (!payload.departamento_id) delete payload.departamento_id;
   if (!payload.cargo_id) delete payload.cargo_id;
   if (!payload.gestor_id) delete payload.gestor_id;
-  if (!payload.user_id) delete payload.user_id;
   if (!payload.telefone) {
     payload.telefone = null;
   }
@@ -1108,25 +1062,21 @@ function showUserStatusModal(funcionario, targetStatus) {
   if (!elements.userStatusModal || !funcionario?.usuario) return;
   const usuario = funcionario.usuario;
   const isInactivate = targetStatus === 'Desativado';
-  const actionVerb = isInactivate ? 'inativar' : 'ativar';
   userStatusModalState.userId = usuario.id_usuario;
   userStatusModalState.targetSituacao = isInactivate ? 'N' : 'S';
-  elements.userStatusModalTitle.textContent = `${isInactivate ? 'Inativar' : 'Ativar'} usuário vinculado?`;
-  elements.userStatusModalText.textContent = `Deseja também ${actionVerb} o usuário ${usuario.nome} (${usuario.email}) vinculado ao funcionário ${funcionario.nome_completo}?`;
-  elements.userStatusModalConfirm.textContent = `Sim, ${actionVerb} usuário`;
-  elements.userStatusModalCancel.textContent = 'Não, manter como está';
   elements.userStatusModalConfirm.classList.remove('btn-danger', 'btn-primary');
   elements.userStatusModalConfirm.classList.add(isInactivate ? 'btn-danger' : 'btn-primary');
   elements.userStatusModal.removeAttribute('hidden');
 
   const userModalVerb = isInactivate ? 'Inativar' : 'Ativar';
   const userModalAction = isInactivate ? 'inativar' : 'ativar';
-  elements.userStatusModalTitle.textContent = `${userModalVerb} Usuário vinculado?`;
-  elements.userStatusModalText.textContent = `Deseja também ${userModalAction} o usuário ${usuario.nome} (${usuario.email}) vinculado ao funcionário ${funcionario.nome_completo}?`;
-  elements.userStatusModalConfirm.textContent = `Sim, ${userModalAction} usuário`;
-  elements.userStatusModalCancel.textContent = 'Não, manter como está';
+  setUserStatusModalCopy({
+    verb: userModalVerb,
+    action: userModalAction,
+    usuario,
+    funcionario
+  });
 }
-
 function closeUserStatusModal() {
   if (!elements.userStatusModal) return;
   elements.userStatusModal.setAttribute('hidden', '');
@@ -1156,6 +1106,7 @@ function setUserStatusModalCopy({ verb, action, usuario, funcionario }) {
   elements.userStatusModalCancel.textContent = 'Não, manter como está';
 }
 
+
 function showEmployeeStatusModal({ id, targetStatus, name }) {
   if (!elements.employeeStatusModal) {
     handleEmployeeStatusChange(id, targetStatus);
@@ -1165,18 +1116,19 @@ function showEmployeeStatusModal({ id, targetStatus, name }) {
   employeeStatusModalState.employeeId = id;
   employeeStatusModalState.targetStatus = targetStatus;
   employeeStatusModalState.employeeName = name || 'selecionado';
-  elements.employeeStatusModalTitle.textContent = `${isInactivate ? 'Inativar' : 'Ativar'} funcionário?`;
-  elements.employeeStatusModalText.textContent = `Deseja ${isInactivate ? 'inativar' : 'ativar'} o funcionário ${employeeStatusModalState.employeeName}?`;
-  elements.employeeStatusModalConfirm.textContent = isInactivate ? 'Sim, inativar' : 'Sim, ativar';
   elements.employeeStatusModalConfirm.classList.remove('btn-danger', 'btn-primary');
   elements.employeeStatusModalConfirm.classList.add(isInactivate ? 'btn-danger' : 'btn-primary');
   elements.employeeStatusModal.removeAttribute('hidden');
 
   const employeeModalVerb = isInactivate ? 'Inativar' : 'Ativar';
   const employeeModalAction = isInactivate ? 'inativar' : 'ativar';
-  elements.employeeStatusModalTitle.textContent = `${employeeModalVerb} funcionário?`;
-  elements.employeeStatusModalText.textContent = `Deseja ${employeeModalAction} o funcionário ${employeeStatusModalState.employeeName}?`;
+  setEmployeeStatusModalCopy({
+    verb: employeeModalVerb,
+    action: employeeModalAction,
+    employeeName: employeeStatusModalState.employeeName
+  });
 }
+
 
 function closeEmployeeStatusModal() {
   if (!elements.employeeStatusModal) return;
@@ -1194,6 +1146,7 @@ function setEmployeeStatusModalCopy({ verb, action, employeeName }) {
   elements.employeeStatusModalTitle.textContent = `${verb} funcionário?`;
   elements.employeeStatusModalText.textContent = `Deseja ${action} o funcionário ${employeeName}?`;
 }
+
 
 async function confirmEmployeeStatusModal() {
   const { employeeId, targetStatus } = employeeStatusModalState;
@@ -1346,12 +1299,35 @@ function setupEvents() {
 
   if (elements.userUnlinkBtn) {
     elements.userUnlinkBtn.addEventListener('click', () => {
+      if (!state.userLink.selectedUserId) {
+        mensagem('alerta', 'Selecione um usu\u00E1rio antes de remover o v\u00EDnculo.');
+        return;
+      }
+
+      const removedId = Number(state.userLink.selectedUserId);
+      const linkedIndex = state.userLink.linkedUsers.findIndex(
+        (usuario) => Number(usuario.id_usuario) === removedId
+      );
+      if (linkedIndex >= 0) {
+        const [removedUser] = state.userLink.linkedUsers.splice(linkedIndex, 1);
+        state.userLink.linkedTotal = state.userLink.linkedUsers.length;
+        if (removedUser) {
+          const alreadyAvailable = state.userLink.availableUsers.some(
+            (usuario) => Number(usuario.id_usuario) === removedId
+          );
+          if (!alreadyAvailable) {
+            state.userLink.availableUsers.push(removedUser);
+            state.userLink.availableTotal = state.userLink.availableUsers.length;
+          }
+        }
+      }
+
       state.userLink.selectedUserId = null;
       state.userLink.selectedUser = null;
-      renderAvailableUsers();
       renderLinkedUsers();
+      renderAvailableUsers();
       updateUserSelectionInfo();
-      mensagem('alerta', 'Vinculo removido. Salve o formulario para confirmar.');
+      mensagem('alerta', 'Vinculo marcado para remoção. Salve o formulário para confirmar.');
     });
   }
 

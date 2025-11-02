@@ -4,7 +4,11 @@ module.exports = {
   async register(req, res) {
     try {
       const usuario = await usuarioService.register(req.body);
-      res.status(201).json({ usuario });
+      const mensagemSucesso = usuario?.tipo === 'C'
+        ? 'Usuario cadastrado, aguarde liberacao do recrutador.'
+        : 'Usuario cadastrado com sucesso.';
+
+      res.status(201).json({ usuario, mensagem: mensagemSucesso });
     } catch (error) {
       console.error('Erro ao cadastrar usuario:', error);
       if (error.status === 409) {

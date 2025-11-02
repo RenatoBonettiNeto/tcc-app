@@ -1,6 +1,6 @@
 ﻿const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
-const { Usuarios } = require('../config/database');
+const { Usuarios, Funcionarios } = require('../config/database');
 const { Op } = require('sequelize');
 
 const TIPOS_VALIDOS = new Set(['C', 'R']);
@@ -71,6 +71,15 @@ module.exports = {
       throw err;
     }
 
+    const includeFuncionario = tipoNormalizado === 'C'
+      ? [{
+        model: Funcionarios,
+        as: 'funcionario',
+        attributes: ['id_funcionario'],
+        required: false
+      }]
+      : [];
+
     const usuario = await Usuarios.findOne({
       where: {
         tipo: tipoNormalizado,
@@ -78,7 +87,8 @@ module.exports = {
           { nome: login },
           { email: login }
         ]
-      }
+      },
+      include: includeFuncionario
     });
 
     if (!usuario) {
@@ -92,6 +102,12 @@ module.exports = {
     if (!senhaCorreta) {
       const err = new Error('Usuario ou senha invalidos.');
       err.status = 401;
+      throw err;
+    }
+
+    if (tipoNormalizado === 'C' && !usuario.funcionario) {
+      const err = new Error('Nao foi possivel realizar o login. Aguarde liberacao do recrutador.');
+      err.status = 403;
       throw err;
     }
 

@@ -89,7 +89,8 @@ document.addEventListener('DOMContentLoaded', function(){
 
             const data = await response.json();
             if (response.ok){
-                mensagem('sucesso', 'Usuário registrado com sucesso!');
+                const textoSucesso = data?.mensagem || 'Usuario cadastrado, aguarde liberacao do recrutador.';
+                mensagem('sucesso', textoSucesso);
                 setTimeout(() => {
                     window.location.href = './login.html';
                 }, 1800);            

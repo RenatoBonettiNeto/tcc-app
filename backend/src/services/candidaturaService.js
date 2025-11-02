@@ -7,10 +7,13 @@ const {
   Cargos,
   Arquivos,
   Vaga,
+  CandidaturaArquivos,
   db
 } = require('../config/database');
 
 const STATUS_FLUXO = ['recebido', 'em_triagem', 'entrevista', 'aprovado', 'nao_selecionado'];
+
+const DOCUMENTO_ATTRIBUTES = ['id_arquivo', 'nome_original', 'tipo', 'mime_type', 'tamanho_bytes', 'criadoEm'];
 
 const CANDIDATURA_INCLUDE = [
   {
@@ -38,7 +41,7 @@ const CANDIDATURA_INCLUDE = [
       {
         model: Arquivos,
         as: 'arquivos',
-        attributes: ['id_arquivo', 'nome_original', 'tipo', 'mime_type', 'tamanho_bytes', 'criadoEm']
+        attributes: DOCUMENTO_ATTRIBUTES
       }
     ]
   },
@@ -46,6 +49,12 @@ const CANDIDATURA_INCLUDE = [
     model: Arquivos,
     as: 'curriculo',
     attributes: ['id_arquivo', 'nome_original', 'mime_type', 'tamanho_bytes']
+  },
+  {
+    model: Arquivos,
+    as: 'documentosAnexados',
+    attributes: DOCUMENTO_ATTRIBUTES,
+    through: { attributes: [] }
   }
 ];
 
@@ -80,9 +89,9 @@ function mapFuncionario(funcionario) {
   };
 }
 
-function mapDocumentos(usuario, candidatura) {
-  if (!usuario?.arquivos) return [];
-  return usuario.arquivos.map((arquivo) => ({
+function mapDocumentos(documentos, candidatura) {
+  if (!Array.isArray(documentos) || !documentos.length) return [];
+  return documentos.map((arquivo) => ({
     id: arquivo.id_arquivo,
     nome: arquivo.nome_original,
     tipo: arquivo.tipo,
@@ -97,7 +106,7 @@ function formatCandidaturaResponse(candidatura) {
   const plain = candidatura.get({ plain: true });
   const usuario = plain.usuario || {};
   const funcionario = mapFuncionario(usuario.funcionario);
-  const documentos = mapDocumentos(usuario, plain);
+  const documentos = mapDocumentos(plain.documentosAnexados, plain);
 
   return {
     id: plain.id_candidatura,
@@ -131,13 +140,14 @@ function formatCandidaturaResponse(candidatura) {
   };
 }
 
-async function validarCurriculo({ userId, curriculoId }) {
+async function validarCurriculo({ userId, curriculoId, transaction }) {
   const arquivo = await Arquivos.findOne({
     where: {
       id_arquivo: curriculoId,
       id_usuario: userId,
       tipo: 'curriculo'
-    }
+    },
+    transaction
   });
   return arquivo;
 }
@@ -186,77 +196,144 @@ async function ensureCandidatura({ vagaId, candidaturaId, transaction }) {
 module.exports = {
   STATUS_FLUXO,
 
-  async aplicar({ idUsuario, idVaga, idArquivoCurriculo, nome, email, telefone, consentimento, mensagem }) {
+  async aplicar({
+    idUsuario,
+    idVaga,
+    idArquivoCurriculo,
+    nome,
+    email,
+    telefone,
+    consentimento,
+    mensagem,
+    documentosIds
+  }) {
     if (!consentimento) {
       const err = new Error('Consentimento LGPD obrigatorio.');
       err.status = 400;
       throw err;
     }
 
-    const usuario = await Usuarios.findByPk(idUsuario);
-    if (!usuario) {
-      const err = new Error('Usuario nao encontrado.');
-      err.status = 404;
-      throw err;
-    }
-
-    const vaga = await Vaga.findByPk(idVaga);
-    if (!vaga || vaga.situacao !== true) {
-      const err = new Error('Vaga nao encontrada ou inativa.');
-      err.status = 404;
-      throw err;
-    }
-
-    const curriculoId = idArquivoCurriculo || usuario.curriculo_principal_id;
-    if (!curriculoId) {
-      const err = new Error('Curriculo principal nao definido.');
-      err.status = 400;
-      throw err;
-    }
-
-    const curriculo = await validarCurriculo({ userId: idUsuario, curriculoId });
-    if (!curriculo) {
-      const err = new Error('Curriculo informado nao encontrado.');
-      err.status = 404;
-      throw err;
-    }
-
-    const existente = await Candidaturas.findOne({
-      where: {
-        id_usuario: idUsuario,
-        id_vaga: idVaga
+    return db.transaction(async (transaction) => {
+      const usuario = await Usuarios.findByPk(idUsuario, { transaction });
+      if (!usuario) {
+        const err = new Error('Usuario nao encontrado.');
+        err.status = 404;
+        throw err;
       }
+
+      const vaga = await Vaga.findByPk(idVaga, { transaction });
+      if (!vaga || vaga.situacao !== true) {
+        const err = new Error('Vaga nao encontrada ou inativa.');
+        err.status = 404;
+        throw err;
+      }
+
+      const curriculoId = idArquivoCurriculo || usuario.curriculo_principal_id;
+      if (!curriculoId) {
+        const err = new Error('Curriculo principal nao definido.');
+        err.status = 400;
+        throw err;
+      }
+
+      const curriculo = await validarCurriculo({ userId: idUsuario, curriculoId, transaction });
+      if (!curriculo) {
+        const err = new Error('Curriculo informado nao encontrado.');
+        err.status = 404;
+        throw err;
+      }
+
+      const existente = await Candidaturas.findOne({
+        where: {
+          id_usuario: idUsuario,
+          id_vaga: idVaga
+        },
+        transaction,
+        lock: transaction.LOCK.UPDATE
+      });
+
+      if (existente) {
+        const err = new Error('Candidatura ja enviada para esta vaga.');
+        err.status = 409;
+        throw err;
+      }
+
+      const agora = new Date();
+      const candidatura = await Candidaturas.create(
+        {
+          id_vaga: idVaga,
+          id_usuario: idUsuario,
+          id_arquivo_curriculo: curriculo.id_arquivo,
+          nome,
+          email,
+          telefone,
+          status: 'recebido',
+          consentimento_lgpd: true,
+          consentimento_data: agora,
+          mensagem: mensagem || null,
+          criadoEm: agora,
+          atualizadoEm: agora
+        },
+        { transaction }
+      );
+
+      const rawDocumentos = Array.isArray(documentosIds) ? documentosIds : [];
+      const documentosFiltrados = [...new Set(rawDocumentos.map((doc) => Number(doc)).filter(Number.isInteger))].filter(
+        (docId) => docId > 0 && docId !== curriculo.id_arquivo
+      );
+
+      if (documentosFiltrados.length) {
+        const documentosValidos = await Arquivos.findAll({
+          where: {
+            id_arquivo: documentosFiltrados,
+            id_usuario: idUsuario
+          },
+          attributes: ['id_arquivo'],
+          transaction
+        });
+
+        const idsValidos = documentosValidos.map((doc) => doc.id_arquivo);
+        if (idsValidos.length) {
+          await candidatura.setDocumentosAnexados(idsValidos, { transaction });
+        }
+      }
+
+      return candidatura;
     });
-
-    if (existente) {
-      const err = new Error('Candidatura ja enviada para esta vaga.');
-      err.status = 409;
-      throw err;
-    }
-
-    const agora = new Date();
-    const candidatura = await Candidaturas.create({
-      id_vaga: idVaga,
-      id_usuario: idUsuario,
-      id_arquivo_curriculo: curriculo.id_arquivo,
-      nome,
-      email,
-      telefone,
-      status: 'recebido',
-      consentimento_lgpd: true,
-      consentimento_data: agora,
-      mensagem: mensagem || null,
-      criadoEm: agora,
-      atualizadoEm: agora
-    });
-
-    return candidatura;
   },
 
   async listarPorUsuario(idUsuario) {
-    return Candidaturas.findAll({
+    const candidaturas = await Candidaturas.findAll({
       where: { id_usuario: idUsuario },
-      order: [['criadoEm', 'DESC']]
+      order: [['criadoEm', 'DESC']],
+      include: [
+        {
+          model: Arquivos,
+          as: 'documentosAnexados',
+          attributes: DOCUMENTO_ATTRIBUTES,
+          through: { attributes: [] }
+        },
+        {
+          model: Arquivos,
+          as: 'curriculo',
+          attributes: ['id_arquivo', 'nome_original', 'mime_type', 'tamanho_bytes']
+        }
+      ]
+    });
+
+    return candidaturas.map((cand) => {
+      const plain = cand.get({ plain: true });
+      const documentos = mapDocumentos(plain.documentosAnexados, plain);
+      delete plain.documentosAnexados;
+      const curriculo = plain.curriculo
+        ? {
+            id: plain.curriculo.id_arquivo,
+            nome: plain.curriculo.nome_original,
+            mime_type: plain.curriculo.mime_type,
+            tamanho_bytes: plain.curriculo.tamanho_bytes
+          }
+        : null;
+      delete plain.curriculo;
+      return { ...plain, curriculo, documentos };
     });
   },
 
@@ -419,6 +496,20 @@ module.exports = {
       const err = new Error('Documento não encontrado para esta candidatura.');
       err.status = 404;
       throw err;
+    }
+
+    if (arquivo.id_arquivo !== candidatura.id_arquivo_curriculo) {
+      const vinculo = await CandidaturaArquivos.findOne({
+        where: {
+          id_candidatura: candidaturaId,
+          id_arquivo: arquivoId
+        }
+      });
+      if (!vinculo) {
+        const err = new Error('Documento não vinculado a esta candidatura.');
+        err.status = 404;
+        throw err;
+      }
     }
 
     return arquivo;

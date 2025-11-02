@@ -10,6 +10,7 @@ const DepartamentoModel = require('../models/departamento');
 const CargoModel = require('../models/cargo');
 const CargoSkillModel = require('../models/cargoSkill');
 const FuncionarioModel = require('../models/funcionario');
+const CandidaturaArquivoModel = require('../models/candidaturaArquivo');
 
 const db = new Sequelize(
   process.env.DB_NAME,
@@ -39,6 +40,7 @@ const Departamentos = DepartamentoModel(db, Sequelize);
 const Cargos = CargoModel(db, Sequelize);
 const CargoSkills = CargoSkillModel(db, Sequelize);
 const Funcionarios = FuncionarioModel(db, Sequelize);
+const CandidaturaArquivos = CandidaturaArquivoModel(db, Sequelize);
 
 Arquivos.belongsTo(Usuarios, { foreignKey: 'id_usuario' });
 Usuarios.hasMany(Arquivos, { foreignKey: 'id_usuario' });
@@ -51,6 +53,21 @@ Candidaturas.belongsTo(Vaga, { foreignKey: 'id_vaga' });
 Vaga.hasMany(Candidaturas, { foreignKey: 'id_vaga' });
 
 Candidaturas.belongsTo(Arquivos, { foreignKey: 'id_arquivo_curriculo', as: 'curriculo' });
+
+Candidaturas.belongsToMany(Arquivos, {
+  through: CandidaturaArquivos,
+  as: 'documentosAnexados',
+  foreignKey: 'id_candidatura',
+  otherKey: 'id_arquivo',
+  onDelete: 'CASCADE'
+});
+Arquivos.belongsToMany(Candidaturas, {
+  through: CandidaturaArquivos,
+  as: 'candidaturas',
+  foreignKey: 'id_arquivo',
+  otherKey: 'id_candidatura',
+  onDelete: 'CASCADE'
+});
 
 Vaga.belongsTo(Departamentos, { foreignKey: 'departamento_id', as: 'departamentoRef' });
 Vaga.belongsTo(Cargos, { foreignKey: 'setor_id', as: 'setorRef' });
@@ -98,6 +115,7 @@ module.exports = {
   Cargos,
   CargoSkills,
   Funcionarios,
+  CandidaturaArquivos,
   syncDatabase,
   db
 };

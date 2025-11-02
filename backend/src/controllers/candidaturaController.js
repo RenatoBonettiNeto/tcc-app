@@ -11,7 +11,8 @@ module.exports = {
         email,
         telefone,
         mensagem,
-        consentimentoLGPD
+        consentimentoLGPD,
+        documentosIds
       } = req.body || {};
 
       if (!vagaId) {
@@ -29,7 +30,8 @@ module.exports = {
         email,
         telefone,
         mensagem,
-        consentimento: consentimentoLGPD === true || consentimentoLGPD === 'true'
+        consentimento: consentimentoLGPD === true || consentimentoLGPD === 'true',
+        documentosIds
       });
 
       return res.status(201).json({
@@ -58,7 +60,9 @@ module.exports = {
         atualizadoEm: c.atualizadoEm,
         observacao_recrutador: c.observacao_recrutador,
         aceite_proposta: c.aceite_proposta,
-        aceite_data: c.aceite_data
+        aceite_data: c.aceite_data,
+        curriculo: c.curriculo || null,
+        documentos: c.documentos || []
       }));
       res.json({ candidaturas: resposta });
     } catch (err) {

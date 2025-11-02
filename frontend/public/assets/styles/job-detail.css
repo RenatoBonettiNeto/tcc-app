@@ -296,6 +296,12 @@ body {
   gap: 8px;
 }
 
+.field-label {
+  margin: 0;
+  font-weight: 600;
+  color: var(--job-text);
+}
+
 .field-group input,
 .field-group select {
   border: 1px solid var(--job-border);
@@ -314,6 +320,71 @@ body {
 
 .field-hint {
   font-size: 0.85rem;
+  color: var(--job-muted);
+}
+
+.documents-checkbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.documents-checkbox-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.documents-checkbox-list::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.14);
+  border-radius: 999px;
+}
+
+.documents-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--job-border);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  word-break: break-word;
+}
+
+.documents-checkbox:hover {
+  border-color: var(--job-primary);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+}
+
+.documents-checkbox input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.documents-checkbox span {
+  font-size: 0.9rem;
+  color: var(--job-muted);
+  flex: 1;
+}
+
+.documents-checkbox input:checked + span {
+  color: var(--job-primary);
+  font-weight: 600;
+}
+
+.documents-checkbox:focus-within {
+  border-color: var(--job-primary);
+  box-shadow: 0 0 0 3px var(--job-primary-soft);
+}
+
+.documents-empty {
+  margin: 0;
+  font-size: 0.9rem;
   color: var(--job-muted);
 }
 
@@ -458,6 +529,18 @@ body {
   -webkit-box-orient: vertical;
   max-height: 4.5rem;
   position: relative;
+}
+
+.applications-documents {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  color: var(--job-muted);
+  word-break: break-word;
+}
+
+.applications-documents--highlight {
+  font-weight: 600;
+  color: var(--job-text);
 }
 
 .applications-actions {

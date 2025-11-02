@@ -21,6 +21,9 @@ const applicationModalClose = document.getElementById('application-detail-close'
 const jobSummarySection = document.querySelector('.job-summary');
 const jobDetailsSection = document.querySelector('.job-details');
 const jobContainer = document.querySelector('.job-container');
+const applyCurriculumSelect = document.getElementById('apply-curriculum');
+const applyDocumentsList = document.getElementById('apply-documents');
+const applyDocumentsEmpty = document.getElementById('apply-documents-empty');
 
 function getVagaId() {
   const params = new URLSearchParams(window.location.search);
@@ -36,6 +39,12 @@ function formatDate(date) {
     month: 'short',
     year: 'numeric'
   });
+}
+
+function getSelectedDocumentosExtras() {
+  return Array.from(document.querySelectorAll('input[name="documentosAdicionais"]:checked'))
+    .map((input) => Number(input.value))
+    .filter((value) => Number.isInteger(value) && value > 0);
 }
 
 function renderSection(container, titulo, conteudo) {
@@ -140,7 +149,7 @@ function preencherFormUsuario() {
 }
 
 function renderCurriculos() {
-  const select = document.getElementById('apply-curriculum');
+  const select = applyCurriculumSelect;
   const feedback = document.getElementById('apply-feedback');
   const submit = document.querySelector('#apply-form button[type="submit"]');
   if (!select || !submit) return;
@@ -158,6 +167,7 @@ function renderCurriculos() {
       feedback.hidden = false;
       feedback.textContent = 'Curriculo principal nao definido. Acesse Meus Documentos para enviar e marcar um curriculo.';
     }
+    renderDocumentosExtras();
     return;
   }
 
@@ -179,6 +189,47 @@ function renderCurriculos() {
     feedback.hidden = true;
     feedback.textContent = '';
   }
+
+  renderDocumentosExtras();
+}
+
+function renderDocumentosExtras() {
+  if (!applyDocumentsList || !applyDocumentsEmpty) return;
+  const previouslySelected = new Set(getSelectedDocumentosExtras());
+  applyDocumentsList.innerHTML = '';
+
+  const selectedCurriculoId = Number(applyCurriculumSelect?.value);
+  const documentosDisponiveis = curriculos
+    .filter((doc) => doc && Number(doc.id) !== selectedCurriculoId)
+    .sort((a, b) => {
+      const nomeA = (a?.nome_original || '').toString();
+      const nomeB = (b?.nome_original || '').toString();
+      return nomeA.localeCompare(nomeB, 'pt-BR', { sensitivity: 'base' });
+    });
+
+  if (!documentosDisponiveis.length) {
+    applyDocumentsEmpty.hidden = false;
+    return;
+  }
+
+  applyDocumentsEmpty.hidden = true;
+  documentosDisponiveis.forEach((doc) => {
+    const label = document.createElement('label');
+    label.className = 'documents-checkbox';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = doc.id;
+    input.name = 'documentosAdicionais';
+    if (previouslySelected.has(Number(doc.id))) {
+      input.checked = true;
+    }
+    const span = document.createElement('span');
+    span.textContent = doc.nome_original;
+    span.title = doc.nome_original;
+    label.appendChild(input);
+    label.appendChild(span);
+    applyDocumentsList.appendChild(label);
+  });
 }
 
 async function carregarCurriculos() {
@@ -187,6 +238,8 @@ async function carregarCurriculos() {
     if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
     if (!resp.ok) {
       mensagem('erro', 'Falha ao carregar curriculos.');
+      curriculos = [];
+      renderDocumentosExtras();
       return;
     }
     curriculos = await resp.json();
@@ -194,6 +247,8 @@ async function carregarCurriculos() {
   } catch (err) {
     console.error('Erro ao carregar curriculos:', err);
     mensagem('erro', 'Falha ao carregar curriculos.');
+    curriculos = [];
+    renderDocumentosExtras();
   }
 }
 
@@ -297,6 +352,21 @@ async function renderApplications() {
       note.textContent = recruiterNote;
       note.title = recruiterNote;
       info.appendChild(note);
+    }
+    if (candidatura.curriculo?.nome) {
+      const curriculoInfo = document.createElement('p');
+      curriculoInfo.className = 'applications-documents applications-documents--highlight';
+      curriculoInfo.textContent = `Curriculo principal: ${candidatura.curriculo.nome}`;
+      curriculoInfo.title = candidatura.curriculo.nome;
+      info.appendChild(curriculoInfo);
+    }
+    if (Array.isArray(candidatura.documentos) && candidatura.documentos.length) {
+      const docs = document.createElement('p');
+      docs.className = 'applications-documents';
+      const nomesDocs = candidatura.documentos.map((doc) => doc.nome).join(', ');
+      docs.textContent = `Documentos adicionais: ${nomesDocs}`;
+      docs.title = nomesDocs;
+      info.appendChild(docs);
     }
 
     const actions = document.createElement('div');
@@ -499,6 +569,13 @@ async function enviarCandidatura(event) {
     return;
   }
 
+  const curriculoIdNumber = Number(curriculoId);
+  if (!Number.isInteger(curriculoIdNumber)) {
+    mensagem('erro', 'Curriculo principal invalido.');
+    return;
+  }
+  const documentosExtras = getSelectedDocumentosExtras().filter((id) => id !== curriculoIdNumber);
+
   try {
     if (submit) submit.disabled = true;
     const resp = await apiFetch('/candidaturas', {
@@ -506,11 +583,12 @@ async function enviarCandidatura(event) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         vagaId: Number(vagaId),
-        curriculoId: Number(curriculoId),
+        curriculoId: curriculoIdNumber,
         nome,
         email,
         telefone,
-        consentimentoLGPD: consent
+        consentimentoLGPD: consent,
+        documentosIds: documentosExtras
       })
     });
     if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
@@ -608,6 +686,17 @@ async function mostrarDetalhesCandidatura(vagaId) {
     prazo.textContent = `Prazo: ${formatDate(vaga.prazocandidatura)}`;
     applicationModalBody.appendChild(prazo);
   }
+  const documentosSelecionados = [];
+  if (candidaturaInfo?.curriculo?.nome) {
+    documentosSelecionados.push(`Curriculo principal: ${candidaturaInfo.curriculo.nome}`);
+  }
+  (candidaturaInfo?.documentos || []).forEach((doc) => {
+    if (doc?.nome) documentosSelecionados.push(doc.nome);
+  });
+  const documentosDescricao = documentosSelecionados.join('\n');
+  appendModalSection('Documentos anexados', documentosDescricao, {
+    fallbackText: 'Nenhum documento adicional selecionado.'
+  });
   const observacao = candidaturaInfo?.observacao_recrutador;
   appendModalSection('Observações do recrutador', observacao, {
     highlight: true,
@@ -682,6 +771,12 @@ if (applicationsList) {
     const id = item.dataset.id;
     if (!id) return;
     mostrarDetalhesCandidatura(id);
+  });
+}
+
+if (applyCurriculumSelect) {
+  applyCurriculumSelect.addEventListener('change', () => {
+    renderDocumentosExtras();
   });
 }
 

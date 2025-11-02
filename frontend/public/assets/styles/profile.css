@@ -285,6 +285,17 @@ body {
   text-transform: uppercase;
 }
 
+.badge-linked {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(249, 115, 22, 0.12);
+  color: #b45309;
+  font-weight: 700;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
 .action-list {
   display: flex;
   flex-wrap: wrap;

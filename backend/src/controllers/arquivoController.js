@@ -76,17 +76,22 @@ module.exports = {
     try {
       const userId = req.user.id;
       const itens = await arquivoService.listByUser(userId);
-      const payload = itens.map(a => ({
-        id: a.id_arquivo,
-        nome_original: a.nome_original,
-        mime_type: a.mime_type,
-        tamanho_bytes: a.tamanho_bytes,
-        tipo: a.tipo,
-        status: a.status,
-        is_principal: a.is_principal,
-        criadoEm: a.criadoEm,
-        downloadUrl: buildDownloadUrl(req, a.id_arquivo)
-      }));
+      const payload = itens.map((arquivo) => {
+        const plain = arquivo.get({ plain: true });
+        const vinculos = arquivoService.buildVinculosFromPlain(plain);
+        return {
+          id: plain.id_arquivo,
+          nome_original: plain.nome_original,
+          mime_type: plain.mime_type,
+          tamanho_bytes: plain.tamanho_bytes,
+          tipo: plain.tipo,
+          status: plain.status,
+          is_principal: plain.is_principal,
+          criadoEm: plain.criadoEm,
+          downloadUrl: buildDownloadUrl(req, plain.id_arquivo),
+          vinculos
+        };
+      });
       res.json(payload);
     } catch (err) {
       console.error('Erro listagem:', err);
@@ -181,6 +186,12 @@ module.exports = {
       return res.status(204).send();
     } catch (err) {
       console.error('Erro remover:', err);
+      if (err.status === 409 && err.vinculos) {
+        return res.status(409).json({
+          error: err.message || 'Documento vinculado a candidaturas.',
+          vinculos: err.vinculos
+        });
+      }
       res.status(500).json({ error: 'Falha ao excluir arquivo.' });
     }
   }

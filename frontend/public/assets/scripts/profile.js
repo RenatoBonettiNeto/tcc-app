@@ -42,6 +42,23 @@ function formatDate(value) {
   });
 }
 
+function formatVinculosList(vinculos = []) {
+  if (!Array.isArray(vinculos) || !vinculos.length) return '';
+  return vinculos
+    .map((v) => {
+      const titulo = v.vagaTitulo || 'Sem titulo';
+      const vagaId = v.vagaId ? `#${v.vagaId}` : '-';
+      return `${vagaId} - ${titulo}`;
+    })
+    .join(', ');
+}
+
+function buildVinculosAlertMessage(vinculos = []) {
+  const lista = formatVinculosList(vinculos);
+  if (!lista) return '';
+  return `Este documento está vinculado às seguintes vagas: ${lista}. Desista da candidatura correspondente para concluir a exclusão.`;
+}
+
 function updateDocumentCount() {
   const count = document.getElementById('document-count');
   if (count) {
@@ -76,6 +93,14 @@ function renderDocumentList() {
       badge.className = 'badge-principal';
       badge.textContent = 'Principal';
       nameContainer.appendChild(badge);
+    }
+    const vinculosBadgeTitle = formatVinculosList(doc.vinculos);
+    if (vinculosBadgeTitle) {
+      const vincBadge = document.createElement('span');
+      vincBadge.className = 'badge-linked';
+      vincBadge.textContent = 'Vinculado';
+      vincBadge.title = vinculosBadgeTitle;
+      nameContainer.appendChild(vincBadge);
     }
     nameTd.appendChild(nameContainer);
     tr.appendChild(nameTd);
@@ -247,19 +272,28 @@ async function handleSetPrincipal(doc) {
 }
 
 async function handleDelete(doc) {
+  if (Array.isArray(doc.vinculos) && doc.vinculos.length) {
+    const mensagemVinculo = buildVinculosAlertMessage(doc.vinculos);
+    mensagem('alerta', mensagemVinculo);
+    return;
+  }
   const confirmar = window.confirm(`Excluir o arquivo "${doc.nome_original}"? Esta acao nao pode ser desfeita.`);
   if (!confirmar) return;
   try {
     const resp = await apiFetch(`/arquivos/${doc.id}`, { method: 'DELETE' });
     if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
-    if (!resp.ok && resp.status !== 204) {
-      const data = await resp.json().catch(() => ({}));
-      mensagem('erro', data?.error || 'Falha ao excluir arquivo.');
+    if (resp.status === 204) {
+      mensagem('sucesso', 'Arquivo removido.');
+      await carregarDocumentos();
+      await carregarUsuario();
       return;
     }
-    mensagem('sucesso', 'Arquivo removido.');
-    await carregarDocumentos();
-    await carregarUsuario();
+    const data = await resp.json().catch(() => ({}));
+    if (resp.status === 409 && Array.isArray(data?.vinculos) && data.vinculos.length) {
+      mensagem('alerta', buildVinculosAlertMessage(data.vinculos));
+      return;
+    }
+    mensagem('erro', data?.error || 'Falha ao excluir arquivo.');
   } catch (err) {
     console.error('Erro ao remover arquivo:', err);
     mensagem('erro', 'Falha ao excluir arquivo.');

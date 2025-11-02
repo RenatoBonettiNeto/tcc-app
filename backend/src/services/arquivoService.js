@@ -1,5 +1,5 @@
 ﻿const fs = require('fs/promises');
-const { Arquivos, Usuarios, db } = require('../config/database');
+const { Arquivos, Usuarios, Candidaturas, Vaga, db } = require('../config/database');
 const {
   MAX_FILES_PER_USER,
   sanitizeTipo,
@@ -9,6 +9,45 @@ const {
 async function ensureCountLimit(userId) {
   const total = await Arquivos.count({ where: { id_usuario: userId } });
   return total;
+}
+
+const CANDIDATURA_VINCULO_INCLUDE = [
+  {
+    model: Candidaturas,
+    as: 'candidaturasCurriculo',
+    attributes: ['id_candidatura', 'id_vaga'],
+    include: [{ model: Vaga, as: 'vaga', attributes: ['id_vaga', 'titulo'] }]
+  },
+  {
+    model: Candidaturas,
+    as: 'candidaturasAnexo',
+    attributes: ['id_candidatura', 'id_vaga'],
+    include: [{ model: Vaga, as: 'vaga', attributes: ['id_vaga', 'titulo'] }],
+    through: { attributes: [] }
+  }
+];
+
+function buildVinculosFromPlain(plain) {
+  if (!plain) return [];
+  const vinculos = [];
+
+  const add = (cand, tipoVinculo) => {
+    if (!cand) return;
+    const vaga = cand.vaga || {};
+    const vagaId = cand.id_vaga || vaga.id_vaga;
+    if (!vagaId) return;
+    vinculos.push({
+      candidaturaId: cand.id_candidatura,
+      vagaId,
+      vagaTitulo: vaga.titulo || null,
+      tipoVinculo
+    });
+  };
+
+  (plain.candidaturasCurriculo || []).forEach((cand) => add(cand, 'curriculo'));
+  (plain.candidaturasAnexo || []).forEach((cand) => add(cand, 'anexo'));
+
+  return vinculos;
 }
 
 module.exports = {
@@ -36,13 +75,16 @@ module.exports = {
   async listByUser(userId) {
     return Arquivos.findAll({
       where: { id_usuario: userId },
-      order: [['criadoEm', 'DESC']]
+      order: [['criadoEm', 'DESC']],
+      include: CANDIDATURA_VINCULO_INCLUDE,
+      distinct: true
     });
   },
 
-  async getByIdOwned(id_arquivo, userId) {
+  async getByIdOwned(id_arquivo, userId, options = {}) {
     return Arquivos.findOne({
-      where: { id_arquivo, id_usuario: userId }
+      where: { id_arquivo, id_usuario: userId },
+      ...options
     });
   },
 
@@ -66,8 +108,16 @@ module.exports = {
   },
 
   async remove({ id_arquivo, userId }) {
-    const arquivo = await this.getByIdOwned(id_arquivo, userId);
+    const arquivo = await this.getByIdOwned(id_arquivo, userId, { include: CANDIDATURA_VINCULO_INCLUDE });
     if (!arquivo) return null;
+
+    const vinculos = buildVinculosFromPlain(arquivo.get({ plain: true }));
+    if (vinculos.length) {
+      const err = new Error('Documento vinculado a candidaturas.');
+      err.status = 409;
+      err.vinculos = vinculos;
+      throw err;
+    }
 
     await fs.unlink(arquivo.caminho).catch(() => {});
 
@@ -111,5 +161,7 @@ module.exports = {
     });
 
     return this.getByIdOwned(id_arquivo, userId);
-  }
+  },
+
+  buildVinculosFromPlain
 };

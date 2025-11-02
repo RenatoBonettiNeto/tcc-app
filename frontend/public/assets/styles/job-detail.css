@@ -296,6 +296,13 @@ body {
   gap: 8px;
 }
 
+.job-id-info {
+  margin: 0 0 4px;
+  font-size: 0.9rem;
+  color: var(--job-muted);
+  font-weight: 600;
+}
+
 .field-label {
   margin: 0;
   font-weight: 600;
@@ -541,6 +548,12 @@ body {
 .applications-documents--highlight {
   font-weight: 600;
   color: var(--job-text);
+}
+
+.applications-id {
+  font-size: 0.85rem;
+  color: var(--job-muted);
+  font-weight: 600;
 }
 
 .applications-actions {

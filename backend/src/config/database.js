@@ -49,10 +49,12 @@ Usuarios.belongsTo(Arquivos, { foreignKey: 'curriculo_principal_id', as: 'curric
 Candidaturas.belongsTo(Usuarios, { foreignKey: 'id_usuario' });
 Usuarios.hasMany(Candidaturas, { foreignKey: 'id_usuario' });
 
-Candidaturas.belongsTo(Vaga, { foreignKey: 'id_vaga' });
-Vaga.hasMany(Candidaturas, { foreignKey: 'id_vaga' });
+Candidaturas.belongsTo(Vaga, { foreignKey: 'id_vaga', as: 'vaga' });
+Vaga.hasMany(Candidaturas, { foreignKey: 'id_vaga', as: 'candidaturas' });
 
 Candidaturas.belongsTo(Arquivos, { foreignKey: 'id_arquivo_curriculo', as: 'curriculo' });
+
+Arquivos.hasMany(Candidaturas, { foreignKey: 'id_arquivo_curriculo', as: 'candidaturasCurriculo' });
 
 Candidaturas.belongsToMany(Arquivos, {
   through: CandidaturaArquivos,
@@ -63,7 +65,7 @@ Candidaturas.belongsToMany(Arquivos, {
 });
 Arquivos.belongsToMany(Candidaturas, {
   through: CandidaturaArquivos,
-  as: 'candidaturas',
+  as: 'candidaturasAnexo',
   foreignKey: 'id_arquivo',
   otherKey: 'id_candidatura',
   onDelete: 'CASCADE'

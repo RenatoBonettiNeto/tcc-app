@@ -23,8 +23,8 @@ const DOCUMENT_TYPE_CONFIG = {
   },
   comprovante_curso: {
     label: 'Comprovante de curso',
-    allowedExtensions: ['.pdf'],
-    allowedMimeTypes: ['application/pdf']
+    allowedExtensions: ['.pdf', '.png', '.jpg', '.jpeg'],
+    allowedMimeTypes: ['application/pdf', 'image/png', 'image/jpeg']
   },
   portfolio: {
     label: 'Portfolio',
@@ -33,33 +33,33 @@ const DOCUMENT_TYPE_CONFIG = {
   },
   carta_apresentacao: {
     label: 'Carta de apresentacao',
-    allowedExtensions: ['.pdf'],
-    allowedMimeTypes: ['application/pdf']
+    allowedExtensions: ['.pdf', '.png', '.jpg', '.jpeg'],
+    allowedMimeTypes: ['application/pdf', 'image/png', 'image/jpeg']
   },
   comprovante_idioma: {
     label: 'Comprovante de idioma',
-    allowedExtensions: ['.pdf'],
-    allowedMimeTypes: ['application/pdf']
+    allowedExtensions: ['.pdf', '.png', '.jpg', '.jpeg'],
+    allowedMimeTypes: ['application/pdf', 'image/png', 'image/jpeg']
   },
   certificacao_tecnica: {
     label: 'Certificacao tecnica',
-    allowedExtensions: ['.pdf'],
-    allowedMimeTypes: ['application/pdf']
+    allowedExtensions: ['.pdf', '.png', '.jpg', '.jpeg'],
+    allowedMimeTypes: ['application/pdf', 'image/png', 'image/jpeg']
   },
   laudo_pcd: {
     label: 'Laudo PCD',
-    allowedExtensions: ['.pdf'],
-    allowedMimeTypes: ['application/pdf']
+    allowedExtensions: ['.pdf', '.png', '.jpg', '.jpeg'],
+    allowedMimeTypes: ['application/pdf', 'image/png', 'image/jpeg']
   },
   documento_legal: {
     label: 'Documento legal',
-    allowedExtensions: ['.pdf'],
-    allowedMimeTypes: ['application/pdf']
+    allowedExtensions: ['.pdf', '.png', '.jpg', '.jpeg'],
+    allowedMimeTypes: ['application/pdf', 'image/png', 'image/jpeg']
   },
   outro: {
     label: 'Outro',
-    allowedExtensions: ['.pdf'],
-    allowedMimeTypes: ['application/pdf']
+    allowedExtensions: ['.pdf', '.png', '.jpg', '.jpeg'],
+    allowedMimeTypes: ['application/pdf', 'image/png', 'image/jpeg']
   }
 };
 

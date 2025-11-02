@@ -298,7 +298,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   async function loadVagas() {
     if (!elements.tableBody) return;
-    elements.tableBody.innerHTML = '<tr><td colspan="5">Carregando...</td></tr>';
+    elements.tableBody.innerHTML = '<tr><td colspan="6">Carregando...</td></tr>';
     try {
       const res = await apiFetch('/vagas');
       if (await handleAuthError(res, { fallbackMessage: PERMISSION_MESSAGE })) return;
@@ -306,7 +306,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const data = await res.json();
       const vagas = Array.isArray(data?.vagas) ? data.vagas : [];
       if (!vagas.length) {
-        elements.tableBody.innerHTML = '<tr><td colspan="5">Nenhuma vaga encontrada.</td></tr>';
+        elements.tableBody.innerHTML = '<tr><td colspan="6">Nenhuma vaga encontrada.</td></tr>';
         return;
       }
       const rows = vagas.map((vaga) => {
@@ -315,6 +315,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const descricao = truncate(vaga.descricao ?? '', 160);
         return `
           <tr class="vacancy-row" data-id="${vaga.id_vaga ?? ''}">
+            <td data-label="ID">${vaga.id_vaga ?? '-'}</td>
             <td data-label="T\u00edtulo">${vaga.titulo ?? ''}</td>
             <td data-label="Departamento">${departamentoNome}</td>
             <td data-label="Setor">${setorNome || '-'}</td>
@@ -328,7 +329,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       elements.tableBody.innerHTML = rows;
     } catch (error) {
       console.error(error);
-      elements.tableBody.innerHTML = '<tr><td colspan="5">Erro ao carregar vagas.</td></tr>';
+      elements.tableBody.innerHTML = '<tr><td colspan="6">Erro ao carregar vagas.</td></tr>';
       mensagem('erro', 'N\u00e3o foi poss\u00edvel carregar as vagas.');
     }
   }

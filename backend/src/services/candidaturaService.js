@@ -10,8 +10,13 @@ const {
   CandidaturaArquivos,
   db
 } = require('../config/database');
+const { DOCUMENT_TYPE_CONFIG } = require('../constants/documentos');
 
 const STATUS_FLUXO = ['recebido', 'em_triagem', 'entrevista', 'aprovado', 'nao_selecionado'];
+
+const PRINCIPAL_DOCUMENT_TYPES = Object.entries(DOCUMENT_TYPE_CONFIG)
+  .filter(([, cfg]) => cfg.allowPrincipal)
+  .map(([key]) => key);
 
 const DOCUMENTO_ATTRIBUTES = ['id_arquivo', 'nome_original', 'tipo', 'mime_type', 'tamanho_bytes', 'criadoEm'];
 
@@ -48,7 +53,7 @@ const CANDIDATURA_INCLUDE = [
   {
     model: Arquivos,
     as: 'curriculo',
-    attributes: ['id_arquivo', 'nome_original', 'mime_type', 'tamanho_bytes']
+    attributes: ['id_arquivo', 'nome_original', 'mime_type', 'tamanho_bytes', 'tipo']
   },
   {
     model: Arquivos,
@@ -140,12 +145,12 @@ function formatCandidaturaResponse(candidatura) {
   };
 }
 
-async function validarCurriculo({ userId, curriculoId, transaction }) {
+async function validarDocumentoPrincipal({ userId, documentoId, transaction }) {
   const arquivo = await Arquivos.findOne({
     where: {
-      id_arquivo: curriculoId,
+      id_arquivo: documentoId,
       id_usuario: userId,
-      tipo: 'curriculo'
+      tipo: { [Op.in]: PRINCIPAL_DOCUMENT_TYPES }
     },
     transaction
   });
@@ -228,16 +233,20 @@ module.exports = {
         throw err;
       }
 
-      const curriculoId = idArquivoCurriculo || usuario.curriculo_principal_id;
-      if (!curriculoId) {
-        const err = new Error('Curriculo principal nao definido.');
+      const documentoPrincipalId = idArquivoCurriculo || usuario.curriculo_principal_id;
+      if (!documentoPrincipalId) {
+        const err = new Error('Documento principal nao definido.');
         err.status = 400;
         throw err;
       }
 
-      const curriculo = await validarCurriculo({ userId: idUsuario, curriculoId, transaction });
-      if (!curriculo) {
-        const err = new Error('Curriculo informado nao encontrado.');
+      const documentoPrincipal = await validarDocumentoPrincipal({
+        userId: idUsuario,
+        documentoId: documentoPrincipalId,
+        transaction
+      });
+      if (!documentoPrincipal) {
+        const err = new Error('Documento principal informado nao encontrado.');
         err.status = 404;
         throw err;
       }
@@ -262,7 +271,7 @@ module.exports = {
         {
           id_vaga: idVaga,
           id_usuario: idUsuario,
-          id_arquivo_curriculo: curriculo.id_arquivo,
+          id_arquivo_curriculo: documentoPrincipal.id_arquivo,
           nome,
           email,
           telefone,
@@ -278,7 +287,7 @@ module.exports = {
 
       const rawDocumentos = Array.isArray(documentosIds) ? documentosIds : [];
       const documentosFiltrados = [...new Set(rawDocumentos.map((doc) => Number(doc)).filter(Number.isInteger))].filter(
-        (docId) => docId > 0 && docId !== curriculo.id_arquivo
+        (docId) => docId > 0 && docId !== documentoPrincipal.id_arquivo
       );
 
       if (documentosFiltrados.length) {
@@ -328,6 +337,7 @@ module.exports = {
         ? {
             id: plain.curriculo.id_arquivo,
             nome: plain.curriculo.nome_original,
+            tipo: plain.curriculo.tipo,
             mime_type: plain.curriculo.mime_type,
             tamanho_bytes: plain.curriculo.tamanho_bytes
           }

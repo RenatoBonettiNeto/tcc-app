@@ -121,7 +121,7 @@ module.exports = {
         return res.status(404).json({ error: 'Arquivo nao encontrado.' });
       }
       return res.json({
-        mensagem: 'Curriculo marcado como principal.',
+        mensagem: 'Documento marcado como principal.',
         arquivo: {
           id: atualizado.id_arquivo,
           is_principal: atualizado.is_principal

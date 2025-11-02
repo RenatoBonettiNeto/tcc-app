@@ -1,6 +1,7 @@
 ﻿const fs = require('fs/promises');
 const { Arquivos, Usuarios, Candidaturas, Vaga, db } = require('../config/database');
 const {
+  DOCUMENT_TYPE_CONFIG,
   MAX_FILES_PER_USER,
   sanitizeTipo,
   DEFAULT_STATUS
@@ -49,6 +50,10 @@ function buildVinculosFromPlain(plain) {
 
   return vinculos;
 }
+
+const PRINCIPAL_ALLOWED_TYPES = Object.entries(DOCUMENT_TYPE_CONFIG)
+  .filter(([, cfg]) => cfg.allowPrincipal)
+  .map(([key]) => key);
 
 module.exports = {
   async upload({ userId, file, tipo }) {
@@ -137,8 +142,8 @@ module.exports = {
   async setPrincipal({ id_arquivo, userId }) {
     const arquivo = await this.getByIdOwned(id_arquivo, userId);
     if (!arquivo) return null;
-    if (arquivo.tipo !== 'curriculo') {
-      const err = new Error('Somente curriculos podem ser definidos como principal.');
+    if (!PRINCIPAL_ALLOWED_TYPES.includes(arquivo.tipo)) {
+      const err = new Error('Este tipo de documento nao permite marcar como principal.');
       err.status = 400;
       throw err;
     }
@@ -146,7 +151,7 @@ module.exports = {
     await db.transaction(async (transaction) => {
       await Arquivos.update(
         { is_principal: false, atualizadoEm: new Date() },
-        { where: { id_usuario: userId, tipo: 'curriculo' }, transaction }
+        { where: { id_usuario: userId, tipo: arquivo.tipo }, transaction }
       );
 
       await Arquivos.update(
@@ -154,10 +159,12 @@ module.exports = {
         { where: { id_arquivo }, transaction }
       );
 
-      await Usuarios.update(
-        { curriculo_principal_id: id_arquivo, atualizadoEm: new Date() },
-        { where: { id_usuario: userId }, transaction }
-      );
+      if (arquivo.tipo === 'curriculo') {
+        await Usuarios.update(
+          { curriculo_principal_id: id_arquivo, atualizadoEm: new Date() },
+          { where: { id_usuario: userId }, transaction }
+        );
+      }
     });
 
     return this.getByIdOwned(id_arquivo, userId);

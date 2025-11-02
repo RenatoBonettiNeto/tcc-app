@@ -30,6 +30,19 @@ if (applyJobIdElement) {
   applyJobIdElement.hidden = true;
 }
 
+const PRINCIPAL_DOCUMENT_TYPES = new Set(['curriculo', 'certificado', 'diploma', 'comprovante_curso']);
+const PRINCIPAL_DOCUMENT_LABELS = {
+  curriculo: 'Curriculo',
+  certificado: 'Certificado',
+  diploma: 'Diploma ou historico',
+  comprovante_curso: 'Comprovante de curso online'
+};
+
+function formatDocumentoPrincipalNome(doc) {
+  const tipoLabel = PRINCIPAL_DOCUMENT_LABELS[doc?.tipo] || (doc?.tipo ? doc.tipo.replace(/_/g, ' ') : '');
+  return tipoLabel ? `${doc.nome_original} — ${tipoLabel}` : doc.nome_original;
+}
+
 function getVagaId() {
   const params = new URLSearchParams(window.location.search);
   return params.get('id');
@@ -171,17 +184,17 @@ function renderCurriculos() {
   if (!select || !submit) return;
   select.innerHTML = '';
 
-  const curriculosDisponiveis = curriculos.filter(item => item.tipo === 'curriculo');
-  if (!curriculosDisponiveis.length) {
+  const documentosPrincipais = curriculos.filter((item) => PRINCIPAL_DOCUMENT_TYPES.has(item.tipo));
+  if (!documentosPrincipais.length) {
     const option = document.createElement('option');
     option.value = '';
-    option.textContent = 'Nenhum curriculo encontrado';
+    option.textContent = 'Nenhum documento elegivel encontrado';
     select.appendChild(option);
     select.disabled = true;
     submit.disabled = true;
     if (feedback) {
       feedback.hidden = false;
-      feedback.textContent = 'Curriculo principal nao definido. Acesse Meus Documentos para enviar e marcar um curriculo.';
+      feedback.textContent = 'Documento principal indisponivel. Acesse Meus Documentos para enviar e marcar um documento principal.';
     }
     renderDocumentosExtras();
     return;
@@ -189,16 +202,19 @@ function renderCurriculos() {
 
   select.disabled = false;
   submit.disabled = false;
-  curriculosDisponiveis.forEach(doc => {
+  documentosPrincipais.forEach((doc) => {
     const option = document.createElement('option');
     option.value = doc.id;
-    option.textContent = doc.is_principal ? `${doc.nome_original} (Principal)` : doc.nome_original;
+    const principalTag = doc.is_principal ? ' (Principal)' : '';
+    option.textContent = `${formatDocumentoPrincipalNome(doc)}${principalTag}`;
     select.appendChild(option);
   });
 
-  const principal = curriculosDisponiveis.find(doc => doc.is_principal);
+  const principal = documentosPrincipais.find((doc) => doc.is_principal);
   if (principal) {
     select.value = principal.id;
+  } else if (documentosPrincipais.length) {
+    select.value = documentosPrincipais[0].id;
   }
 
   if (feedback) {
@@ -240,8 +256,9 @@ function renderDocumentosExtras() {
       input.checked = true;
     }
     const span = document.createElement('span');
-    span.textContent = doc.nome_original;
-    span.title = doc.nome_original;
+    const labelText = formatDocumentoPrincipalNome(doc);
+    span.textContent = labelText;
+    span.title = labelText;
     label.appendChild(input);
     label.appendChild(span);
     applyDocumentsList.appendChild(label);
@@ -253,7 +270,7 @@ async function carregarCurriculos() {
     const resp = await apiFetch('/arquivos/me');
     if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
     if (!resp.ok) {
-      mensagem('erro', 'Falha ao carregar curriculos.');
+      mensagem('erro', 'Falha ao carregar documentos.');
       curriculos = [];
       renderDocumentosExtras();
       return;
@@ -261,8 +278,8 @@ async function carregarCurriculos() {
     curriculos = await resp.json();
     renderCurriculos();
   } catch (err) {
-    console.error('Erro ao carregar curriculos:', err);
-    mensagem('erro', 'Falha ao carregar curriculos.');
+    console.error('Erro ao carregar documentos:', err);
+    mensagem('erro', 'Falha ao carregar documentos.');
     curriculos = [];
     renderDocumentosExtras();
   }
@@ -374,18 +391,27 @@ async function renderApplications() {
       info.appendChild(note);
     }
     if (candidatura.curriculo?.nome) {
-      const curriculoInfo = document.createElement('p');
-      curriculoInfo.className = 'applications-documents applications-documents--highlight';
-      curriculoInfo.textContent = `Curriculo principal: ${candidatura.curriculo.nome}`;
-      curriculoInfo.title = candidatura.curriculo.nome;
-      info.appendChild(curriculoInfo);
+      const tipoLabel = PRINCIPAL_DOCUMENT_LABELS[candidatura.curriculo.tipo] || candidatura.curriculo.tipo || '';
+      const principalLabel = tipoLabel ? `${candidatura.curriculo.nome} (${tipoLabel})` : candidatura.curriculo.nome;
+      const principalInfo = document.createElement('p');
+      principalInfo.className = 'applications-documents applications-documents--highlight';
+      principalInfo.textContent = `Documento principal: ${principalLabel}`;
+      principalInfo.title = principalLabel;
+      info.appendChild(principalInfo);
     }
     if (Array.isArray(candidatura.documentos) && candidatura.documentos.length) {
       const docs = document.createElement('p');
       docs.className = 'applications-documents';
-      const nomesDocs = candidatura.documentos.map((doc) => doc.nome).join(', ');
-      docs.textContent = `Documentos adicionais: ${nomesDocs}`;
-      docs.title = nomesDocs;
+      const nomesDocs = candidatura.documentos
+        .map((doc) => {
+          if (!doc?.nome) return null;
+          const docTipo = PRINCIPAL_DOCUMENT_LABELS[doc.tipo] || doc.tipo || '';
+          return docTipo ? `${doc.nome} (${docTipo})` : doc.nome;
+        })
+        .filter(Boolean)
+        .join(', ');
+      docs.textContent = nomesDocs ? `Documentos adicionais: ${nomesDocs}` : 'Documentos adicionais: -';
+      docs.title = nomesDocs || '-';
       info.appendChild(docs);
     }
 
@@ -586,7 +612,7 @@ async function enviarCandidatura(event) {
     return;
   }
   if (!curriculoId) {
-    mensagem('alerta', 'Curriculo principal obrigatorio para candidatar-se.');
+    mensagem('alerta', 'Documento principal obrigatorio para candidatar-se.');
     return;
   }
   if (!consent) {
@@ -596,7 +622,7 @@ async function enviarCandidatura(event) {
 
   const curriculoIdNumber = Number(curriculoId);
   if (!Number.isInteger(curriculoIdNumber)) {
-    mensagem('erro', 'Curriculo principal invalido.');
+    mensagem('erro', 'Documento principal invalido.');
     return;
   }
   const documentosExtras = getSelectedDocumentosExtras().filter((id) => id !== curriculoIdNumber);
@@ -714,10 +740,17 @@ async function mostrarDetalhesCandidatura(vagaId) {
   }
   const documentosSelecionados = [];
   if (candidaturaInfo?.curriculo?.nome) {
-    documentosSelecionados.push(`Curriculo principal: ${candidaturaInfo.curriculo.nome}`);
+    const principalTipoLabel = PRINCIPAL_DOCUMENT_LABELS[candidaturaInfo.curriculo.tipo] || candidaturaInfo.curriculo.tipo || '';
+    const principalDescricao = principalTipoLabel
+      ? `${candidaturaInfo.curriculo.nome} (${principalTipoLabel})`
+      : candidaturaInfo.curriculo.nome;
+    documentosSelecionados.push(`Documento principal: ${principalDescricao}`);
   }
   (candidaturaInfo?.documentos || []).forEach((doc) => {
-    if (doc?.nome) documentosSelecionados.push(doc.nome);
+    if (!doc?.nome) return;
+    const docTipo = PRINCIPAL_DOCUMENT_LABELS[doc.tipo] || doc.tipo || '';
+    const descricao = docTipo ? `${doc.nome} (${docTipo})` : doc.nome;
+    documentosSelecionados.push(descricao);
   });
   const documentosDescricao = documentosSelecionados.join('\n');
   appendModalSection('Documentos anexados', documentosDescricao, {

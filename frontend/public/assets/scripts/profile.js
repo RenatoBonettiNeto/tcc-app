@@ -6,8 +6,8 @@ const VIEWABLE_MIME = new Set(['application/pdf', 'image/png', 'image/jpeg']);
 const TIPO_LABEL = {
   curriculo: 'Curriculo',
   certificado: 'Certificado',
-  diploma: 'Diploma',
-  comprovante_curso: 'Comprovante de curso',
+  diploma: 'Diploma ou historico',
+  comprovante_curso: 'Comprovante de curso online',
   portfolio: 'Portfolio',
   carta_apresentacao: 'Carta de apresentacao',
   comprovante_idioma: 'Comprovante de idioma',
@@ -16,6 +16,8 @@ const TIPO_LABEL = {
   documento_legal: 'Documento legal',
   outro: 'Outro'
 };
+
+const PRINCIPAL_ALLOWED_TYPES = new Set(['curriculo', 'certificado', 'diploma', 'comprovante_curso']);
 
 const PERMISSION_MESSAGE = 'Você não tem permissão para acessar este recurso.';
 
@@ -56,7 +58,7 @@ function formatVinculosList(vinculos = []) {
 function buildVinculosAlertMessage(vinculos = []) {
   const lista = formatVinculosList(vinculos);
   if (!lista) return '';
-  return `Este documento está vinculado às seguintes vagas: ${lista}. Desista da candidatura correspondente para concluir a exclusão.`;
+  return `Este documento esta vinculado as seguintes vagas: ${lista}. Desista da candidatura correspondente para concluir a exclusao.`;
 }
 
 function updateDocumentCount() {
@@ -158,7 +160,7 @@ function renderDocumentList() {
     renameBtn.addEventListener('click', () => handleRename(doc));
     actionList.appendChild(renameBtn);
 
-    if (doc.tipo === 'curriculo' && !doc.is_principal) {
+    if (PRINCIPAL_ALLOWED_TYPES.has(doc.tipo) && !doc.is_principal) {
       const principalBtn = document.createElement('button');
       principalBtn.className = 'action-button';
       principalBtn.type = 'button';
@@ -263,7 +265,7 @@ async function handleSetPrincipal(doc) {
       mensagem('erro', data?.error || 'Nao foi possivel definir como principal.');
       return;
     }
-    mensagem('sucesso', 'Curriculo marcado como principal.');
+    mensagem('sucesso', 'Documento marcado como principal.');
     await Promise.all([carregarDocumentos(), carregarUsuario()]);
   } catch (err) {
     console.error('Erro ao definir principal:', err);

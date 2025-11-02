@@ -14,17 +14,20 @@ const DOCUMENT_TYPE_CONFIG = {
   certificado: {
     label: 'Certificado',
     allowedExtensions: ['.pdf', '.png', '.jpg', '.jpeg'],
-    allowedMimeTypes: ['application/pdf', 'image/png', 'image/jpeg']
+    allowedMimeTypes: ['application/pdf', 'image/png', 'image/jpeg'],
+    allowPrincipal: true
   },
   diploma: {
     label: 'Diploma',
     allowedExtensions: ['.pdf', '.png', '.jpg', '.jpeg'],
-    allowedMimeTypes: ['application/pdf', 'image/png', 'image/jpeg']
+    allowedMimeTypes: ['application/pdf', 'image/png', 'image/jpeg'],
+    allowPrincipal: true
   },
   comprovante_curso: {
     label: 'Comprovante de curso',
     allowedExtensions: ['.pdf', '.png', '.jpg', '.jpeg'],
-    allowedMimeTypes: ['application/pdf', 'image/png', 'image/jpeg']
+    allowedMimeTypes: ['application/pdf', 'image/png', 'image/jpeg'],
+    allowPrincipal: true
   },
   portfolio: {
     label: 'Portfolio',

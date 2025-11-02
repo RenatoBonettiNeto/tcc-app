@@ -7,8 +7,18 @@
         <link rel="stylesheet" href="../assets/styles/homepage.css">
         <link rel="stylesheet" href="../assets/styles/header.css" />
     </head>
-    <body>
+<body>
         <div id="mensagem"></div>
+
+        <main class="homepage" aria-labelledby="dashboard-title">
+            <section class="dashboard-section">
+                <header class="dashboard-header">
+                    <h1 id="dashboard-title">Resumo</h1>
+                    <p id="dashboard-subtitle"></p>
+                </header>
+                <div id="dashboard-grid" class="dashboard-grid" aria-live="polite"></div>
+            </section>
+        </main>
 
         <script type="module" src="../assets/scripts/homepage.js"></script>
         <script type="module" src="../assets/scripts/header.js"></script>

@@ -1,8 +1,10 @@
 const { Op } = require('sequelize');
 const {
   Vaga,
+  Candidaturas,
   Departamentos,
   Cargos,
+  Funcionarios,
   db
 } = require('../config/database');
 
@@ -13,6 +15,7 @@ const BASE_ATTRIBUTES = [
   'departamento',
   'departamento_id',
   'setor_id',
+  'funcionario_selecionado_id',
   'requisitos',
   'diferenciais',
   'local',
@@ -36,6 +39,20 @@ const INCLUDE_RELATIONS = [
     model: Cargos,
     as: 'setorRef',
     attributes: ['id_cargo', 'nome', 'status', 'departamento_id']
+  },
+  {
+    model: Funcionarios,
+    as: 'funcionarioSelecionado',
+    attributes: [
+      'id_funcionario',
+      'nome_completo',
+      'matricula',
+      'email_corporativo',
+      'telefone',
+      'status',
+      'departamento_id',
+      'cargo_id'
+    ]
   }
 ];
 
@@ -93,9 +110,10 @@ async function getSetorAtivo(id, departamentoId, transaction) {
 }
 
 module.exports = {
-  async listAtivas() {
+  async list({ includeClosed = false } = {}) {
+    const where = includeClosed ? {} : { situacao: true };
     const registros = await Vaga.findAll({
-      where: { situacao: true },
+      where,
       order: [['criadoEm', 'DESC']],
       attributes: BASE_ATTRIBUTES,
       include: INCLUDE_RELATIONS
@@ -237,5 +255,40 @@ module.exports = {
     }
     await registro.destroy();
     return true;
+  },
+
+  async reopen(id) {
+    return db.transaction(async (transaction) => {
+      const registro = await Vaga.findByPk(id, { transaction });
+      if (!registro) {
+        const err = new Error('Vaga n�o encontrada.');
+        err.status = 404;
+        throw err;
+      }
+
+      await registro.update(
+        {
+          situacao: true,
+          funcionario_selecionado_id: null
+        },
+        { transaction }
+      );
+
+      await Candidaturas.update(
+        {
+          status: 'em_triagem',
+          aceite_proposta: false,
+          aceite_data: null,
+          atualizadoEm: new Date()
+        },
+        {
+          where: { id_vaga: id, status: 'aprovado' },
+          transaction
+        }
+      );
+
+      await registro.reload({ transaction, attributes: BASE_ATTRIBUTES, include: INCLUDE_RELATIONS });
+      return toPlain(registro);
+    });
   }
 };

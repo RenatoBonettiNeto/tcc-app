@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   --job-bg: #f5f7fb;
   --job-border: #d9dfe8;
   --job-text: #1f2937;
@@ -439,6 +439,16 @@ body {
   gap: 4px;
 }
 
+.applications-note {
+  margin-top: 4px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--job-primary);
+  background: var(--job-primary-soft);
+  color: var(--job-text);
+  font-size: 0.85rem;
+  border-radius: 6px;
+}
+
 .applications-actions {
   display: flex;
   flex-direction: column;
@@ -458,7 +468,7 @@ body {
   color: var(--job-primary);
 }
 
-.applications-status[data-status="Em análise"],
+.applications-status[data-status="Em an�lise"],
 .applications-status[data-status="Em analise"] {
   background: rgba(249, 115, 22, 0.12);
   color: var(--job-warning);

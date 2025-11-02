@@ -1,12 +1,21 @@
 import { mensagem, handleAuthError } from "./padrao.js";
 import { apiFetch } from "./api/apiFetch.js";
+import { API_BASE_URL } from "./api/apiConfig.js";
 
 const PERMISSION_MESSAGE = 'Voc\u00ea n\u00e3o tem permiss\u00e3o para acessar este recurso.';
 
 document.addEventListener('DOMContentLoaded', async () => {
   const state = {
     departamentos: [],
-    setores: []
+    setores: [],
+    currentVagaId: null,
+    currentVagaDetails: null,
+    viewTab: 'details',
+    applicants: {
+      items: [],
+      loading: false,
+      lastLoadedVagaId: null
+    }
   };
 
   const elements = {
@@ -20,6 +29,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     closeEditModalBtn: document.getElementById('close-vacancy-edit-modal'),
     viewModal: document.getElementById('vacancy-view-modal'),
     closeViewModalBtn: document.getElementById('close-vacancy-view-modal'),
+    viewTabs: document.querySelectorAll('.vacancy-view-tab'),
+    viewPanels: document.querySelectorAll('.vacancy-tab-panel'),
+    applicantsPanel: document.getElementById('vacancy-view-applicants'),
+    applicantsList: document.getElementById('applicants-list'),
+    applicantsLoader: document.getElementById('applicants-loader'),
+    applicantsEmpty: document.getElementById('applicants-empty'),
+    applicantsSummary: document.getElementById('applicants-summary'),
+    reopenVacancyBtn: document.getElementById('btn-reopen-vacancy'),
     formDeptSelect: document.getElementById('departamento'),
     formSetorSelect: document.getElementById('setor'),
     editDeptSelect: document.getElementById('edit-departamento'),
@@ -35,6 +52,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!modal) return;
     modal.classList.add('open');
     document.body.classList.add('modal-open');
+    if (modal === elements.viewModal) {
+      setViewTab('details');
+    }
   };
 
   const hideModal = (modal) => {
@@ -110,6 +130,90 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderDepartamentoSelect(elements.formDeptSelect, 'Selecione um departamento');
     renderSetorSelect(elements.formSetorSelect, '', '');
   };
+
+  const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  });
+
+  function formatDateTime(value) {
+    if (!value) return '-';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '-';
+    return `${dateFormatter.format(date)} às ${date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+  }
+
+  function formatStatusLabel(status = '') {
+    const normalized = String(status).toLowerCase();
+    if (normalized.includes('aprov')) return 'Aprovado';
+    if (normalized.includes('triagem')) return 'Em triagem';
+    if (normalized.includes('entrevista')) return 'Entrevista';
+    if (normalized.includes('nao') || normalized.includes('desconsider')) return 'Não selecionado';
+    return 'Recebido';
+  }
+
+  function getApplicantDocuments(item) {
+    const docs = [];
+    const seen = new Set();
+    if (item.curriculo?.id) {
+      docs.push({
+        ...item.curriculo,
+        label: 'Currículo principal'
+      });
+      seen.add(item.curriculo.id);
+    }
+    if (Array.isArray(item.documentos)) {
+      item.documentos.forEach((doc) => {
+        if (!doc?.id || seen.has(doc.id)) return;
+        docs.push(doc);
+        seen.add(doc.id);
+      });
+    }
+    return docs;
+  }
+
+  function resetApplicantsState() {
+    state.applicants.items = [];
+    state.applicants.loading = false;
+    state.applicants.lastLoadedVagaId = null;
+    if (elements.applicantsList) elements.applicantsList.innerHTML = '';
+    if (elements.applicantsEmpty) elements.applicantsEmpty.setAttribute('hidden', '');
+    if (elements.applicantsLoader) elements.applicantsLoader.setAttribute('hidden', '');
+    if (elements.applicantsSummary) elements.applicantsSummary.textContent = 'Selecione a aba para visualizar os candidatos.';
+  }
+
+  function updateReopenButtonVisibility() {
+    if (!elements.reopenVacancyBtn) return;
+    const isClosed = state.currentVagaDetails?.situacao === false;
+    elements.reopenVacancyBtn.hidden = !isClosed;
+    elements.reopenVacancyBtn.disabled = false;
+  }
+
+  function setViewTab(tab) {
+    state.viewTab = tab;
+    if (elements.viewTabs?.length) {
+      elements.viewTabs.forEach((button) => {
+        const isActive = button.dataset.viewTab === tab;
+        button.classList.toggle('is-active', isActive);
+        button.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      });
+    }
+    if (elements.viewPanels?.length) {
+      elements.viewPanels.forEach((panel) => {
+        const isActive = panel.dataset.viewPanel === tab;
+        panel.classList.toggle('is-active', isActive);
+        if (isActive) {
+          panel.removeAttribute('hidden');
+        } else {
+          panel.setAttribute('hidden', '');
+        }
+      });
+    }
+    if (tab === 'applicants' && state.currentVagaId) {
+      loadApplicants(state.currentVagaId);
+    }
+  }
 
   async function loadDepartamentos() {
     try {
@@ -229,7 +333,277 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  async function fetchVaga(id) {
+    function renderApplicants() {
+    if (!elements.applicantsList) return;
+    if (state.currentVagaId !== state.applicants.lastLoadedVagaId) return;
+    const items = state.applicants.items || [];
+    if (elements.applicantsLoader) elements.applicantsLoader.setAttribute('hidden', '');
+    if (!items.length) {
+      elements.applicantsList.innerHTML = '';
+      if (elements.applicantsEmpty) elements.applicantsEmpty.removeAttribute('hidden');
+      if (elements.applicantsSummary) elements.applicantsSummary.textContent = 'Nenhum funcionário se candidatou ainda.';
+      return;
+    }
+    if (elements.applicantsEmpty) elements.applicantsEmpty.setAttribute('hidden', '');
+    const aprovados = items.filter((item) => String(item.status).toLowerCase().includes('aprov')).length;
+    if (elements.applicantsSummary) {
+      const totalLabel = items.length + ' candidatura' + (items.length !== 1 ? 's' : '');
+      const parts = [totalLabel];
+      if (aprovados > 0) {
+        parts.push(aprovados + ' aprovada' + (aprovados !== 1 ? 's' : ''));
+      }
+      elements.applicantsSummary.textContent = parts.join(' • ');
+    }
+    elements.applicantsList.innerHTML = items.map(createApplicantCard).join('');
+  }
+
+  function createApplicantCard(item) {
+    const funcionario = item.funcionario || {};
+    const nome = funcionario.nome || item.nome || 'Funcionário';
+    const matriculaInfo = funcionario.matricula ? `Matrícula ${funcionario.matricula}` : '';
+    const departamento = funcionario.departamento?.nome || '—';
+    const cargo = funcionario.cargo?.nome || '—';
+    const email = funcionario.email || item.email || '—';
+    const telefone = funcionario.telefone || item.telefone || '—';
+    const aplicadoEm = formatDateTime(item.criadoEm);
+    const statusLabel = formatStatusLabel(item.status);
+    const docs = getApplicantDocuments(item);
+    const aceiteInfo = item.aceite_proposta && item.aceite_data
+      ? `Confirmado em ${formatDateTime(item.aceite_data)}`
+      : 'Aguardando confirmação';
+    const isAprovado = String(item.status).toLowerCase().includes('aprov');
+    const isReprovado = String(item.status).toLowerCase().includes('nao') || String(item.status).toLowerCase().includes('desconsider');
+
+    const infoBlocks = [
+      { label: 'Departamento', value: departamento },
+      { label: 'Cargo', value: cargo },
+      { label: 'E-mail', value: email },
+      { label: 'Telefone', value: telefone },
+      { label: 'Candidatou-se em', value: aplicadoEm }
+    ];
+
+    const infoMarkup = infoBlocks.map((block) => (
+      `<div>
+        <span>${block.label}</span>
+        <strong>${block.value || '—'}</strong>
+      </div>`
+    )).join('');
+
+    const docsMarkup = docs.length
+      ? `<ul class="applicant-docs-list">
+          ${docs.map((doc) => {
+            const label = doc.label || doc.nome || 'Documento';
+            const href = doc.downloadPath ? `${API_BASE_URL}${doc.downloadPath}` : null;
+            return `<li>
+              <span>${label}</span>
+              ${href ? `<a href="${href}" target="_blank" rel="noopener">Baixar</a>` : ''}
+            </li>`;
+          }).join('')}
+        </ul>`
+      : '<p class="applicant-meta">Nenhum documento disponível.</p>';
+
+    return `
+      <article class="applicant-card" data-candidatura="${item.id}">
+        <header class="applicant-card-header">
+          <div>
+            <h4 class="applicant-name">${nome}</h4>
+            ${matriculaInfo ? `<span class="applicant-meta">${matriculaInfo}</span>` : ''}
+          </div>
+          <span class="applicant-status" data-status="${item.status || ''}">${statusLabel}</span>
+        </header>
+        <div class="applicant-details">
+          <div class="applicant-info">
+            ${infoMarkup}
+          </div>
+          <div class="applicant-docs">
+            <h5>Documentos anexados</h5>
+            ${docsMarkup}
+          </div>
+        </div>
+        <div class="applicant-note">
+          <label for="applicant-note-${item.id}">Observações para o funcionário</label>
+          <textarea id="applicant-note-${item.id}" data-candidatura="${item.id}" placeholder="Compartilhe feedbacks, próximos passos ou orientações.">${item.observacao_recrutador ?? ''}</textarea>
+          <button type="button" class="applicant-action-btn outline" data-action="save-note" data-id="${item.id}">Salvar observações</button>
+        </div>
+        <div class="applicant-actions">
+          <div class="applicant-actions-row">
+            <label class="applicant-switch">
+              <input type="checkbox" data-action="toggle-aceite" data-id="${item.id}" ${item.aceite_proposta ? 'checked' : ''}>
+              Funcionário alinhado com a proposta
+            </label>
+            <span class="applicant-meta">${aceiteInfo}</span>
+          </div>
+          <div class="applicant-buttons">
+            <button type="button" class="applicant-action-btn danger" data-action="reject" data-id="${item.id}" ${isReprovado ? 'disabled' : ''}>${isReprovado ? 'Desconsiderado' : 'Desconsiderar'}</button>
+            <button type="button" class="applicant-action-btn primary" data-action="accept" data-id="${item.id}" ${isAprovado ? 'disabled' : ''}>${isAprovado ? 'Selecionado' : 'Aceitar funcionário'}</button>
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  async function loadApplicants(vagaId) {
+    if (!elements.applicantsList || !vagaId) return;
+    state.applicants.loading = true;
+    state.applicants.lastLoadedVagaId = vagaId;
+    if (elements.applicantsLoader) elements.applicantsLoader.removeAttribute('hidden');
+    if (elements.applicantsEmpty) elements.applicantsEmpty.setAttribute('hidden', '');
+    try {
+      const res = await apiFetch(`/vagas/${vagaId}/candidaturas`);
+      if (await handleAuthError(res, { fallbackMessage: PERMISSION_MESSAGE })) return;
+      if (!res.ok) throw new Error('Falha ao carregar candidatos.');
+      const data = await res.json();
+      if (state.currentVagaId !== vagaId) return;
+      state.currentVagaDetails = data?.vaga ?? state.currentVagaDetails;
+      state.applicants.items = Array.isArray(data?.candidaturas) ? data.candidaturas : [];
+      updateReopenButtonVisibility();
+      renderApplicants();
+    } catch (error) {
+      console.error(error);
+      if (elements.applicantsLoader) elements.applicantsLoader.setAttribute('hidden', '');
+      if (elements.applicantsEmpty) {
+        elements.applicantsEmpty.textContent = 'Erro ao carregar candidatos.';
+        elements.applicantsEmpty.removeAttribute('hidden');
+      }
+      mensagem('erro', 'Não foi possível carregar os candidatos da vaga.');
+    } finally {
+      state.applicants.loading = false;
+    }
+  }
+  function renderApplicants() {
+    if (!elements.applicantsList) return;
+    if (state.currentVagaId !== state.applicants.lastLoadedVagaId) return;
+    const items = state.applicants.items || [];
+    if (elements.applicantsLoader) elements.applicantsLoader.setAttribute('hidden', '');
+    if (!items.length) {
+      elements.applicantsList.innerHTML = '';
+      if (elements.applicantsEmpty) elements.applicantsEmpty.removeAttribute('hidden');
+      if (elements.applicantsSummary) elements.applicantsSummary.textContent = 'Nenhum funcionário se candidatou ainda.';
+      return;
+    }
+    if (elements.applicantsEmpty) elements.applicantsEmpty.setAttribute('hidden', '');
+    const aprovados = items.filter((item) => String(item.status).toLowerCase().includes('aprov')).length;
+    if (elements.applicantsSummary) {
+      const totalLabel = `${items.length} candidatura${items.length > 1 ? 's' : ''}`;
+      const parts = [totalLabel];
+      if (aprovados > 0) parts.push(`${aprovados} aprovada${aprovados > 1 ? 's' : ''}`);
+      elements.applicantsSummary.textContent = parts.join(' • ');
+    }
+    elements.applicantsList.innerHTML = items.map(createApplicantCard).join('');
+  }
+
+  function createApplicantCard(item) {
+    const funcionario = item.funcionario || {};
+    const nome = funcionario.nome || item.nome || 'Funcionário';
+    const matriculaInfo = funcionario.matricula ? `Matrícula ${funcionario.matricula}` : '';
+    const departamento = funcionario.departamento?.nome || '—';
+    const cargo = funcionario.cargo?.nome || '—';
+    const email = funcionario.email || item.email || '—';
+    const telefone = funcionario.telefone || item.telefone || '—';
+    const aplicadoEm = formatDateTime(item.criadoEm);
+    const statusLabel = formatStatusLabel(item.status);
+    const docs = getApplicantDocuments(item);
+    const aceiteInfo = item.aceite_proposta && item.aceite_data ? `Confirmado em ${formatDateTime(item.aceite_data)}` : 'Aguardando confirmação';
+    const isAprovado = String(item.status).toLowerCase().includes('aprov');
+    const isReprovado = String(item.status).toLowerCase().includes('nao') || String(item.status).toLowerCase().includes('desconsider');
+
+    const infoBlocks = [
+      { label: 'Departamento', value: departamento },
+      { label: 'Cargo', value: cargo },
+      { label: 'E-mail', value: email },
+      { label: 'Telefone', value: telefone },
+      { label: 'Candidatou-se em', value: aplicadoEm }
+    ];
+
+    const infoMarkup = infoBlocks.map((block) => (
+      `<div>
+        <span>${block.label}</span>
+        <strong>${block.value || '—'}</strong>
+      </div>`
+    )).join('');
+
+    const docsMarkup = docs.length
+      ? `<ul class="applicant-docs-list">
+          ${docs.map((doc) => {
+            const label = doc.label || doc.nome || 'Documento';
+            const href = doc.downloadPath ? `${API_BASE_URL}${doc.downloadPath}` : null;
+            return `<li>
+              <span>${label}</span>
+              ${href ? `<a href="${href}" target="_blank" rel="noopener">Baixar</a>` : ''}
+            </li>`;
+          }).join('')}
+        </ul>`
+      : '<p class="applicant-meta">Nenhum documento disponível.</p>';
+
+    return `
+      <article class="applicant-card" data-candidatura="${item.id}">
+        <header class="applicant-card-header">
+          <div>
+            <h4 class="applicant-name">${nome}</h4>
+            ${matriculaInfo ? `<span class="applicant-meta">${matriculaInfo}</span>` : ''}
+          </div>
+          <span class="applicant-status" data-status="${item.status || ''}">${statusLabel}</span>
+        </header>
+        <div class="applicant-details">
+          <div class="applicant-info">
+            ${infoMarkup}
+          </div>
+          <div class="applicant-docs">
+            <h5>Documentos anexados</h5>
+            ${docsMarkup}
+          </div>
+        </div>
+        <div class="applicant-note">
+          <label for="applicant-note-${item.id}">Observações para o funcionário</label>
+          <textarea id="applicant-note-${item.id}" data-candidatura="${item.id}" placeholder="Compartilhe feedbacks, próximos passos ou orientações.">${item.observacao_recrutador ?? ''}</textarea>
+          <button type="button" class="applicant-action-btn outline" data-action="save-note" data-id="${item.id}">Salvar observações</button>
+        </div>
+        <div class="applicant-actions">
+          <div class="applicant-actions-row">
+            <label class="applicant-switch">
+              <input type="checkbox" data-action="toggle-aceite" data-id="${item.id}" ${item.aceite_proposta ? 'checked' : ''}>
+              Funcionário alinhado com a proposta
+            </label>
+            <span class="applicant-meta">${aceiteInfo}</span>
+          </div>
+          <div class="applicant-buttons">
+            <button type="button" class="applicant-action-btn danger" data-action="reject" data-id="${item.id}" ${isReprovado ? 'disabled' : ''}>${isReprovado ? 'Desconsiderado' : 'Desconsiderar'}</button>
+            <button type="button" class="applicant-action-btn primary" data-action="accept" data-id="${item.id}" ${isAprovado ? 'disabled' : ''}>${isAprovado ? 'Selecionado' : 'Aceitar funcionário'}</button>
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  async function loadApplicants(vagaId) {
+    if (!elements.applicantsList || !vagaId) return;
+    state.applicants.loading = true;
+    state.applicants.lastLoadedVagaId = vagaId;
+    if (elements.applicantsLoader) elements.applicantsLoader.removeAttribute('hidden');
+    if (elements.applicantsEmpty) elements.applicantsEmpty.setAttribute('hidden', '');
+    try {
+      const res = await apiFetch(`/vagas/${vagaId}/candidaturas`);
+      if (await handleAuthError(res, { fallbackMessage: PERMISSION_MESSAGE })) return;
+      if (!res.ok) throw new Error('Falha ao carregar candidatos.');
+      const data = await res.json();
+      if (state.currentVagaId !== vagaId) return;
+      state.currentVagaDetails = data?.vaga ?? state.currentVagaDetails;
+      state.applicants.items = Array.isArray(data?.candidaturas) ? data.candidaturas : [];
+      updateReopenButtonVisibility();
+      renderApplicants();
+    } catch (error) {
+      console.error(error);
+      if (elements.applicantsLoader) elements.applicantsLoader.setAttribute('hidden', '');
+      if (elements.applicantsEmpty) {
+        elements.applicantsEmpty.textContent = 'Erro ao carregar candidatos.';
+        elements.applicantsEmpty.removeAttribute('hidden');
+      }
+      mensagem('erro', 'Não foi possível carregar os candidatos da vaga.');
+    } finally {
+      state.applicants.loading = false;
+    }
+  }
+async function fetchVaga(id) {
     const res = await apiFetch(`/vagas/${id}`);
     if (await handleAuthError(res, { fallbackMessage: PERMISSION_MESSAGE })) {
       throw new Error('Sem permiss\u00e3o');
@@ -245,6 +619,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function fillView(vaga) {
+    resetApplicantsState();
+    state.currentVagaId = vaga.id_vaga ?? null;
+    state.currentVagaDetails = vaga;
     setFieldValue('view-titulo', vaga.titulo);
     const departamentoNome = vaga?.departamentoRef?.nome ?? vaga.departamento ?? '';
     const setorNome = vaga?.setorRef?.nome ?? '';
@@ -264,7 +641,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     setFieldValue('view-gestorresponsavel', vaga.gestorresponsavel);
     setFieldValue('view-tags', Array.isArray(vaga.tags) ? vaga.tags.join(', ') : '');
-    setFieldValue('view-situacao', vaga.situacao ? 'Ativa' : 'Inativa');
+    const situacaoLabel = vaga.situacao ? 'Aberta' : 'Concluída';
+    setFieldValue('view-situacao', situacaoLabel);
+    updateReopenButtonVisibility();
+    loadApplicants(vaga.id_vaga);
   }
 
   function fillEdit(vaga) {
@@ -301,6 +681,116 @@ document.addEventListener('DOMContentLoaded', async () => {
       renderSetorSelect(elements.editSetorSelect, departamentoId, String(vaga.setor_id ?? vaga.setorRef?.id_cargo ?? ''));
     }
   }
+
+  async function saveApplicantObservation(id) {
+    if (!state.currentVagaId || !id) return;
+    const textarea = document.querySelector(`textarea[data-candidatura="${id}"]`);
+    const button = document.querySelector(`button[data-action="save-note"][data-id="${id}"]`);
+    const observacao = textarea?.value?.trim() || '';
+    try {
+      if (button) button.disabled = true;
+      const response = await apiFetch(`/vagas/${state.currentVagaId}/candidaturas/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-type': 'application/json' },
+        body: JSON.stringify({ observacao })
+      });
+      if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        mensagem('erro', data?.message || 'Falha ao salvar observações.');
+        return;
+      }
+      mensagem('sucesso', 'Observações atualizadas.');
+      await loadApplicants(state.currentVagaId);
+    } catch (error) {
+      console.error(error);
+      mensagem('erro', 'Não foi possível salvar as observações.');
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  async function toggleApplicantAgreement(id, aceite) {
+    if (!state.currentVagaId || !id) return;
+    try {
+      const response = await apiFetch(`/vagas/${state.currentVagaId}/candidaturas/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-type': 'application/json' },
+        body: JSON.stringify({ aceite_proposta: aceite })
+      });
+      if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        mensagem('erro', data?.message || 'Falha ao registrar confirmação.');
+        return;
+      }
+      await loadApplicants(state.currentVagaId);
+    } catch (error) {
+      console.error(error);
+      mensagem('erro', 'Erro ao atualizar confirmação de proposta.');
+    }
+  }
+
+  async function acceptApplicant(id) {
+    if (!state.currentVagaId || !id) return;
+    if (!confirm('Deseja aceitar este funcionário para a vaga? A vaga será concluída.')) return;
+    try {
+      const response = await apiFetch(`/vagas/${state.currentVagaId}/candidaturas/${id}/aceitar`, { method: 'POST' });
+      if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        mensagem('erro', data?.message || 'Falha ao aceitar o funcionário.');
+        return;
+      }
+      mensagem('sucesso', 'Funcionário vinculado à vaga.');
+      await Promise.all([loadVagas(), loadApplicants(state.currentVagaId)]);
+    } catch (error) {
+      console.error(error);
+      mensagem('erro', 'Erro ao aceitar o funcionário.');
+    }
+  }
+
+  async function rejectApplicant(id) {
+    if (!state.currentVagaId || !id) return;
+    if (!confirm('Confirma desconsiderar este funcionário para a vaga?')) return;
+    try {
+      const response = await apiFetch(`/vagas/${state.currentVagaId}/candidaturas/${id}/desconsiderar`, { method: 'POST' });
+      if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        mensagem('erro', data?.message || 'Falha ao desconsiderar o funcionário.');
+        return;
+      }
+      mensagem('sucesso', 'Funcionário desconsiderado.');
+      await loadApplicants(state.currentVagaId);
+    } catch (error) {
+      console.error(error);
+      mensagem('erro', 'Erro ao desconsiderar o funcionário.');
+    }
+  }
+
+  async function reopenCurrentVaga() {
+    if (!state.currentVagaId || !elements.reopenVacancyBtn) return;
+    if (!confirm('Deseja reabrir esta vaga e desvincular o funcionário selecionado?')) return;
+    elements.reopenVacancyBtn.disabled = true;
+    try {
+      const response = await apiFetch(`/vagas/${state.currentVagaId}/reabrir`, { method: 'POST' });
+      if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        mensagem('erro', data?.message || 'Falha ao reabrir a vaga.');
+        return;
+      }
+      mensagem('sucesso', 'Vaga reaberta.');
+      await Promise.all([loadVagas(), loadApplicants(state.currentVagaId)]);
+    } catch (error) {
+      console.error(error);
+      mensagem('erro', 'Erro ao reabrir a vaga.');
+    } finally {
+      elements.reopenVacancyBtn.disabled = false;
+    }
+  }
+
 
   function collectFormValues(prefix = '') {
     const fields = [
@@ -439,7 +929,51 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  function attachTableEvents() {
+    function handleApplicantClick(event) {
+    const button = event.target.closest('button[data-action]');
+    if (!button || !button.dataset.id) return;
+    const id = button.dataset.id;
+    switch (button.dataset.action) {
+      case 'save-note':
+        saveApplicantObservation(id);
+        break;
+      case 'accept':
+        acceptApplicant(id);
+        break;
+      case 'reject':
+        rejectApplicant(id);
+        break;
+      default:
+        break;
+    }
+  }
+
+  function handleApplicantChange(event) {
+    const target = event.target;
+    if (!target?.dataset?.action || !target.dataset.id) return;
+    if (target.dataset.action === 'toggle-aceite') {
+      toggleApplicantAgreement(target.dataset.id, target.checked);
+    }
+  }
+
+  function attachApplicantEvents() {
+    if (elements.applicantsList) {
+      elements.applicantsList.addEventListener('click', handleApplicantClick);
+      elements.applicantsList.addEventListener('change', handleApplicantChange);
+    }
+    if (elements.viewTabs?.length) {
+      elements.viewTabs.forEach((button) => {
+        button.addEventListener('click', () => {
+          const tab = button.dataset.viewTab || 'details';
+          setViewTab(tab);
+        });
+      });
+    }
+    if (elements.reopenVacancyBtn) {
+      elements.reopenVacancyBtn.addEventListener('click', reopenCurrentVaga);
+    }
+  }
+function attachTableEvents() {
     if (!elements.tableBody) return;
     elements.tableBody.addEventListener('click', async (event) => {
       const target = event.target;
@@ -514,6 +1048,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Initialize
   attachModalEvents();
   attachTableEvents();
+  attachApplicantEvents();
   attachFormEvents();
   resetFormSelects();
   await loadReferenceData();

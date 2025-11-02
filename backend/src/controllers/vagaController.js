@@ -3,7 +3,8 @@ const vagaService = require('../services/vagaService');
 module.exports = {
   async list(req, res) {
     try {
-      const vagas = await vagaService.listAtivas();
+      const includeClosed = req.user?.tipo === 'R';
+      const vagas = await vagaService.list({ includeClosed });
       return res.status(200).json({ vagas });
     } catch (err) {
       console.error('Erro ao listar vagas:', err);
@@ -56,6 +57,18 @@ module.exports = {
       console.error('Erro ao remover vaga:', err);
       if (err.status) return res.status(err.status).json({ message: err.message });
       return res.status(500).json({ message: 'Erro interno ao remover vaga.' });
+    }
+  },
+
+  async reopen(req, res) {
+    try {
+      const { id } = req.params;
+      const vaga = await vagaService.reopen(id);
+      return res.status(200).json({ mensagem: 'Vaga reaberta com sucesso.', vaga });
+    } catch (err) {
+      console.error('Erro ao reabrir vaga:', err);
+      if (err.status) return res.status(err.status).json({ message: err.message });
+      return res.status(500).json({ message: 'Erro interno ao reabrir vaga.' });
     }
   },
 };

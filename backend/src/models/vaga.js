@@ -39,6 +39,16 @@ module.exports = (sequelize, DataTypes) => {
       onUpdate: 'CASCADE',
       onDelete: 'RESTRICT'
     },
+    funcionario_selecionado_id: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      references: {
+        model: 'funcionarios',
+        key: 'id_funcionario'
+      },
+      onUpdate: 'SET NULL',
+      onDelete: 'SET NULL'
+    },
     requisitos: {
       type: DataTypes.TEXT,
       allowNull: true

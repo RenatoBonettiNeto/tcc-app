@@ -137,48 +137,67 @@
                     <h2>Detalhes da Vaga</h2>
                     <button id="close-vacancy-view-modal" class="modal-close" aria-label="Fechar">×</button>
                 </div>
-                <form id="vacancy-view-form">
-                    <label for="view-titulo">Título da Vaga</label>
-                    <input type="text" id="view-titulo" readonly title="Título da Vaga">
+                <div class="vacancy-view-tabs" role="tablist">
+                    <button type="button" class="vacancy-view-tab is-active" data-view-tab="details" aria-selected="true">Informações</button>
+                    <button type="button" class="vacancy-view-tab" data-view-tab="applicants" aria-selected="false">Funcionários candidatados</button>
+                </div>
+                <div class="vacancy-view-panels">
+                    <form id="vacancy-view-form" class="vacancy-tab-panel is-active" data-view-panel="details">
+                        <label for="view-titulo">Título da Vaga</label>
+                        <input type="text" id="view-titulo" readonly title="Título da Vaga">
 
-                    <label for="view-departamento">Departamento</label>
-                    <input type="text" id="view-departamento" readonly title="Departamento">
+                        <label for="view-departamento">Departamento</label>
+                        <input type="text" id="view-departamento" readonly title="Departamento">
 
-                    <label for="view-setor">Setor</label>
-                    <input type="text" id="view-setor" readonly title="Setor">
+                        <label for="view-setor">Setor</label>
+                        <input type="text" id="view-setor" readonly title="Setor">
 
-                    <label for="view-descricao">Descrição</label>
-                    <textarea id="view-descricao" readonly title="Descrição"></textarea>
+                        <label for="view-descricao">Descrição</label>
+                        <textarea id="view-descricao" readonly title="Descrição"></textarea>
 
-                    <label for="view-requisitos">Requisitos</label>
-                    <textarea id="view-requisitos" readonly title="Requisitos"></textarea>
+                        <label for="view-requisitos">Requisitos</label>
+                        <textarea id="view-requisitos" readonly title="Requisitos"></textarea>
 
-                    <label for="view-diferenciais">Diferenciais</label>
-                    <textarea id="view-diferenciais" readonly title="Diferenciais"></textarea>
+                        <label for="view-diferenciais">Diferenciais</label>
+                        <textarea id="view-diferenciais" readonly title="Diferenciais"></textarea>
 
-                    <label for="view-local">Local</label>
-                    <input type="text" id="view-local" readonly title="Local">
+                        <label for="view-local">Local</label>
+                        <input type="text" id="view-local" readonly title="Local">
 
-                    <label for="view-cargahoraria">Carga Horária</label>
-                    <input type="text" id="view-cargahoraria" readonly title="Carga Horária">
+                        <label for="view-cargahoraria">Carga Horária</label>
+                        <input type="text" id="view-cargahoraria" readonly title="Carga Horária">
 
-                    <label for="view-nivel">Nível</label>
-                    <input type="text" id="view-nivel" readonly title="Nível">
+                        <label for="view-nivel">Nível</label>
+                        <input type="text" id="view-nivel" readonly title="Nível">
 
-                    <label for="view-prazocandidatura">Prazo para Candidatura</label>
-                    <input type="text" id="view-prazocandidatura" readonly title="Prazo para Candidatura">
+                        <label for="view-prazocandidatura">Prazo para Candidatura</label>
+                        <input type="text" id="view-prazocandidatura" readonly title="Prazo para Candidatura">
 
-                    <label for="view-gestorresponsavel">Gestor Responsável</label>
-                    <input type="text" id="view-gestorresponsavel" readonly title="Gestor Responsável">
+                        <label for="view-gestorresponsavel">Gestor Responsável</label>
+                        <input type="text" id="view-gestorresponsavel" readonly title="Gestor Responsável">
 
-                    <label for="view-tags">Tags</label>
-                    <input type="text" id="view-tags" readonly title="Tags">
+                        <label for="view-tags">Tags</label>
+                        <input type="text" id="view-tags" readonly title="Tags">
 
-                    <label for="view-situacao">Situação</label>
-                    <input type="text" id="view-situacao" readonly title="Situação">
-                </form>
+                        <label for="view-situacao">Situação</label>
+                        <input type="text" id="view-situacao" readonly title="Situação">
+                    </form>
+                    <section id="vacancy-view-applicants" class="vacancy-tab-panel" data-view-panel="applicants" hidden>
+                        <div class="applicants-toolbar">
+                            <div>
+                                <h3>Funcionários candidatados</h3>
+                                <p id="applicants-summary" class="applicants-summary"></p>
+                            </div>
+                            <button type="button" id="btn-reopen-vacancy" class="applicant-action-btn outline" hidden>Reabrir vaga</button>
+                        </div>
+                        <div id="applicants-loader" class="applicants-loader" hidden>Carregando candidatos...</div>
+                        <p id="applicants-empty" class="applicants-empty" hidden>Nenhum funcionário se candidatou a esta vaga.</p>
+                        <div id="applicants-list" class="applicants-list"></div>
+                    </section>
+                </div>
             </section>
         </div>
+
         <section class="vacancy-list-section">
             <div class="list-header">
                 <h2>Vagas Disponíveis</h2>
@@ -204,5 +223,3 @@
     <script type="module" src="../assets/scripts/vacancy.js"></script>
 </body>
 </html>
-
-

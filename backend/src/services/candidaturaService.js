@@ -1,6 +1,135 @@
-﻿const { Candidaturas, Usuarios, Vaga, Arquivos } = require('../config/database');
+const { Op } = require('sequelize');
+const {
+  Candidaturas,
+  Usuarios,
+  Funcionarios,
+  Departamentos,
+  Cargos,
+  Arquivos,
+  Vaga,
+  db
+} = require('../config/database');
 
 const STATUS_FLUXO = ['recebido', 'em_triagem', 'entrevista', 'aprovado', 'nao_selecionado'];
+
+const CANDIDATURA_INCLUDE = [
+  {
+    model: Usuarios,
+    attributes: ['id_usuario', 'nome', 'email', 'telefone', 'tipo'],
+    include: [
+      {
+        model: Funcionarios,
+        as: 'funcionario',
+        attributes: [
+          'id_funcionario',
+          'nome_completo',
+          'matricula',
+          'email_corporativo',
+          'telefone',
+          'departamento_id',
+          'cargo_id',
+          'status'
+        ],
+        include: [
+          { model: Departamentos, as: 'departamento', attributes: ['id_departamento', 'nome', 'sigla'] },
+          { model: Cargos, as: 'cargo', attributes: ['id_cargo', 'nome'] }
+        ]
+      },
+      {
+        model: Arquivos,
+        as: 'arquivos',
+        attributes: ['id_arquivo', 'nome_original', 'tipo', 'mime_type', 'tamanho_bytes', 'criadoEm']
+      }
+    ]
+  },
+  {
+    model: Arquivos,
+    as: 'curriculo',
+    attributes: ['id_arquivo', 'nome_original', 'mime_type', 'tamanho_bytes']
+  }
+];
+
+function buildDownloadPath(vagaId, candidaturaId, arquivoId) {
+  return `/vagas/${vagaId}/candidaturas/${candidaturaId}/documentos/${arquivoId}/download`;
+}
+
+function mapFuncionario(funcionario) {
+  if (!funcionario) return null;
+  const departamento = funcionario.departamento
+    ? {
+        id: funcionario.departamento.id_departamento,
+        nome: funcionario.departamento.nome,
+        sigla: funcionario.departamento.sigla
+      }
+    : null;
+  const cargo = funcionario.cargo
+    ? {
+        id: funcionario.cargo.id_cargo,
+        nome: funcionario.cargo.nome
+      }
+    : null;
+  return {
+    id: funcionario.id_funcionario,
+    nome: funcionario.nome_completo,
+    matricula: funcionario.matricula,
+    email: funcionario.email_corporativo,
+    telefone: funcionario.telefone,
+    status: funcionario.status,
+    departamento,
+    cargo
+  };
+}
+
+function mapDocumentos(usuario, candidatura) {
+  if (!usuario?.arquivos) return [];
+  return usuario.arquivos.map((arquivo) => ({
+    id: arquivo.id_arquivo,
+    nome: arquivo.nome_original,
+    tipo: arquivo.tipo,
+    mime_type: arquivo.mime_type,
+    tamanho_bytes: arquivo.tamanho_bytes,
+    criadoEm: arquivo.criadoEm,
+    downloadPath: buildDownloadPath(candidatura.id_vaga, candidatura.id_candidatura, arquivo.id_arquivo)
+  }));
+}
+
+function formatCandidaturaResponse(candidatura) {
+  const plain = candidatura.get({ plain: true });
+  const usuario = plain.usuario || {};
+  const funcionario = mapFuncionario(usuario.funcionario);
+  const documentos = mapDocumentos(usuario, plain);
+
+  return {
+    id: plain.id_candidatura,
+    vagaId: plain.id_vaga,
+    status: plain.status,
+    criadoEm: plain.criadoEm,
+    atualizadoEm: plain.atualizadoEm,
+    observacao_recrutador: plain.observacao_recrutador,
+    aceite_proposta: plain.aceite_proposta,
+    aceite_data: plain.aceite_data,
+    nome: plain.nome,
+    email: plain.email,
+    telefone: plain.telefone,
+    usuario: {
+      id: usuario.id_usuario,
+      nome: usuario.nome,
+      email: usuario.email,
+      telefone: usuario.telefone
+    },
+    funcionario,
+    curriculo: plain.curriculo
+      ? {
+          id: plain.curriculo.id_arquivo,
+          nome: plain.curriculo.nome_original,
+          mime_type: plain.curriculo.mime_type,
+          tamanho_bytes: plain.curriculo.tamanho_bytes,
+          downloadPath: buildDownloadPath(plain.id_vaga, plain.id_candidatura, plain.curriculo.id_arquivo)
+        }
+      : null,
+    documentos
+  };
+}
 
 async function validarCurriculo({ userId, curriculoId }) {
   const arquivo = await Arquivos.findOne({
@@ -11,6 +140,47 @@ async function validarCurriculo({ userId, curriculoId }) {
     }
   });
   return arquivo;
+}
+
+async function ensureVaga(vagaId, transaction) {
+  const vaga = await Vaga.findByPk(vagaId, {
+    transaction,
+    attributes: ['id_vaga', 'titulo', 'situacao', 'funcionario_selecionado_id'],
+    include: [
+      {
+        model: Funcionarios,
+        as: 'funcionarioSelecionado',
+        attributes: ['id_funcionario', 'nome_completo', 'matricula', 'email_corporativo', 'status']
+      }
+    ]
+  });
+  if (!vaga) {
+    const err = new Error('Vaga não encontrada.');
+    err.status = 404;
+    throw err;
+  }
+  return vaga;
+}
+
+async function ensureCandidatura({ vagaId, candidaturaId, transaction }) {
+  const findOptions = {
+    where: { id_candidatura: candidaturaId, id_vaga: vagaId },
+    include: CANDIDATURA_INCLUDE,
+    transaction
+  };
+
+  if (transaction) {
+    findOptions.lock = { level: transaction.LOCK.UPDATE, of: Candidaturas };
+  }
+
+  const candidatura = await Candidaturas.findOne(findOptions);
+
+  if (!candidatura) {
+    const err = new Error('Candidatura não encontrada.');
+    err.status = 404;
+    throw err;
+  }
+  return candidatura;
 }
 
 module.exports = {
@@ -106,5 +276,151 @@ module.exports = {
 
     await candidatura.destroy();
     return true;
+  },
+
+  async listarPorVaga(vagaId) {
+    const vaga = await ensureVaga(vagaId);
+    const candidaturas = await Candidaturas.findAll({
+      where: { id_vaga: vagaId },
+      order: [['criadoEm', 'DESC']],
+      include: CANDIDATURA_INCLUDE
+    });
+
+    return {
+      vaga: vaga.get({ plain: true }),
+      candidaturas: candidaturas.map(formatCandidaturaResponse)
+    };
+  },
+
+  async atualizarCandidatura({ vagaId, candidaturaId, observacao, aceiteProposta }) {
+    return db.transaction(async (transaction) => {
+      const candidatura = await ensureCandidatura({ vagaId, candidaturaId, transaction });
+      const updates = {};
+
+      if (typeof observacao !== 'undefined') {
+        updates.observacao_recrutador = observacao ? observacao.trim() : null;
+      }
+      if (typeof aceiteProposta === 'boolean') {
+        updates.aceite_proposta = aceiteProposta;
+        updates.aceite_data = aceiteProposta ? new Date() : null;
+      }
+
+      if (!Object.keys(updates).length) {
+        return formatCandidaturaResponse(candidatura);
+      }
+
+      updates.atualizadoEm = new Date();
+      await candidatura.update(updates, { transaction });
+      await candidatura.reload({ transaction, include: CANDIDATURA_INCLUDE });
+      return formatCandidaturaResponse(candidatura);
+    });
+  },
+
+  async desconsiderarCandidato({ vagaId, candidaturaId }) {
+    return db.transaction(async (transaction) => {
+      const candidatura = await ensureCandidatura({ vagaId, candidaturaId, transaction });
+      const usuario = candidatura.usuario;
+      const funcionario = usuario?.funcionario;
+
+      await candidatura.update(
+        {
+          status: 'nao_selecionado',
+          aceite_proposta: false,
+          aceite_data: null,
+          atualizadoEm: new Date()
+        },
+        { transaction }
+      );
+
+      const vaga = await ensureVaga(vagaId, transaction);
+      if (funcionario && vaga.funcionario_selecionado_id === funcionario.id_funcionario) {
+        await vaga.update(
+          {
+            funcionario_selecionado_id: null,
+            situacao: true
+          },
+          { transaction }
+        );
+      }
+
+      await candidatura.reload({ transaction, include: CANDIDATURA_INCLUDE });
+      return formatCandidaturaResponse(candidatura);
+    });
+  },
+
+  async aceitarCandidato({ vagaId, candidaturaId }) {
+    return db.transaction(async (transaction) => {
+      const vaga = await ensureVaga(vagaId, transaction);
+      if (!vaga.situacao && vaga.funcionario_selecionado_id) {
+        const err = new Error('Vaga já concluída. Reabra antes de aceitar outro candidato.');
+        err.status = 400;
+        throw err;
+      }
+
+      const candidatura = await ensureCandidatura({ vagaId, candidaturaId, transaction });
+      const funcionario = candidatura.usuario?.funcionario;
+      if (!funcionario) {
+        const err = new Error('Dados do funcionário não encontrados para esta candidatura.');
+        err.status = 400;
+        throw err;
+      }
+
+      await candidatura.update(
+        {
+          status: 'aprovado',
+          aceite_proposta: true,
+          aceite_data: new Date(),
+          atualizadoEm: new Date()
+        },
+        { transaction }
+      );
+
+      await Candidaturas.update(
+        {
+          status: 'nao_selecionado',
+          atualizadoEm: new Date()
+        },
+        {
+          where: {
+            id_vaga: vagaId,
+            id_candidatura: { [Op.ne]: candidatura.id_candidatura }
+          },
+          transaction
+        }
+      );
+
+      await vaga.update(
+        {
+          funcionario_selecionado_id: funcionario.id_funcionario,
+          situacao: false
+        },
+        { transaction }
+      );
+
+      await candidatura.reload({ transaction, include: CANDIDATURA_INCLUDE });
+      return formatCandidaturaResponse(candidatura);
+    });
+  },
+
+  async downloadDocumento({ vagaId, candidaturaId, arquivoId }) {
+    const candidatura = await Candidaturas.findOne({
+      where: { id_candidatura: candidaturaId, id_vaga: vagaId }
+    });
+    if (!candidatura) {
+      const err = new Error('Candidatura não encontrada.');
+      err.status = 404;
+      throw err;
+    }
+
+    const arquivo = await Arquivos.findOne({
+      where: { id_arquivo: arquivoId, id_usuario: candidatura.id_usuario }
+    });
+    if (!arquivo) {
+      const err = new Error('Documento não encontrado para esta candidatura.');
+      err.status = 404;
+      throw err;
+    }
+
+    return arquivo;
   }
 };

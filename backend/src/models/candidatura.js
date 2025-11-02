@@ -49,6 +49,19 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.STRING(500),
       allowNull: true
     },
+    observacao_recrutador: {
+      type: DataTypes.TEXT,
+      allowNull: true
+    },
+    aceite_proposta: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false
+    },
+    aceite_data: {
+      type: DataTypes.DATE,
+      allowNull: true
+    },
     criadoEm: {
       type: DataTypes.DATE,
       allowNull: false,

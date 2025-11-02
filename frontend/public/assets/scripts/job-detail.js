@@ -1,4 +1,4 @@
-﻿import { apiFetch } from './api/apiFetch.js';
+import { apiFetch } from './api/apiFetch.js';
 import { mensagem, handleAuthError } from './padrao.js';
 
 let vagaAtual = null;
@@ -7,7 +7,7 @@ let usuario = null;
 let vagasDisponiveis = [];
 let minhasCandidaturas = [];
 const vagaCache = new Map();
-const PERMISSION_MESSAGE = 'Você não tem permissão para acessar este recurso.';
+const PERMISSION_MESSAGE = 'Voc� n�o tem permiss�o para acessar este recurso.';
 const jobListElement = document.getElementById('job-list');
 const jobListEmpty = document.getElementById('job-list-empty');
 const applicationsList = document.getElementById('applications-list');
@@ -282,6 +282,12 @@ async function renderApplications() {
     departamento.textContent = vaga?.departamento || 'Departamento não informado';
     info.appendChild(titulo);
     info.appendChild(departamento);
+    if (candidatura.observacao_recrutador) {
+      const note = document.createElement("p");
+      note.className = "applications-note";
+      note.textContent = candidatura.observacao_recrutador;
+      info.appendChild(note);
+    }
 
     const actions = document.createElement('div');
     actions.className = 'applications-actions';
@@ -449,7 +455,7 @@ function atualizarFormularioDisponibilidade(vagaId) {
   if (applied) {
     feedback.textContent = 'Você já se candidatou a esta vaga.';
     feedback.hidden = false;
-  } else if (feedback.textContent === 'Você já se candidatou a esta vaga.') {
+  } else if (feedback.textContent === 'Voc� já se candidatou a esta vaga.') {
     feedback.textContent = '';
     feedback.hidden = true;
   }
@@ -564,6 +570,7 @@ async function mostrarDetalhesCandidatura(vagaId) {
 
   applicationModalBody.innerHTML = '';
   applicationModalTitle.textContent = vaga.titulo || `Vaga #${vagaId}`;
+  const candidaturaInfo = minhasCandidaturas.find((cand) => String(cand.vagaId) === String(vagaId));
 
   const meta = document.createElement('p');
   const partes = [];

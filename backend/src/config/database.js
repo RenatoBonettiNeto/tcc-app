@@ -54,8 +54,10 @@ Candidaturas.belongsTo(Arquivos, { foreignKey: 'id_arquivo_curriculo', as: 'curr
 
 Vaga.belongsTo(Departamentos, { foreignKey: 'departamento_id', as: 'departamentoRef' });
 Vaga.belongsTo(Cargos, { foreignKey: 'setor_id', as: 'setorRef' });
+Vaga.belongsTo(Funcionarios, { foreignKey: 'funcionario_selecionado_id', as: 'funcionarioSelecionado' });
 Departamentos.hasMany(Vaga, { foreignKey: 'departamento_id', as: 'vagasDepartamento' });
 Cargos.hasMany(Vaga, { foreignKey: 'setor_id', as: 'vagasSetor' });
+Funcionarios.hasMany(Vaga, { foreignKey: 'funcionario_selecionado_id', as: 'vagasSelecionadas' });
 
 Departamentos.belongsTo(Departamentos, { foreignKey: 'parent_departamento_id', as: 'departamentoPai' });
 Departamentos.hasMany(Departamentos, { foreignKey: 'parent_departamento_id', as: 'subdepartamentos' });

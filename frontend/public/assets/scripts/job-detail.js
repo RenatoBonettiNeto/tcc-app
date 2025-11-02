@@ -585,6 +585,10 @@ async function mostrarDetalhesCandidatura(vagaId) {
     prazo.textContent = `Prazo: ${formatDate(vaga.prazocandidatura)}`;
     applicationModalBody.appendChild(prazo);
   }
+  if (candidaturaInfo) {
+    const observacao = candidaturaInfo.observacao_recrutador?.trim();
+    appendModalSection('Observacoes do recrutador', observacao || 'Nenhuma observacao do recrutador registrada.');
+  }
 
   appendModalSection('Responsabilidades', vaga.descricao);
   appendModalSection('Requisitos', vaga.requisitos);

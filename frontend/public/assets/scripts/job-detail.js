@@ -210,23 +210,31 @@ async function carregarUsuario() {
   }
 }
 
-async function carregarMinhasCandidaturas() {
+async function carregarMinhasCandidaturas(options = {}) {
+  const { silent = false } = options;
   try {
     const resp = await apiFetch('/candidaturas/me');
-    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
+    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return false;
     if (!resp.ok) {
-      mensagem('erro', 'Falha ao carregar suas candidaturas.');
-      minhasCandidaturas = [];
-      await renderApplications();
-      return;
+      if (!silent) {
+        mensagem('erro', 'Falha ao carregar suas candidaturas.');
+        minhasCandidaturas = [];
+        await renderApplications();
+      }
+      return false;
     }
     const data = await resp.json();
     minhasCandidaturas = Array.isArray(data?.candidaturas) ? data.candidaturas : [];
     await renderApplications();
+    return true;
   } catch (error) {
     console.error('Erro ao carregar candidaturas:', error);
-    minhasCandidaturas = [];
-    await renderApplications();
+    if (!silent) {
+      mensagem('erro', 'Erro ao carregar candidaturas.');
+      minhasCandidaturas = [];
+      await renderApplications();
+    }
+    return false;
   }
 }
 
@@ -282,10 +290,12 @@ async function renderApplications() {
     departamento.textContent = vaga?.departamento || 'Departamento não informado';
     info.appendChild(titulo);
     info.appendChild(departamento);
-    if (candidatura.observacao_recrutador) {
-      const note = document.createElement("p");
-      note.className = "applications-note";
-      note.textContent = candidatura.observacao_recrutador;
+    const recruiterNote = candidatura.observacao_recrutador?.trim();
+    if (recruiterNote) {
+      const note = document.createElement('p');
+      note.className = 'applications-note';
+      note.textContent = recruiterNote;
+      note.title = recruiterNote;
       info.appendChild(note);
     }
 
@@ -530,24 +540,35 @@ async function enviarCandidatura(event) {
   }
 }
 
-function appendModalSection(title, content) {
-  if (!applicationModalBody || !content) return;
+function appendModalSection(title, content, options = {}) {
+  if (!applicationModalBody) return;
+  const { highlight = false, fallbackText = '' } = options;
+  const baseText = (content ?? '').trim() || fallbackText.trim();
+  if (!baseText) return;
+
+  const section = document.createElement('section');
+  section.className = 'job-modal-section';
+  if (highlight) section.classList.add('job-modal-section--highlight');
+
   const sectionTitle = document.createElement('h4');
   sectionTitle.textContent = title;
-  applicationModalBody.appendChild(sectionTitle);
+  section.appendChild(sectionTitle);
 
-  const paragraphs = content.split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
+  const paragraphs = baseText.split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
+
   if (!paragraphs.length) {
     const paragraph = document.createElement('p');
-    paragraph.textContent = content;
-    applicationModalBody.appendChild(paragraph);
+    paragraph.textContent = baseText;
+    section.appendChild(paragraph);
+    applicationModalBody.appendChild(section);
     return;
   }
 
   if (paragraphs.length === 1) {
     const paragraph = document.createElement('p');
     paragraph.textContent = paragraphs[0];
-    applicationModalBody.appendChild(paragraph);
+    section.appendChild(paragraph);
+    applicationModalBody.appendChild(section);
     return;
   }
 
@@ -557,11 +578,13 @@ function appendModalSection(title, content) {
     li.textContent = item;
     list.appendChild(li);
   });
-  applicationModalBody.appendChild(list);
+  section.appendChild(list);
+  applicationModalBody.appendChild(section);
 }
 
 async function mostrarDetalhesCandidatura(vagaId) {
   if (!applicationModal || !applicationModalBody || !applicationModalTitle) return;
+  await carregarMinhasCandidaturas({ silent: true });
   const vaga = await obterVagaInfo(vagaId);
   if (!vaga) {
     mensagem('erro', 'Não foi possível carregar os detalhes da candidatura.');
@@ -585,10 +608,11 @@ async function mostrarDetalhesCandidatura(vagaId) {
     prazo.textContent = `Prazo: ${formatDate(vaga.prazocandidatura)}`;
     applicationModalBody.appendChild(prazo);
   }
-  if (candidaturaInfo) {
-    const observacao = candidaturaInfo.observacao_recrutador?.trim();
-    appendModalSection('Observacoes do recrutador', observacao || 'Nenhuma observacao do recrutador registrada.');
-  }
+  const observacao = candidaturaInfo?.observacao_recrutador;
+  appendModalSection('Observações do recrutador', observacao, {
+    highlight: true,
+    fallbackText: 'Nenhuma observacao do recrutador registrada.'
+  });
 
   appendModalSection('Responsabilidades', vaga.descricao);
   appendModalSection('Requisitos', vaga.requisitos);
@@ -682,7 +706,7 @@ document.addEventListener('keydown', (event) => {
 });
 
 tabButtons.forEach((button) => {
-  button.addEventListener('click', () => {
+  button.addEventListener('click', async () => {
     const tab = button.dataset.tab;
     tabButtons.forEach((btn) => {
       const isActive = btn === button;
@@ -698,6 +722,9 @@ tabButtons.forEach((button) => {
     if (jobSummarySection) jobSummarySection.classList.toggle('is-hidden', showApplications);
     if (jobDetailsSection) jobDetailsSection.classList.toggle('is-hidden', showApplications);
     if (jobContainer) jobContainer.classList.toggle('single-column', showApplications);
+    if (showApplications) {
+      await carregarMinhasCandidaturas({ silent: true });
+    }
   });
 });
 

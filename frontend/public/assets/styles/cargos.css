@@ -452,6 +452,10 @@ tbody tr:hover {
   flex-direction: column;
   gap: 20px;
   box-shadow: -20px 0 48px rgba(17, 24, 39, 0.28);
+  height: 100vh;
+  max-height: 100vh;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 .detail-header {
@@ -492,6 +496,13 @@ tbody tr:hover {
   color: var(--role-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
+}
+
+#detail-body {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 6px;
 }
 
 .skills-summary {
@@ -557,4 +568,3 @@ tbody tr:hover {
     grid-template-columns: 1fr;
   }
 }
-

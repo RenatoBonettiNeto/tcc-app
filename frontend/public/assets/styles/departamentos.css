@@ -437,6 +437,10 @@ tbody tr:hover {
   flex-direction: column;
   gap: 20px;
   box-shadow: -16px 0 36px rgba(14, 23, 42, 0.18);
+  height: 100vh;
+  max-height: 100vh;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 .detail-header {
@@ -477,6 +481,13 @@ tbody tr:hover {
   color: var(--dept-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
+}
+
+#detail-body {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 6px;
 }
 
 .employees-list {

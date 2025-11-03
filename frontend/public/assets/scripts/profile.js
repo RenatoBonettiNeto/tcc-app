@@ -20,6 +20,7 @@ const TIPO_LABEL = {
 const PRINCIPAL_ALLOWED_TYPES = new Set(['curriculo', 'certificado', 'diploma', 'comprovante_curso']);
 
 const PERMISSION_MESSAGE = 'Você não tem permissão para acessar este recurso.';
+const FUNCIONARIO_PENDING_MESSAGE = 'Detalhes disponíveis após o recrutador vincular seu usuário a um funcionário.';
 
 let documentos = [];
 let usuario = null;
@@ -41,6 +42,17 @@ function formatDate(value) {
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit'
+  });
+}
+
+function formatDateOnly(value) {
+  if (!value) return 'Não informado';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Não informado';
+  return date.toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
   });
 }
 
@@ -66,6 +78,112 @@ function updateDocumentCount() {
   if (count) {
     count.textContent = `${documentos.length} de ${MAX_FILES_PER_USER} arquivos`; 
   }
+}
+
+function setElementText(id, value) {
+  const element = document.getElementById(id);
+  if (element) {
+    element.textContent = value;
+  }
+}
+
+function fillEmployeeDetails(funcionario) {
+  const body = document.getElementById('employee-details-body');
+  const empty = document.getElementById('employee-details-empty');
+  if (!body || !empty) return;
+
+  if (!funcionario) {
+    body.setAttribute('hidden', '');
+    empty.removeAttribute('hidden');
+    return;
+  }
+
+  empty.setAttribute('hidden', '');
+  body.removeAttribute('hidden');
+
+  setElementText('employee-detail-matricula', funcionario.matricula || 'Não informado');
+  setElementText('employee-detail-status', funcionario.status || 'Não informado');
+  setElementText('employee-detail-admissao', formatDateOnly(funcionario.dataAdmissao));
+  setElementText('employee-detail-departamento', funcionario.departamento?.nome || 'Não informado');
+  setElementText('employee-detail-cargo', funcionario.cargo?.nome || 'Não informado');
+  setElementText('employee-detail-modelo', funcionario.modeloTrabalho || 'Não informado');
+  setElementText('employee-detail-email', funcionario.emailCorporativo || 'Não informado');
+  setElementText('employee-detail-telefone', funcionario.telefone || 'Não informado');
+
+  const gestorNome = funcionario.gestor?.nomeCompleto || null;
+  const gestorMatricula = funcionario.gestor?.matricula || null;
+  let gestorTexto = 'Não informado';
+  if (gestorNome || gestorMatricula) {
+    gestorTexto = gestorNome || gestorMatricula || 'Não informado';
+    if (gestorNome && gestorMatricula) {
+      gestorTexto = `${gestorNome} (${gestorMatricula})`;
+    }
+  }
+  setElementText('employee-detail-gestor', gestorTexto);
+}
+
+function updateDetailsButtonState() {
+  const detailsButton = document.getElementById('contact-details-button');
+  if (!detailsButton) return;
+  const hasFuncionario = Boolean(usuario?.funcionario);
+  detailsButton.dataset.state = hasFuncionario ? 'vinculado' : 'pendente';
+  if (hasFuncionario) {
+    detailsButton.removeAttribute('title');
+  } else {
+    detailsButton.title = FUNCIONARIO_PENDING_MESSAGE;
+  }
+}
+
+function refreshFuncionarioDetailsUI() {
+  updateDetailsButtonState();
+  fillEmployeeDetails(usuario?.funcionario || null);
+}
+
+function initFuncionarioModal() {
+  const modal = document.getElementById('employee-details-modal');
+  const openBtn = document.getElementById('contact-details-button');
+  const closeBtn = document.getElementById('employee-details-close');
+  const backdrop = modal?.querySelector('.modal-backdrop');
+
+  if (!modal || !openBtn || !closeBtn) return;
+
+  const closeModal = () => {
+    modal.setAttribute('hidden', '');
+    document.removeEventListener('keydown', handleEscape);
+    openBtn.focus();
+  };
+
+  const handleEscape = (event) => {
+    if (event.key === 'Escape') {
+      closeModal();
+    }
+  };
+
+  const openModalHandler = () => {
+    if (!usuario?.funcionario) {
+      mensagem('alerta', FUNCIONARIO_PENDING_MESSAGE);
+      return;
+    }
+    fillEmployeeDetails(usuario.funcionario);
+    modal.removeAttribute('hidden');
+    document.addEventListener('keydown', handleEscape);
+    closeBtn.focus();
+  };
+
+  openBtn.addEventListener('click', openModalHandler);
+  closeBtn.addEventListener('click', closeModal);
+
+  if (backdrop) {
+    backdrop.addEventListener('click', closeModal);
+  }
+
+  modal.addEventListener('click', (event) => {
+    if (event.target === modal) {
+      closeModal();
+    }
+  });
+
+  updateDetailsButtonState();
 }
 
 function renderDocumentList() {
@@ -209,6 +327,7 @@ async function carregarUsuario() {
     if (!resp.ok) return;
     const data = await resp.json();
     usuario = data.usuario;
+    refreshFuncionarioDetailsUI();
     const usernameInput = document.getElementById('contact-username');
     const fullNameInput = document.getElementById('contact-name');
     const emailInput = document.getElementById('contact-email');
@@ -535,6 +654,7 @@ function initPasswordModal() {
 document.addEventListener('DOMContentLoaded', async () => {
   initUploadArea();
   initContactForm();
+  initFuncionarioModal();
   initPasswordModal();
   await Promise.all([carregarUsuario(), carregarDocumentos()]);
   updateDocumentCount();

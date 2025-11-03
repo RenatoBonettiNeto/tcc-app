@@ -373,6 +373,48 @@ body {
   z-index: 1;
 }
 
+.modal-content.details-modal {
+  max-width: 540px;
+  width: min(92%, 540px);
+}
+
+.modal-subtitle {
+  margin: 0;
+  color: var(--profile-muted);
+  font-size: 0.95rem;
+}
+
+.details-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px 24px;
+  margin: 0;
+  padding: 0;
+}
+
+.details-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.details-item dt {
+  margin: 0;
+  font-weight: 600;
+  color: var(--profile-text);
+}
+
+.details-item dd {
+  margin: 0;
+  color: var(--profile-muted);
+}
+
+.details-empty {
+  margin: 0;
+  color: var(--profile-muted);
+  font-style: italic;
+}
+
 .modal-content h3 {
   margin: 0;
   font-size: 1.35rem;

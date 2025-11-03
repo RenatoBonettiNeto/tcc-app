@@ -40,6 +40,7 @@
         </div>
         <div class="form-actions">
           <button type="submit" class="btn-primary">Salvar</button>
+          <button type="button" id="contact-details-button" class="btn-outline" aria-haspopup="dialog" aria-controls="employee-details-modal">Detalhes</button>
           <button type="button" id="change-password-button" class="btn-outline">Alterar senha</button>
         </div>
       </form>
@@ -98,6 +99,58 @@
       </div>
     </section>
   </main>
+
+  <div id="employee-details-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="employee-details-title" aria-describedby="employee-details-description" hidden>
+    <div class="modal-backdrop"></div>
+    <div class="modal-content details-modal">
+      <h3 id="employee-details-title">Detalhes do funcionário</h3>
+      <p id="employee-details-description" class="modal-subtitle">Informações corporativas vinculadas ao seu perfil.</p>
+      <div id="employee-details-body" hidden>
+        <dl class="details-list">
+          <div class="details-item">
+            <dt>Matrícula</dt>
+            <dd id="employee-detail-matricula">-</dd>
+          </div>
+          <div class="details-item">
+            <dt>Status</dt>
+            <dd id="employee-detail-status">-</dd>
+          </div>
+          <div class="details-item">
+            <dt>Data de admissão</dt>
+            <dd id="employee-detail-admissao">-</dd>
+          </div>
+          <div class="details-item">
+            <dt>Departamento</dt>
+            <dd id="employee-detail-departamento">-</dd>
+          </div>
+          <div class="details-item">
+            <dt>Cargo</dt>
+            <dd id="employee-detail-cargo">-</dd>
+          </div>
+          <div class="details-item">
+            <dt>Modelo de trabalho</dt>
+            <dd id="employee-detail-modelo">-</dd>
+          </div>
+          <div class="details-item">
+            <dt>E-mail corporativo</dt>
+            <dd id="employee-detail-email">-</dd>
+          </div>
+          <div class="details-item">
+            <dt>Telefone</dt>
+            <dd id="employee-detail-telefone">-</dd>
+          </div>
+          <div class="details-item">
+            <dt>Gestor</dt>
+            <dd id="employee-detail-gestor">-</dd>
+          </div>
+        </dl>
+      </div>
+      <p id="employee-details-empty" class="details-empty">Nenhum funcionário vinculado. Aguarde liberação do recrutador.</p>
+      <div class="modal-actions">
+        <button type="button" id="employee-details-close" class="btn-primary">Fechar</button>
+      </div>
+    </div>
+  </div>
 
   <div id="password-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="password-modal-title" hidden>
     <div class="modal-backdrop"></div>

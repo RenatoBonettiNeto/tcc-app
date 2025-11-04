@@ -3,6 +3,122 @@ import { mensagem, handleAuthError } from './padrao.js';
 
 const PERMISSION_MESSAGE = 'Você não tem permissão para acessar este módulo.';
 
+const DOCUMENT_TYPE_LABEL = {
+  curriculo: 'Curriculo',
+  certificado: 'Certificado',
+  diploma: 'Diploma ou historico',
+  comprovante_curso: 'Comprovante de curso online',
+  portfolio: 'Portfolio',
+  carta_apresentacao: 'Carta de apresentacao',
+  comprovante_idioma: 'Comprovante de idioma',
+  certificacao_tecnica: 'Certificacao tecnica',
+  laudo_pcd: 'Laudo PCD',
+  documento_legal: 'Documento legal',
+  outro: 'Outro'
+};
+
+const DOCUMENT_STATUS_LABEL = {
+  enviado: 'Enviado',
+  aprovado: 'Aprovado',
+  reprovado: 'Reprovado'
+};
+
+const DOCUMENT_STATUS_CLASS = {
+  enviado: 'doc-status--pending',
+  aprovado: 'doc-status--approved',
+  reprovado: 'doc-status--rejected'
+};
+
+const SKILL_LEVEL_MIN = 1;
+const SKILL_LEVEL_MAX = 5;
+const DEFAULT_SKILL_LEVEL = 1;
+
+function normalizeSkillLevelValue(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const number = Number(value);
+  if (!Number.isFinite(number)) return null;
+  const intLevel = Math.trunc(number);
+  if (intLevel < SKILL_LEVEL_MIN || intLevel > SKILL_LEVEL_MAX) return null;
+  return intLevel;
+}
+
+function buildSkill(nome, nivel) {
+  if (!nome) return null;
+  const level = normalizeSkillLevelValue(nivel);
+  return {
+    nome,
+    nivel: level !== null ? level : DEFAULT_SKILL_LEVEL
+  };
+}
+
+function sanitizeSkillFromRaw(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    let nome = trimmed;
+    let nivel = null;
+    const colonIndex = trimmed.lastIndexOf(':');
+    if (colonIndex > -1) {
+      const potentialNome = trimmed.slice(0, colonIndex).trim();
+      const potentialNivel = trimmed.slice(colonIndex + 1).trim();
+      if (potentialNome) {
+        const parsedNivel = normalizeSkillLevelValue(potentialNivel);
+        if (parsedNivel !== null) {
+          nome = potentialNome;
+          nivel = parsedNivel;
+        }
+      }
+    }
+    return buildSkill(nome, nivel);
+  }
+  if (typeof raw === 'object') {
+    const nome = typeof raw.nome === 'string' ? raw.nome.trim() : '';
+    if (!nome) return null;
+    return buildSkill(nome, raw.nivel);
+  }
+  return null;
+}
+
+function sanitizeSkillList(skills) {
+  const result = [];
+  const seen = new Set();
+  (Array.isArray(skills) ? skills : []).forEach((item) => {
+    const skill = sanitizeSkillFromRaw(item);
+    if (!skill) return;
+    const key = skill.nome.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    result.push(skill);
+  });
+  return result;
+}
+
+function parseSkillFromInput(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  let nome = trimmed;
+  let nivel = DEFAULT_SKILL_LEVEL;
+  const colonIndex = trimmed.lastIndexOf(':');
+  if (colonIndex > -1) {
+    const potentialNome = trimmed.slice(0, colonIndex).trim();
+    const potentialNivel = trimmed.slice(colonIndex + 1).trim();
+    if (!potentialNome) return null;
+    const parsedNivel = normalizeSkillLevelValue(potentialNivel);
+    if (parsedNivel === null) return null;
+    nome = potentialNome;
+    nivel = parsedNivel;
+  }
+  return { nome, nivel };
+}
+
+function formatSkillLabel(skill) {
+  if (!skill) return '';
+  const level = typeof skill.nivel === 'number' ? skill.nivel : DEFAULT_SKILL_LEVEL;
+  return `${skill.nome} (Nível: ${level})`;
+}
+
 const state = {
   filters: {
     q: '',
@@ -36,6 +152,17 @@ const state = {
     availableTotal: 0,
     linkedTotal: 0
   }
+};
+
+const documentsState = {
+  funcionarioId: null,
+  funcionarioNome: '',
+  documentos: []
+};
+
+const reviewModalState = {
+  documentoId: null,
+  status: null
 };
 
 const elements = {
@@ -109,7 +236,21 @@ const elements = {
   employeeStatusModalConfirm: document.getElementById('employee-status-modal-confirm'),
   employeeStatusModalCancel: document.getElementById('employee-status-modal-cancel'),
   employeeStatusModalClose: document.getElementById('employee-status-modal-close'),
-  userUnlinkBtn: document.getElementById('btn-user-unlink')
+  userUnlinkBtn: document.getElementById('btn-user-unlink'),
+  documentsModal: document.getElementById('employee-documents-modal'),
+  documentsModalClose: document.getElementById('employee-documents-close'),
+  documentsTitle: document.getElementById('employee-documents-title'),
+  documentsList: document.getElementById('employee-documents-list'),
+  documentsEmpty: document.getElementById('employee-documents-empty'),
+  reviewModal: document.getElementById('document-review-modal'),
+  reviewClose: document.getElementById('document-review-close'),
+  reviewCancel: document.getElementById('document-review-cancel'),
+  reviewForm: document.getElementById('document-review-form'),
+  reviewTitle: document.getElementById('document-review-title'),
+  reviewDescription: document.getElementById('document-review-description'),
+  reviewObservation: document.getElementById('document-review-observation'),
+  reviewSubmit: document.getElementById('document-review-submit'),
+  reviewError: document.getElementById('document-review-error')
 };
 
 const detailState = {
@@ -163,6 +304,48 @@ function formatTelefone(value) {
     if (c) result += `-${c}`;
     return result;
   });
+}
+
+function formatBytes(bytes) {
+  if (!bytes && bytes !== 0) return '-';
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb.toFixed(1)} KB`;
+  return `${(kb / 1024).toFixed(2)} MB`;
+}
+
+function formatDateTime(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+function normalizeSkillList(skills) {
+  return sanitizeSkillList(skills);
+}
+
+function mapDocumentResponse(doc) {
+  if (!doc || typeof doc !== 'object') return null;
+  return {
+    id: doc.id,
+    nome_original: doc.nome_original,
+    tipo: doc.tipo,
+    tamanho_bytes: doc.tamanho_bytes,
+    descricao: typeof doc.descricao === 'string' ? doc.descricao : '',
+    skills: normalizeSkillList(doc.skills),
+    status: doc.status || 'enviado',
+    observacaoRecrutador: doc.observacaoRecrutador || null,
+    avaliadoEm: doc.avaliadoEm || null,
+    downloadUrl: doc.downloadUrl || '',
+    criadoEm: doc.criadoEm,
+    vinculos: Array.isArray(doc.vinculos) ? doc.vinculos : []
+  };
 }
 
 function debounce(fn, delay = 400) {
@@ -586,6 +769,7 @@ function renderEmployees(funcionarios) {
       <td>
         <div class="actions">
           <button type="button" class="btn-outline btn-small" data-action="detail" data-id="${funcionario.id_funcionario}">Detalhes</button>
+          <button type="button" class="btn-outline btn-small" data-action="documents" data-id="${funcionario.id_funcionario}">Documentos</button>
           <button type="button" class="btn-outline btn-small" data-action="edit" data-id="${funcionario.id_funcionario}">Editar</button>
           <button type="button" class="${toggleClass} btn-small" data-action="toggle-status" data-target-status="${targetStatus}" data-id="${funcionario.id_funcionario}">${toggleLabel}</button>
         </div>
@@ -678,7 +862,7 @@ function openModal(isEdit = false, funcionario = null) {
     elements.modeloTrabalhoSelect.value = modelo_trabalho || '';
     elements.jornadaInput.value = jornada || '';
     elements.nivelCarreiraInput.value = nivel_carreira || '';
-    state.skills = Array.isArray(skills_principais) ? [...skills_principais] : [];
+    state.skills = sanitizeSkillList(skills_principais);
     elements.areasInteresseInput.value = areas_interesse || '';
     elements.pretensaoInput.value = pretensao_movimentacao || '';
     elements.telefoneInput.value = telefone ? formatTelefone(telefone) : '';
@@ -736,39 +920,26 @@ function activateTab(tabName) {
 }
 
 function addSkill(rawValue) {
-  const value = rawValue.trim();
-  if (!value) return;
-  let nome = value;
-  let nivel;
-
-  if (value.includes(':')) {
-    const parts = value.split(':');
-    nome = parts[0].trim();
-    const nivelValue = parts[1].trim();
-    if (!Number.isNaN(Number(nivelValue))) {
-      nivel = Number(nivelValue);
-    } else if (nivelValue) {
-      nivel = nivelValue;
-    }
+  const parsed = parseSkillFromInput(rawValue);
+  if (!parsed) {
+    mensagem('alerta', 'Informe a skill no formato Nome:nível, com nível entre 1 e 5. Ex.: Java:3');
+    return;
   }
-
-  if (!nome) return;
-  if (state.skills.some((skill) => skill.nome.toLowerCase() === nome.toLowerCase())) {
+  const key = parsed.nome.toLowerCase();
+  if (state.skills.some((skill) => skill.nome.toLowerCase() === key)) {
     mensagem('alerta', 'Esta skill já foi adicionada.');
     return;
   }
 
-  const skill = { nome };
-  if (nivel !== undefined) {
-    skill.nivel = nivel;
-  }
+  const skill = buildSkill(parsed.nome, parsed.nivel);
 
   state.skills.push(skill);
   updateSkillsTags();
 }
 
 function removeSkill(nome) {
-  state.skills = state.skills.filter((skill) => skill.nome !== nome);
+  const targetKey = nome.toLowerCase();
+  state.skills = state.skills.filter((skill) => skill.nome.toLowerCase() !== targetKey);
   updateSkillsTags();
 }
 
@@ -778,10 +949,14 @@ function updateSkillsTags() {
   state.skills.forEach((skill) => {
     const chip = document.createElement('span');
     chip.className = 'tag-pill';
-    chip.innerHTML = `
-      ${skill.nome}${skill.nivel !== undefined ? ` <small>(nível: ${skill.nivel})</small>` : ''}
-      <button type="button" data-skill="${skill.nome}" aria-label="Remover skill">&times;</button>
-    `;
+    chip.appendChild(document.createTextNode(formatSkillLabel(skill)));
+    chip.appendChild(document.createTextNode(' '));
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.dataset.skill = skill.nome;
+    removeBtn.setAttribute('aria-label', `Remover skill ${skill.nome}`);
+    removeBtn.textContent = '×';
+    chip.appendChild(removeBtn);
     elements.skillsTags.appendChild(chip);
   });
 }
@@ -802,7 +977,7 @@ function serializeForm() {
     modelo_trabalho: elements.modeloTrabalhoSelect.value || null,
     jornada: elements.jornadaInput.value.trim() || null,
     nivel_carreira: elements.nivelCarreiraInput.value.trim() || null,
-    skills_principais: state.skills,
+    skills_principais: sanitizeSkillList(state.skills),
     areas_interesse: elements.areasInteresseInput.value.trim() || null,
     pretensao_movimentacao: elements.pretensaoInput.value.trim() || null,
     telefone: extractDigits(elements.telefoneInput.value, 11),
@@ -974,7 +1149,7 @@ function renderDetail(funcionario) {
         {
           label: 'Skills principais',
           value: funcionario.skills_principais?.length
-            ? funcionario.skills_principais.map((skill) => `${skill.nome}${skill.nivel !== undefined ? ` (nível: ${skill.nivel})` : ''}`).join(', ')
+            ? sanitizeSkillList(funcionario.skills_principais).map((skill) => formatSkillLabel(skill)).join(', ')
             : '—'
         }
       ]
@@ -1170,6 +1345,324 @@ async function handleEmployeeStatusChange(id, targetStatus) {
   }
 }
 
+function handleDocumentsEscape(event) {
+  if (event.key === 'Escape') {
+    closeDocumentsModal();
+  }
+}
+
+function resetDocumentsModal() {
+  documentsState.funcionarioId = null;
+  documentsState.funcionarioNome = '';
+  documentsState.documentos = [];
+  if (elements.documentsList) {
+    elements.documentsList.innerHTML = '';
+  }
+}
+
+function closeDocumentsModal() {
+  if (!elements.documentsModal) return;
+  elements.documentsModal.setAttribute('hidden', '');
+  document.removeEventListener('keydown', handleDocumentsEscape);
+  if (elements.documentsEmpty) {
+    elements.documentsEmpty.textContent = 'Nenhum documento enviado.';
+  }
+  resetDocumentsModal();
+}
+
+function openReviewModal(doc, status) {
+  if (!elements.reviewModal || !elements.reviewForm) return;
+  reviewModalState.documentoId = doc.id;
+  reviewModalState.status = status;
+  if (elements.reviewTitle) {
+    elements.reviewTitle.textContent = status === 'aprovado' ? 'Aprovar documento' : 'Reprovar documento';
+  }
+  if (elements.reviewDescription) {
+    const action = status === 'aprovado' ? 'aprovar' : 'reprovar';
+    elements.reviewDescription.textContent = `Informe uma observação para ${action} o documento “${doc.nome_original}”.`;
+  }
+  if (elements.reviewObservation) {
+    elements.reviewObservation.value = '';
+    elements.reviewObservation.focus();
+  }
+  if (elements.reviewError) {
+    elements.reviewError.setAttribute('hidden', '');
+  }
+  if (elements.reviewSubmit) {
+    elements.reviewSubmit.textContent = status === 'aprovado' ? 'Aprovar' : 'Reprovar';
+    elements.reviewSubmit.classList.toggle('btn-danger', status === 'reprovado');
+    elements.reviewSubmit.classList.toggle('btn-primary', status !== 'reprovado');
+  }
+  elements.reviewModal.removeAttribute('hidden');
+  document.addEventListener('keydown', handleReviewEscape);
+}
+
+function closeReviewModal() {
+  if (!elements.reviewModal) return;
+  elements.reviewModal.setAttribute('hidden', '');
+  document.removeEventListener('keydown', handleReviewEscape);
+  reviewModalState.documentoId = null;
+  reviewModalState.status = null;
+  if (elements.reviewObservation) {
+    elements.reviewObservation.value = '';
+  }
+  if (elements.reviewError) {
+    elements.reviewError.setAttribute('hidden', '');
+  }
+}
+
+function handleReviewEscape(event) {
+  if (event.key === 'Escape') {
+    closeReviewModal();
+  }
+}
+
+function renderDocumentsModal() {
+  if (!elements.documentsList) return;
+  elements.documentsList.innerHTML = '';
+
+  if (elements.documentsTitle) {
+    elements.documentsTitle.textContent = documentsState.funcionarioNome
+      ? `Documentos de ${documentsState.funcionarioNome}`
+      : 'Documentos do colaborador';
+  }
+
+  const documentos = Array.isArray(documentsState.documentos) ? documentsState.documentos : [];
+
+  if (!documentos.length) {
+    if (elements.documentsEmpty) {
+      elements.documentsEmpty.textContent = 'Nenhum documento enviado.';
+      elements.documentsEmpty.removeAttribute('hidden');
+    }
+    return;
+  }
+
+  if (elements.documentsEmpty) {
+    elements.documentsEmpty.setAttribute('hidden', '');
+  }
+
+  documentos.forEach((doc) => {
+    const card = createDocumentCard(doc);
+    elements.documentsList.appendChild(card);
+  });
+}
+
+function createDocumentCard(doc) {
+  const card = document.createElement('article');
+  card.className = 'documents-card';
+
+  const header = document.createElement('div');
+  header.className = 'documents-card__header';
+
+  const titleBox = document.createElement('div');
+  titleBox.className = 'documents-card__title';
+  const title = document.createElement('h3');
+  title.textContent = doc.nome_original;
+  titleBox.appendChild(title);
+
+  const meta = document.createElement('p');
+  meta.className = 'documents-card__meta';
+  const tipoLabel = DOCUMENT_TYPE_LABEL[doc.tipo] || doc.tipo;
+  meta.textContent = `${tipoLabel} · ${formatBytes(doc.tamanho_bytes)} · ${formatDateTime(doc.criadoEm)}`;
+  titleBox.appendChild(meta);
+
+  header.appendChild(titleBox);
+
+  const statusKey = typeof doc.status === 'string' ? doc.status.toLowerCase() : 'enviado';
+  const statusBadge = document.createElement('span');
+  statusBadge.className = ['doc-status', DOCUMENT_STATUS_CLASS[statusKey] || ''].join(' ').trim();
+  statusBadge.textContent = DOCUMENT_STATUS_LABEL[statusKey] || doc.status || 'Enviado';
+  header.appendChild(statusBadge);
+
+  card.appendChild(header);
+
+  if (doc.descricao) {
+    const descricao = document.createElement('p');
+    descricao.className = 'doc-description documents-card__description';
+    descricao.textContent = doc.descricao;
+    card.appendChild(descricao);
+  }
+
+  if (Array.isArray(doc.skills) && doc.skills.length) {
+    const skillsWrapper = document.createElement('div');
+    skillsWrapper.className = 'doc-skill-tags documents-card__skills';
+    doc.skills.forEach((skill) => {
+      const tag = document.createElement('span');
+      tag.className = 'doc-skill-tag';
+      tag.textContent = formatSkillLabel(skill);
+      skillsWrapper.appendChild(tag);
+    });
+    card.appendChild(skillsWrapper);
+  }
+
+  if (doc.avaliadoEm) {
+    const reviewInfo = document.createElement('p');
+    reviewInfo.className = 'documents-card__review';
+    reviewInfo.textContent = `Última revisão: ${formatDateTime(doc.avaliadoEm)}`;
+    card.appendChild(reviewInfo);
+  }
+
+  if (doc.observacaoRecrutador) {
+    const obs = document.createElement('p');
+    obs.className = 'doc-observation documents-card__observation';
+    obs.textContent = doc.observacaoRecrutador;
+    card.appendChild(obs);
+  }
+
+  const actions = document.createElement('div');
+  actions.className = 'documents-card__actions';
+
+  const viewBtn = document.createElement('button');
+  viewBtn.className = 'btn-outline btn-small';
+  viewBtn.type = 'button';
+  viewBtn.textContent = 'Ver';
+  viewBtn.addEventListener('click', () => {
+    if (doc.downloadUrl) {
+      window.open(doc.downloadUrl, '_blank', 'noopener');
+    }
+  });
+  actions.appendChild(viewBtn);
+
+  const downloadBtn = document.createElement('button');
+  downloadBtn.className = 'btn-outline btn-small';
+  downloadBtn.type = 'button';
+  downloadBtn.textContent = 'Baixar';
+  downloadBtn.addEventListener('click', () => {
+    if (!doc.downloadUrl) return;
+    const link = document.createElement('a');
+    link.href = doc.downloadUrl;
+    link.download = doc.nome_original;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  });
+  actions.appendChild(downloadBtn);
+
+  const approveBtn = document.createElement('button');
+  approveBtn.className = 'btn-primary btn-small';
+  approveBtn.type = 'button';
+  approveBtn.textContent = 'Aprovar';
+  approveBtn.addEventListener('click', () => openReviewModal(doc, 'aprovado'));
+  actions.appendChild(approveBtn);
+
+  const rejectBtn = document.createElement('button');
+  rejectBtn.className = 'btn-danger btn-small';
+  rejectBtn.type = 'button';
+  rejectBtn.textContent = 'Reprovar';
+  rejectBtn.addEventListener('click', () => openReviewModal(doc, 'reprovado'));
+  actions.appendChild(rejectBtn);
+
+  card.appendChild(actions);
+
+  return card;
+}
+
+async function loadEmployeeDocuments(funcionarioId) {
+  try {
+    const response = await apiFetch(`/funcionarios/${funcionarioId}/documentos`);
+    if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return false;
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      mensagem('erro', payload?.detail || 'Falha ao carregar documentos.');
+      return false;
+    }
+
+    documentsState.funcionarioId = funcionarioId;
+    documentsState.funcionarioNome = payload?.funcionario?.nome || '';
+    documentsState.documentos = Array.isArray(payload?.documentos)
+      ? payload.documentos.map(mapDocumentResponse).filter(Boolean)
+      : [];
+
+    renderDocumentsModal();
+    return true;
+  } catch (error) {
+    console.error('Erro ao carregar documentos do funcionário:', error);
+    mensagem('erro', 'Erro ao carregar documentos do funcionário.');
+    return false;
+  }
+}
+
+function openDocumentsModal(funcionarioId) {
+  if (!elements.documentsModal) return;
+  resetDocumentsModal();
+  if (elements.documentsEmpty) {
+    elements.documentsEmpty.textContent = 'Carregando documentos...';
+    elements.documentsEmpty.removeAttribute('hidden');
+  }
+  if (elements.documentsList) {
+    elements.documentsList.innerHTML = '';
+  }
+  elements.documentsModal.removeAttribute('hidden');
+  document.addEventListener('keydown', handleDocumentsEscape);
+  loadEmployeeDocuments(funcionarioId).then((success) => {
+    if (!success && elements.documentsEmpty) {
+      elements.documentsEmpty.textContent = 'Não foi possível carregar os documentos.';
+    }
+  });
+}
+
+async function sendDocumentReview({ documentId, status, observacao }) {
+  if (!documentsState.funcionarioId) return false;
+  try {
+    const response = await apiFetch(
+      `/funcionarios/${documentsState.funcionarioId}/documentos/${documentId}/revisao`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status, observacao })
+      }
+    );
+
+    if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return false;
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      mensagem('erro', data?.detail || data?.error || 'Falha ao registrar revisão.');
+      return false;
+    }
+
+    mensagem('sucesso', status === 'aprovado' ? 'Documento aprovado.' : 'Documento reprovado.');
+    await loadEmployeeDocuments(documentsState.funcionarioId);
+    await loadEmployees();
+    return true;
+  } catch (error) {
+    console.error('Erro ao revisar documento:', error);
+    mensagem('erro', 'Erro ao registrar revisão do documento.');
+    return false;
+  }
+}
+
+async function handleReviewSubmit(event) {
+  event.preventDefault();
+  if (!reviewModalState.documentoId || !reviewModalState.status) {
+    closeReviewModal();
+    return;
+  }
+
+  const value = elements.reviewObservation?.value?.trim() || '';
+  if (!value) {
+    if (elements.reviewError) elements.reviewError.removeAttribute('hidden');
+    elements.reviewObservation?.focus();
+    return;
+  }
+  if (elements.reviewError) elements.reviewError.setAttribute('hidden', '');
+
+  const observacao = value.slice(0, 2000);
+  if (elements.reviewSubmit) {
+    elements.reviewSubmit.disabled = true;
+  }
+  const success = await sendDocumentReview({
+    documentId: reviewModalState.documentoId,
+    status: reviewModalState.status,
+    observacao
+  });
+  if (elements.reviewSubmit) {
+    elements.reviewSubmit.disabled = false;
+  }
+  if (success) {
+    closeReviewModal();
+  }
+}
+
 function handleTableAction(event) {
   const button = event.target.closest('button[data-action]');
   if (!button) return;
@@ -1178,6 +1671,10 @@ function handleTableAction(event) {
 
   if (action === 'detail') {
     openDetail(id);
+    return;
+  }
+  if (action === 'documents') {
+    openDocumentsModal(id);
     return;
   }
   if (action === 'edit') {
@@ -1334,6 +1831,49 @@ function setupEvents() {
   elements.tabButtons.forEach((button) => {
     button.addEventListener('click', () => activateTab(button.dataset.tab));
   });
+
+  if (elements.documentsModalClose) {
+    elements.documentsModalClose.addEventListener('click', closeDocumentsModal);
+  }
+
+  const documentsBackdrop = elements.documentsModal?.querySelector('.modal-backdrop');
+  if (documentsBackdrop) {
+    documentsBackdrop.addEventListener('click', closeDocumentsModal);
+  }
+
+  if (elements.documentsModal) {
+    elements.documentsModal.addEventListener('click', (event) => {
+      if (event.target === elements.documentsModal) {
+        closeDocumentsModal();
+      }
+    });
+  }
+
+  if (elements.reviewClose) {
+    elements.reviewClose.addEventListener('click', closeReviewModal);
+  }
+  if (elements.reviewCancel) {
+    elements.reviewCancel.addEventListener('click', closeReviewModal);
+  }
+  const reviewBackdrop = elements.reviewModal?.querySelector('.modal-backdrop');
+  if (reviewBackdrop) {
+    reviewBackdrop.addEventListener('click', closeReviewModal);
+  }
+  if (elements.reviewModal) {
+    elements.reviewModal.addEventListener('click', (event) => {
+      if (event.target === elements.reviewModal) {
+        closeReviewModal();
+      }
+    });
+  }
+  if (elements.reviewForm) {
+    elements.reviewForm.addEventListener('submit', handleReviewSubmit);
+  }
+  if (elements.reviewObservation) {
+    elements.reviewObservation.addEventListener('input', () => {
+      elements.reviewError?.setAttribute('hidden', '');
+    });
+  }
 
   elements.tableBody.addEventListener('click', handleTableAction);
 

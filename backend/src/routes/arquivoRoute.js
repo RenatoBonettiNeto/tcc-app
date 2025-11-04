@@ -8,6 +8,7 @@ router.post('/upload', authMiddleware, upload.single('arquivo'), arquivoControll
 router.get('/me', authMiddleware, arquivoController.listMine);
 router.get('/:id/download', authMiddleware, arquivoController.download);
 router.patch('/:id/principal', authMiddleware, arquivoController.definirPrincipal);
+router.patch('/:id/metadata', authMiddleware, arquivoController.updateMetadata);
 router.patch('/:id', authMiddleware, arquivoController.renomear);
 router.delete('/:id', authMiddleware, arquivoController.remover);
 

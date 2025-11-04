@@ -1,4 +1,7 @@
 const CPF_LENGTH = 11;
+const SKILL_LEVEL_MIN = 1;
+const SKILL_LEVEL_MAX = 5;
+const DEFAULT_SKILL_LEVEL = 1;
 
 function sanitizeCPF(cpf = '') {
   return cpf.replace(/\D/g, '');
@@ -30,6 +33,45 @@ function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
+function normalizeSkillLevel(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const number = Number(value);
+  if (!Number.isFinite(number)) return null;
+  const intLevel = Math.trunc(number);
+  if (intLevel < SKILL_LEVEL_MIN || intLevel > SKILL_LEVEL_MAX) return null;
+  return intLevel;
+}
+
+function buildSkill(nome, nivel) {
+  if (!nome) return null;
+  const level = normalizeSkillLevel(nivel);
+  return {
+    nome,
+    nivel: level !== null ? level : DEFAULT_SKILL_LEVEL
+  };
+}
+
+function parseSkillString(raw) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  let nome = trimmed;
+  let nivel = null;
+  const colonIndex = trimmed.lastIndexOf(':');
+  if (colonIndex > -1) {
+    const potentialLevel = trimmed.slice(colonIndex + 1).trim();
+    const potentialNome = trimmed.slice(0, colonIndex).trim();
+    if (potentialNome) {
+      const normalizedLevel = normalizeSkillLevel(potentialLevel);
+      if (normalizedLevel !== null) {
+        nome = potentialNome;
+        nivel = normalizedLevel;
+      }
+    }
+  }
+  return buildSkill(nome, nivel);
+}
+
 function normalizeSkills(input) {
   if (!input) return [];
 
@@ -51,26 +93,16 @@ function normalizeSkills(input) {
 
   parsed.forEach((item) => {
     if (typeof item === 'string') {
-      const trimmed = item.trim();
-      if (trimmed) {
-        normalized.push({ nome: trimmed });
-      }
+      const skill = parseSkillString(item);
+      if (skill) normalized.push(skill);
       return;
     }
 
     if (item && typeof item === 'object') {
       const nome = typeof item.nome === 'string' ? item.nome.trim() : '';
       if (!nome) return;
-      const skill = { nome };
-      if (item.nivel !== undefined) {
-        const nivelNumber = Number(item.nivel);
-        if (!Number.isNaN(nivelNumber)) {
-          skill.nivel = nivelNumber;
-        } else if (typeof item.nivel === 'string' && item.nivel.trim()) {
-          skill.nivel = item.nivel.trim();
-        }
-      }
-      normalized.push(skill);
+      const skill = buildSkill(nome, item.nivel);
+      if (skill) normalized.push(skill);
     }
   });
 
@@ -81,5 +113,6 @@ module.exports = {
   sanitizeCPF,
   isValidCPF,
   isValidEmail,
-  normalizeSkills
+  normalizeSkills,
+  normalizeSkillLevel
 };

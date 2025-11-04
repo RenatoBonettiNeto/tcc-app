@@ -36,10 +36,31 @@ module.exports = (sequelize, DataTypes) => {
       allowNull: false,
       defaultValue: 'curriculo'
     },
+    descricao: {
+      type: DataTypes.TEXT,
+      allowNull: true
+    },
+    skills: {
+      type: DataTypes.JSONB,
+      allowNull: false,
+      defaultValue: []
+    },
     status: {
       type: DataTypes.STRING(30),
       allowNull: false,
       defaultValue: 'enviado'
+    },
+    observacao_recrutador: {
+      type: DataTypes.TEXT,
+      allowNull: true
+    },
+    avaliado_por: {
+      type: DataTypes.INTEGER,
+      allowNull: true
+    },
+    avaliado_em: {
+      type: DataTypes.DATE,
+      allowNull: true
     },
     is_principal: {
       type: DataTypes.BOOLEAN,

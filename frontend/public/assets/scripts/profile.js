@@ -21,6 +21,134 @@ const PRINCIPAL_ALLOWED_TYPES = new Set(['curriculo', 'certificado', 'diploma', 
 
 const PERMISSION_MESSAGE = 'Você não tem permissão para acessar este recurso.';
 const FUNCIONARIO_PENDING_MESSAGE = 'Detalhes disponíveis após o recrutador vincular seu usuário a um funcionário.';
+const MAX_SKILLS_PER_DOCUMENT = 20;
+
+const STATUS_LABEL = {
+  enviado: 'Enviado',
+  aprovado: 'Aprovado',
+  reprovado: 'Reprovado'
+};
+
+const STATUS_CLASS = {
+  enviado: 'doc-status--pending',
+  aprovado: 'doc-status--approved',
+  reprovado: 'doc-status--rejected'
+};
+
+const SKILL_LEVEL_MIN = 1;
+const SKILL_LEVEL_MAX = 5;
+const DEFAULT_SKILL_LEVEL = 1;
+
+function normalizeSkillLevelValue(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const number = Number(value);
+  if (!Number.isFinite(number)) return null;
+  const intLevel = Math.trunc(number);
+  if (intLevel < SKILL_LEVEL_MIN || intLevel > SKILL_LEVEL_MAX) return null;
+  return intLevel;
+}
+
+function buildSkill(nome, nivel) {
+  if (!nome) return null;
+  const level = normalizeSkillLevelValue(nivel);
+  return {
+    nome,
+    nivel: level !== null ? level : DEFAULT_SKILL_LEVEL
+  };
+}
+
+function sanitizeSkillFromRaw(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    let nome = trimmed;
+    let nivel = null;
+    const colonIndex = trimmed.lastIndexOf(':');
+    if (colonIndex > -1) {
+      const potentialNome = trimmed.slice(0, colonIndex).trim();
+      const potentialNivel = trimmed.slice(colonIndex + 1).trim();
+      if (potentialNome) {
+        const parsedNivel = normalizeSkillLevelValue(potentialNivel);
+        if (parsedNivel !== null) {
+          nome = potentialNome;
+          nivel = parsedNivel;
+        }
+      }
+    }
+    return buildSkill(nome, nivel);
+  }
+  if (typeof raw === 'object') {
+    const nome = typeof raw.nome === 'string' ? raw.nome.trim() : '';
+    if (!nome) return null;
+    return buildSkill(nome, raw.nivel);
+  }
+  return null;
+}
+
+function sanitizeSkillList(skills) {
+  const result = [];
+  const seen = new Set();
+  (Array.isArray(skills) ? skills : []).forEach((item) => {
+    const skill = sanitizeSkillFromRaw(item);
+    if (!skill) return;
+    const key = skill.nome.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    result.push(skill);
+  });
+  return result;
+}
+
+function parseSkillFromInput(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  let nome = trimmed;
+  let nivel = DEFAULT_SKILL_LEVEL;
+  const colonIndex = trimmed.lastIndexOf(':');
+  if (colonIndex > -1) {
+    const potentialNome = trimmed.slice(0, colonIndex).trim();
+    const potentialNivel = trimmed.slice(colonIndex + 1).trim();
+    if (!potentialNome) return null;
+    const parsedNivel = normalizeSkillLevelValue(potentialNivel);
+    if (parsedNivel === null) return null;
+    nome = potentialNome;
+    nivel = parsedNivel;
+  }
+  return { nome, nivel };
+}
+
+function formatSkillLabel(skill) {
+  if (!skill) return '';
+  const level = typeof skill.nivel === 'number' ? skill.nivel : DEFAULT_SKILL_LEVEL;
+  return `${skill.nome} (Nível: ${level})`;
+}
+
+const metadataModalState = {
+  mode: 'create',
+  skills: [],
+  docId: null,
+  resolve: null,
+  reject: null,
+  locked: false,
+  awaitResult: false
+};
+
+const metadataElements = {
+  modal: document.getElementById('document-metadata-modal'),
+  form: document.getElementById('document-metadata-form'),
+  filename: document.getElementById('document-metadata-filename'),
+  description: document.getElementById('document-description'),
+  skillInput: document.getElementById('document-skill-input'),
+  skillAdd: document.getElementById('document-skill-add'),
+  skillTags: document.getElementById('document-skill-tags'),
+  cancel: document.getElementById('document-metadata-cancel'),
+  submit: document.getElementById('document-metadata-submit'),
+  reviewInfo: document.getElementById('document-review-info'),
+  reviewSummary: document.getElementById('document-review-summary'),
+  reviewObservation: document.getElementById('document-review-observation')
+};
 
 let documentos = [];
 let usuario = null;
@@ -73,10 +201,285 @@ function buildVinculosAlertMessage(vinculos = []) {
   return `Este documento esta vinculado as seguintes vagas: ${lista}. Desista da candidatura correspondente para concluir a exclusao.`;
 }
 
+function normalizeSkillList(skills) {
+  return sanitizeSkillList(skills);
+}
+
+function mapDocumentoApi(doc) {
+  if (!doc || typeof doc !== 'object') return null;
+  return {
+    id: doc.id,
+    nome_original: doc.nome_original,
+    mime_type: doc.mime_type,
+    tamanho_bytes: doc.tamanho_bytes,
+    tipo: doc.tipo,
+    descricao: typeof doc.descricao === 'string' ? doc.descricao : '',
+    skills: normalizeSkillList(doc.skills),
+    status: doc.status || 'enviado',
+    observacaoRecrutador: doc.observacaoRecrutador || null,
+    avaliadoPor: doc.avaliadoPor || null,
+    avaliadoEm: doc.avaliadoEm || null,
+    is_principal: Boolean(doc.is_principal),
+    criadoEm: doc.criadoEm,
+    downloadUrl: doc.downloadUrl || doc.download_url || '',
+    vinculos: Array.isArray(doc.vinculos) ? doc.vinculos : []
+  };
+}
+
 function updateDocumentCount() {
   const count = document.getElementById('document-count');
   if (count) {
     count.textContent = `${documentos.length} de ${MAX_FILES_PER_USER} arquivos`; 
+  }
+}
+
+function resetMetadataModalState() {
+  metadataModalState.mode = 'create';
+  metadataModalState.skills = [];
+  metadataModalState.docId = null;
+  metadataModalState.resolve = null;
+  metadataModalState.reject = null;
+  metadataModalState.locked = false;
+  metadataModalState.awaitResult = false;
+}
+
+function renderMetadataSkillTags() {
+  if (!metadataElements.skillTags) return;
+  metadataElements.skillTags.innerHTML = '';
+  metadataModalState.skills.forEach((skill) => {
+    const tag = document.createElement('span');
+    tag.className = 'metadata-skill-tag';
+    tag.textContent = formatSkillLabel(skill);
+    if (!metadataModalState.locked) {
+      tag.appendChild(document.createTextNode(' '));
+    }
+    if (!metadataModalState.locked) {
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'metadata-skill-remove';
+      removeBtn.setAttribute('aria-label', `Remover skill ${skill.nome}`);
+      removeBtn.dataset.skill = skill.nome;
+      removeBtn.textContent = '×';
+      tag.appendChild(removeBtn);
+    }
+    metadataElements.skillTags.appendChild(tag);
+  });
+  if (!metadataModalState.skills.length) {
+    const empty = document.createElement('p');
+    empty.className = 'metadata-skill-empty';
+    empty.textContent = 'Nenhuma skill adicionada.';
+    metadataElements.skillTags.appendChild(empty);
+  }
+}
+
+function addMetadataSkill(rawValue) {
+  const parsed = parseSkillFromInput(rawValue || '');
+  if (!parsed) {
+    mensagem('alerta', 'Informe a skill no formato Nome:nível, com nível entre 1 e 5. Ex.: Java:3');
+    return;
+  }
+  if (metadataModalState.skills.length >= MAX_SKILLS_PER_DOCUMENT) {
+    mensagem('alerta', `Limite de ${MAX_SKILLS_PER_DOCUMENT} skills por documento.`);
+    return;
+  }
+  const key = parsed.nome.toLowerCase();
+  const exists = metadataModalState.skills.some((skill) => skill.nome.toLowerCase() === key);
+  if (exists) {
+    mensagem('alerta', 'Esta skill já foi adicionada.');
+    return;
+  }
+  metadataModalState.skills.push(buildSkill(parsed.nome, parsed.nivel));
+  renderMetadataSkillTags();
+}
+
+function removeMetadataSkill(name) {
+  const key = (name || '').toLowerCase();
+  metadataModalState.skills = metadataModalState.skills.filter((skill) => skill.nome.toLowerCase() !== key);
+  renderMetadataSkillTags();
+}
+
+function handleMetadataEscape(event) {
+  if (event.key === 'Escape') {
+    cancelMetadataModal();
+  }
+}
+
+function closeMetadataModal() {
+  if (!metadataElements.modal) return;
+  metadataElements.modal.setAttribute('hidden', '');
+  metadataElements.form?.reset();
+  if (metadataElements.skillTags) metadataElements.skillTags.innerHTML = '';
+  if (metadataElements.reviewInfo) metadataElements.reviewInfo.setAttribute('hidden', '');
+  document.removeEventListener('keydown', handleMetadataEscape);
+  resetMetadataModalState();
+}
+
+function cancelMetadataModal() {
+  if (metadataModalState.awaitResult && typeof metadataModalState.reject === 'function') {
+    metadataModalState.reject(new Error('cancelled'));
+  }
+  closeMetadataModal();
+}
+
+function openMetadataModal({ mode, filename, description = '', skills = [], doc = null, canEdit = true }) {
+  if (!metadataElements.modal || !metadataElements.form) return null;
+
+  metadataModalState.mode = mode;
+  metadataModalState.skills = normalizeSkillList(skills);
+  metadataModalState.docId = doc?.id || null;
+  metadataModalState.locked = !canEdit;
+  metadataModalState.awaitResult = mode === 'create';
+  metadataModalState.resolve = null;
+  metadataModalState.reject = null;
+
+  if (metadataElements.filename) {
+    metadataElements.filename.textContent = filename || '-';
+  }
+  if (metadataElements.description) {
+    metadataElements.description.value = description || '';
+    metadataElements.description.disabled = metadataModalState.locked;
+  }
+  if (metadataElements.skillInput) {
+    metadataElements.skillInput.value = '';
+    metadataElements.skillInput.disabled = metadataModalState.locked;
+  }
+  if (metadataElements.skillAdd) {
+    metadataElements.skillAdd.disabled = metadataModalState.locked;
+  }
+  if (metadataElements.submit) {
+    metadataElements.submit.textContent = mode === 'create' ? 'Continuar' : 'Salvar';
+    metadataElements.submit.disabled = metadataModalState.locked;
+  }
+
+  renderMetadataSkillTags();
+
+  if (metadataElements.reviewInfo && metadataElements.reviewSummary && metadataElements.reviewObservation) {
+    const statusKey = typeof doc?.status === 'string' ? doc.status.toLowerCase() : '';
+    if (doc?.observacaoRecrutador || doc?.avaliadoEm) {
+      const statusLabel = STATUS_LABEL[statusKey] || doc?.status || 'Revisão';
+      const dataLabel = doc?.avaliadoEm ? formatDate(doc.avaliadoEm) : '';
+      metadataElements.reviewSummary.textContent = dataLabel
+        ? `${statusLabel} em ${dataLabel}`
+        : statusLabel;
+      metadataElements.reviewObservation.textContent = doc?.observacaoRecrutador || '';
+      metadataElements.reviewObservation.hidden = !doc?.observacaoRecrutador;
+      metadataElements.reviewInfo.removeAttribute('hidden');
+    } else {
+      metadataElements.reviewInfo.setAttribute('hidden', '');
+    }
+  }
+
+  metadataElements.modal.removeAttribute('hidden');
+  document.addEventListener('keydown', handleMetadataEscape);
+  if (!metadataModalState.locked && metadataElements.description) {
+    metadataElements.description.focus();
+  }
+
+  if (metadataModalState.awaitResult) {
+    return new Promise((resolve, reject) => {
+      metadataModalState.resolve = resolve;
+      metadataModalState.reject = reject;
+    });
+  }
+
+  return null;
+}
+
+function openMetadataEditor(doc) {
+  if (!doc) return;
+  const canEdit = !(Array.isArray(doc.vinculos) && doc.vinculos.length);
+  openMetadataModal({
+    mode: 'edit',
+    filename: doc.nome_original,
+    description: doc.descricao || '',
+    skills: doc.skills || [],
+    doc,
+    canEdit
+  });
+}
+
+async function updateDocumentoMetadata(id, payload) {
+  try {
+    const resp = await apiFetch(`/arquivos/${id}/metadata`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        descricao: payload?.descricao || '',
+        skills: sanitizeSkillList(payload?.skills)
+      })
+    });
+    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) {
+      return { ok: false, handled: true };
+    }
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      mensagem('erro', data?.error || 'Falha ao atualizar informações do documento.');
+      return { ok: false };
+    }
+    mensagem('sucesso', 'Informações do documento atualizadas.');
+    return { ok: true, data };
+  } catch (err) {
+    console.error('Erro ao atualizar metadados do documento:', err);
+    mensagem('erro', 'Falha ao atualizar documento.');
+    return { ok: false };
+  }
+}
+
+async function handleMetadataFormSubmit(event) {
+  event.preventDefault();
+  if (metadataModalState.locked) {
+    cancelMetadataModal();
+    return;
+  }
+  const descricao = metadataElements.description?.value?.trim() || '';
+  const payload = {
+    descricao,
+    skills: sanitizeSkillList(metadataModalState.skills)
+  };
+
+  if (metadataModalState.mode === 'create' && typeof metadataModalState.resolve === 'function') {
+    metadataModalState.resolve(payload);
+    closeMetadataModal();
+    return;
+  }
+
+  if (metadataModalState.mode === 'edit' && metadataModalState.docId) {
+    if (metadataElements.submit) {
+      metadataElements.submit.disabled = true;
+      metadataElements.submit.textContent = 'Salvando...';
+    }
+    const resultado = await updateDocumentoMetadata(metadataModalState.docId, payload);
+    if (metadataElements.submit) {
+      metadataElements.submit.disabled = false;
+      metadataElements.submit.textContent = 'Salvar';
+    }
+    if (resultado.ok) {
+      closeMetadataModal();
+      await carregarDocumentos();
+    }
+    return;
+  }
+
+  closeMetadataModal();
+}
+
+async function promptMetadataForUpload(filename) {
+  try {
+    const result = await openMetadataModal({
+      mode: 'create',
+      filename,
+      description: '',
+      skills: []
+    });
+    return {
+      descricao: result?.descricao || '',
+      skills: sanitizeSkillList(result?.skills)
+    };
+  } catch (err) {
+    if (err?.message === 'cancelled') {
+      return null;
+    }
+    throw err;
   }
 }
 
@@ -186,6 +589,53 @@ function initFuncionarioModal() {
   updateDetailsButtonState();
 }
 
+function initMetadataModal() {
+  if (!metadataElements.modal || !metadataElements.form) return;
+
+  const backdrop = metadataElements.modal.querySelector('.modal-backdrop');
+  if (backdrop) {
+    backdrop.addEventListener('click', cancelMetadataModal);
+  }
+
+  metadataElements.modal.addEventListener('click', (event) => {
+    if (event.target === metadataElements.modal) {
+      cancelMetadataModal();
+    }
+  });
+
+  metadataElements.cancel?.addEventListener('click', () => cancelMetadataModal());
+
+  if (metadataElements.skillAdd) {
+    metadataElements.skillAdd.addEventListener('click', () => {
+      if (metadataModalState.locked) return;
+      addMetadataSkill(metadataElements.skillInput?.value);
+      if (metadataElements.skillInput) metadataElements.skillInput.value = '';
+    });
+  }
+
+  if (metadataElements.skillInput) {
+    metadataElements.skillInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        if (metadataModalState.locked) return;
+        addMetadataSkill(metadataElements.skillInput.value);
+        metadataElements.skillInput.value = '';
+      }
+    });
+  }
+
+  if (metadataElements.skillTags) {
+    metadataElements.skillTags.addEventListener('click', (event) => {
+      if (metadataModalState.locked) return;
+      const button = event.target.closest('button.metadata-skill-remove');
+      if (!button) return;
+      removeMetadataSkill(button.dataset.skill);
+    });
+  }
+
+  metadataElements.form.addEventListener('submit', handleMetadataFormSubmit);
+}
+
 function renderDocumentList() {
   const tbody = document.getElementById('documents-table');
   const emptyState = document.getElementById('empty-state');
@@ -222,6 +672,23 @@ function renderDocumentList() {
       vincBadge.title = vinculosBadgeTitle;
       nameContainer.appendChild(vincBadge);
     }
+    if (doc.descricao) {
+      const desc = document.createElement('p');
+      desc.className = 'doc-description';
+      desc.textContent = doc.descricao;
+      nameContainer.appendChild(desc);
+    }
+    if (Array.isArray(doc.skills) && doc.skills.length) {
+      const skillsWrapper = document.createElement('div');
+      skillsWrapper.className = 'doc-skill-tags';
+      doc.skills.forEach((skill) => {
+        const tag = document.createElement('span');
+        tag.className = 'doc-skill-tag';
+        tag.textContent = formatSkillLabel(skill);
+        skillsWrapper.appendChild(tag);
+      });
+      nameContainer.appendChild(skillsWrapper);
+    }
     nameTd.appendChild(nameContainer);
     tr.appendChild(nameTd);
 
@@ -238,7 +705,47 @@ function renderDocumentList() {
     tr.appendChild(dataTd);
 
     const statusTd = document.createElement('td');
-    statusTd.textContent = doc.status || 'Enviado';
+    const statusKey = typeof doc.status === 'string' ? doc.status.toLowerCase() : 'enviado';
+    const statusLabel = STATUS_LABEL[statusKey] || doc.status || 'Enviado';
+    const statusBadge = document.createElement('span');
+    statusBadge.className = ['doc-status', STATUS_CLASS[statusKey] || ''].join(' ').trim();
+    statusBadge.textContent = statusLabel;
+    statusTd.appendChild(statusBadge);
+
+    if (statusKey === 'enviado') {
+      const note = document.createElement('span');
+      note.className = 'doc-status-note';
+      note.textContent = 'Aguardando revisão do recrutador.';
+      statusTd.appendChild(note);
+    }
+
+    if (statusKey === 'aprovado') {
+      const note = document.createElement('span');
+      note.className = 'doc-status-note';
+      note.textContent = 'Documento liberado para candidaturas.';
+      statusTd.appendChild(note);
+    }
+
+    if (statusKey === 'reprovado') {
+      const note = document.createElement('span');
+      note.className = 'doc-status-note doc-status-note--warning';
+      note.textContent = 'Revise as informações e solicite nova avaliação.';
+      statusTd.appendChild(note);
+    }
+
+    if (doc.avaliadoEm) {
+      const review = document.createElement('span');
+      review.className = 'doc-status-note';
+      review.textContent = `Revisado em ${formatDate(doc.avaliadoEm)}`;
+      statusTd.appendChild(review);
+    }
+
+    if (doc.observacaoRecrutador) {
+      const obs = document.createElement('p');
+      obs.className = 'doc-observation';
+      obs.textContent = doc.observacaoRecrutador;
+      statusTd.appendChild(obs);
+    }
     tr.appendChild(statusTd);
 
     const actionTd = document.createElement('td');
@@ -269,6 +776,20 @@ function renderDocumentList() {
       link.remove();
     });
     actionList.appendChild(downloadBtn);
+
+    const canEditMetadata = !(Array.isArray(doc.vinculos) && doc.vinculos.length);
+    const editMetaBtn = document.createElement('button');
+    editMetaBtn.className = 'action-button';
+    editMetaBtn.type = 'button';
+    editMetaBtn.textContent = 'Editar info';
+    editMetaBtn.setAttribute('aria-label', `Editar informações de ${doc.nome_original}`);
+    if (canEditMetadata) {
+      editMetaBtn.addEventListener('click', () => openMetadataEditor(doc));
+    } else {
+      editMetaBtn.disabled = true;
+      editMetaBtn.title = 'Documento vinculado a candidaturas. Desvincule para editar.';
+    }
+    actionList.appendChild(editMetaBtn);
 
     const renameBtn = document.createElement('button');
     renameBtn.className = 'action-button';
@@ -312,7 +833,8 @@ async function carregarDocumentos() {
       mensagem('erro', 'Falha ao carregar documentos.');
       return;
     }
-    documentos = await resp.json();
+    const data = await resp.json();
+    documentos = Array.isArray(data) ? data.map(mapDocumentoApi).filter(Boolean) : [];
     renderDocumentList();
   } catch (err) {
     console.error('Erro ao carregar documentos:', err);
@@ -421,10 +943,12 @@ async function handleDelete(doc) {
   }
 }
 
-async function uploadArquivo(file, tipo) {
+async function uploadArquivo(file, tipo, metadata = {}) {
   const formData = new FormData();
   formData.append('arquivo', file);
   formData.append('tipo', tipo);
+  formData.append('descricao', metadata?.descricao || '');
+  formData.append('skills', JSON.stringify(Array.isArray(metadata?.skills) ? metadata.skills : []));
   const resp = await apiFetch('/arquivos/upload', {
     method: 'POST',
     body: formData
@@ -443,13 +967,26 @@ async function processFiles(files, tipo) {
   if (!files.length) return;
   const dropzone = document.getElementById('dropzone');
   dropzone?.classList.add('is-loading');
+  let uploadedCount = 0;
+  let cancelled = false;
   try {
     for (const file of files) {
-      await uploadArquivo(file, tipo);
+      const metadata = await promptMetadataForUpload(file.name);
+      if (!metadata) {
+        cancelled = true;
+        break;
+      }
+      await uploadArquivo(file, tipo, metadata);
+      uploadedCount += 1;
     }
-    mensagem('sucesso', files.length > 1 ? 'Arquivos enviados.' : 'Arquivo enviado.');
-    await carregarDocumentos();
-    await carregarUsuario();
+
+    if (uploadedCount > 0) {
+      mensagem('sucesso', uploadedCount > 1 ? 'Arquivos enviados.' : 'Arquivo enviado.');
+      await carregarDocumentos();
+      await carregarUsuario();
+    } else if (cancelled) {
+      mensagem('alerta', 'Envio cancelado.');
+    }
   } catch (err) {
     console.error('Erro no upload:', err);
     mensagem('erro', err.message || 'Falha ao enviar arquivo.');
@@ -653,6 +1190,7 @@ function initPasswordModal() {
 
 document.addEventListener('DOMContentLoaded', async () => {
   initUploadArea();
+  initMetadataModal();
   initContactForm();
   initFuncionarioModal();
   initPasswordModal();

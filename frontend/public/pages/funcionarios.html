@@ -227,7 +227,7 @@
                 <div id="skills-tags" class="tag-list"></div>
                 <input type="text" id="input-skills" placeholder="Digite a skill e pressione Enter">
               </div>
-              <small>Use dois pontos para informar o nível (ex.: JavaScript:4).</small>
+              <small>Use dois pontos para informar o nível (1 a 5, ex.: JavaScript:4).</small>
             </div>
           </div>
         </section>
@@ -301,6 +301,42 @@
       </footer>
     </div>
   </aside>
+
+  <div id="employee-documents-modal" class="modal" hidden>
+    <div class="modal-backdrop"></div>
+    <div class="modal-content documents-modal">
+      <header class="modal-header">
+        <h2 id="employee-documents-title">Documentos do colaborador</h2>
+        <button type="button" id="employee-documents-close" aria-label="Fechar documentos">&times;</button>
+      </header>
+      <section class="documents-modal-body">
+        <p id="employee-documents-empty" class="empty-state">Nenhum documento enviado.</p>
+        <div id="employee-documents-list" class="documents-list"></div>
+      </section>
+    </div>
+  </div>
+
+  <div id="document-review-modal" class="modal" hidden>
+    <div class="modal-backdrop"></div>
+    <div class="modal-content review-modal">
+      <header class="modal-header">
+        <h2 id="document-review-title">Revisar documento</h2>
+        <button type="button" id="document-review-close" aria-label="Fechar revisão">&times;</button>
+      </header>
+      <form id="document-review-form" class="review-modal-body" novalidate>
+        <p id="document-review-description" class="review-modal-description"></p>
+        <div class="field-group">
+          <label for="document-review-observation">Observação</label>
+          <textarea id="document-review-observation" rows="4" maxlength="2000" placeholder="Descreva o motivo da aprovação ou reprovação."></textarea>
+          <span id="document-review-error" class="field-error" hidden>Informe uma observação.</span>
+        </div>
+        <footer class="modal-footer">
+          <button type="button" id="document-review-cancel" class="btn-outline">Cancelar</button>
+          <button type="submit" id="document-review-submit" class="btn-primary">Confirmar</button>
+        </footer>
+      </form>
+    </div>
+  </div>
 
   <div id="user-status-modal" class="modal" hidden>
     <div class="modal-backdrop"></div>

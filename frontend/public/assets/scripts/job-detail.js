@@ -43,6 +43,17 @@ function formatDocumentoPrincipalNome(doc) {
   return tipoLabel ? `${doc.nome_original} — ${tipoLabel}` : doc.nome_original;
 }
 
+function mapDocumentoApi(doc) {
+  if (!doc || typeof doc !== 'object') return null;
+  return {
+    id: doc.id,
+    nome_original: doc.nome_original,
+    tipo: doc.tipo,
+    status: doc.status || 'enviado',
+    is_principal: Boolean(doc.is_principal)
+  };
+}
+
 function getVagaId() {
   const params = new URLSearchParams(window.location.search);
   return params.get('id');
@@ -184,7 +195,10 @@ function renderCurriculos() {
   if (!select || !submit) return;
   select.innerHTML = '';
 
-  const documentosPrincipais = curriculos.filter((item) => PRINCIPAL_DOCUMENT_TYPES.has(item.tipo));
+  const documentosPrincipais = curriculos.filter(
+    (item) => PRINCIPAL_DOCUMENT_TYPES.has(item.tipo) && item.status === 'aprovado'
+  );
+  const pendentesPrincipais = curriculos.some((item) => PRINCIPAL_DOCUMENT_TYPES.has(item.tipo));
   if (!documentosPrincipais.length) {
     const option = document.createElement('option');
     option.value = '';
@@ -194,7 +208,9 @@ function renderCurriculos() {
     submit.disabled = true;
     if (feedback) {
       feedback.hidden = false;
-      feedback.textContent = 'Documento principal indisponivel. Acesse Meus Documentos para enviar e marcar um documento principal.';
+      feedback.textContent = pendentesPrincipais
+        ? 'Documentos aguardando aprovação. Acesse Meus Documentos para acompanhar a revisão.'
+        : 'Nenhum documento aprovado disponível. Acesse Meus Documentos para enviar e solicitar aprovação.';
     }
     renderDocumentosExtras();
     return;
@@ -232,7 +248,7 @@ function renderDocumentosExtras() {
 
   const selectedCurriculoId = Number(applyCurriculumSelect?.value);
   const documentosDisponiveis = curriculos
-    .filter((doc) => doc && Number(doc.id) !== selectedCurriculoId)
+    .filter((doc) => doc && doc.status === 'aprovado' && Number(doc.id) !== selectedCurriculoId)
     .sort((a, b) => {
       const nomeA = (a?.nome_original || '').toString();
       const nomeB = (b?.nome_original || '').toString();
@@ -272,16 +288,17 @@ async function carregarCurriculos() {
     if (!resp.ok) {
       mensagem('erro', 'Falha ao carregar documentos.');
       curriculos = [];
-      renderDocumentosExtras();
+      renderCurriculos();
       return;
     }
-    curriculos = await resp.json();
+    const data = await resp.json();
+    curriculos = Array.isArray(data) ? data.map(mapDocumentoApi).filter(Boolean) : [];
     renderCurriculos();
   } catch (err) {
     console.error('Erro ao carregar documentos:', err);
     mensagem('erro', 'Falha ao carregar documentos.');
     curriculos = [];
-    renderDocumentosExtras();
+    renderCurriculos();
   }
 }
 

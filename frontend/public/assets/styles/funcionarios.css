@@ -651,6 +651,186 @@ tbody tr:hover {
   font-size: 0.82rem;
 }
 
+.documents-modal {
+  width: 100%;
+  max-width: 620px;
+}
+
+.documents-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 16px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.documents-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.documents-card {
+  background: var(--emp-surface);
+  border: 1px solid var(--emp-border);
+  border-radius: 14px;
+  padding: 18px 20px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+.documents-card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.documents-card__title h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--emp-text);
+}
+
+.documents-card__meta {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  color: var(--emp-muted);
+}
+
+.doc-description {
+  margin: 10px 0 0;
+  color: var(--emp-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.doc-skill-tags {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.doc-skill-tag {
+  background: var(--emp-accent-soft);
+  color: var(--emp-accent);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+}
+
+.documents-card__review {
+  margin: 12px 0 0;
+  font-size: 0.8rem;
+  color: var(--emp-muted);
+}
+
+.documents-card__observation {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(220, 38, 38, 0.08);
+  color: var(--emp-danger);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.documents-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.doc-status {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.doc-status--pending {
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--emp-accent);
+}
+
+.doc-status--approved {
+  background: rgba(21, 128, 61, 0.12);
+  color: var(--emp-success);
+}
+
+.doc-status--rejected {
+  background: rgba(220, 38, 38, 0.15);
+  color: var(--emp-danger);
+}
+
+.doc-status-note {
+  display: block;
+  margin-top: 6px;
+  color: var(--emp-muted);
+  font-size: 0.8rem;
+}
+
+.doc-status-note--warning {
+  color: var(--emp-danger);
+}
+
+.doc-observation {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(220, 38, 38, 0.08);
+  color: var(--emp-danger);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.review-modal {
+  width: 100%;
+  max-width: 520px;
+}
+
+.review-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.review-modal-description {
+  margin: 0;
+  color: var(--emp-muted);
+  font-size: 0.92rem;
+}
+
+.review-modal textarea {
+  width: 100%;
+  border: 1px solid var(--emp-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 0.95rem;
+  resize: vertical;
+  min-height: 120px;
+  color: var(--emp-text);
+}
+
+.review-modal textarea:focus {
+  outline: none;
+  border-color: var(--emp-accent);
+  box-shadow: 0 0 0 3px var(--emp-accent-soft);
+}
+
+.field-error {
+  margin-top: 6px;
+  display: block;
+  color: var(--emp-danger);
+  font-size: 0.82rem;
+}
+
 .user-selection-panel small {
   color: var(--emp-muted);
   font-size: 0.78rem;

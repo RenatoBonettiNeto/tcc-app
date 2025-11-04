@@ -10,7 +10,7 @@ const {
   CandidaturaArquivos,
   db
 } = require('../config/database');
-const { DOCUMENT_TYPE_CONFIG } = require('../constants/documentos');
+const { DOCUMENT_TYPE_CONFIG, DOCUMENT_STATUS } = require('../constants/documentos');
 
 const STATUS_FLUXO = ['recebido', 'em_triagem', 'entrevista', 'aprovado', 'nao_selecionado'];
 
@@ -150,7 +150,8 @@ async function validarDocumentoPrincipal({ userId, documentoId, transaction }) {
     where: {
       id_arquivo: documentoId,
       id_usuario: userId,
-      tipo: { [Op.in]: PRINCIPAL_DOCUMENT_TYPES }
+      tipo: { [Op.in]: PRINCIPAL_DOCUMENT_TYPES },
+      status: DOCUMENT_STATUS.APROVADO
     },
     transaction
   });
@@ -294,13 +295,23 @@ module.exports = {
         const documentosValidos = await Arquivos.findAll({
           where: {
             id_arquivo: documentosFiltrados,
-            id_usuario: idUsuario
+            id_usuario: idUsuario,
+            status: DOCUMENT_STATUS.APROVADO
           },
           attributes: ['id_arquivo'],
           transaction
         });
 
         const idsValidos = documentosValidos.map((doc) => doc.id_arquivo);
+        if (idsValidos.length !== documentosFiltrados.length) {
+          const aprovadosSet = new Set(idsValidos);
+          const invalidos = documentosFiltrados.filter((docId) => !aprovadosSet.has(docId));
+          const err = new Error('Apenas documentos aprovados podem ser anexados à candidatura.');
+          err.status = 400;
+          err.documentosInvalidos = invalidos;
+          throw err;
+        }
+
         if (idsValidos.length) {
           await candidatura.setDocumentosAnexados(idsValidos, { transaction });
         }

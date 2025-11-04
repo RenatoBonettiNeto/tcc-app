@@ -25,6 +25,8 @@ module.exports = {
       const userId = req.user.id;
       const tipo = sanitizeTipo(req.body?.tipo);
       const originalName = req.file.originalname || '';
+      const descricao = typeof req.body?.descricao === 'string' ? req.body.descricao : null;
+      const skillsPayload = req.body?.skills;
 
       if (originalName.length > 255) {
         await safeRemoveUploadedFile(req.file);
@@ -47,7 +49,13 @@ module.exports = {
         return res.status(409).json({ error: 'Arquivo com mesmo nome ja enviado para este tipo.' });
       }
 
-      const registro = await arquivoService.upload({ userId, file: req.file, tipo });
+      const registro = await arquivoService.upload({
+        userId,
+        file: req.file,
+        tipo,
+        descricao,
+        skills: skillsPayload
+      });
       return res.status(201).json({
         mensagem: 'Arquivo enviado com sucesso.',
         arquivo: {
@@ -56,7 +64,12 @@ module.exports = {
           mime_type: registro.mime_type,
           tamanho_bytes: registro.tamanho_bytes,
           tipo: registro.tipo,
+          descricao: registro.descricao,
+          skills: registro.skills || [],
           status: registro.status,
+          observacao_recrutador: registro.observacao_recrutador,
+          avaliado_por: registro.avaliado_por,
+          avaliado_em: registro.avaliado_em,
           is_principal: registro.is_principal,
           criadoEm: registro.criadoEm
         },
@@ -85,7 +98,12 @@ module.exports = {
           mime_type: plain.mime_type,
           tamanho_bytes: plain.tamanho_bytes,
           tipo: plain.tipo,
+          descricao: plain.descricao || null,
+          skills: Array.isArray(plain.skills) ? plain.skills : [],
           status: plain.status,
+          observacaoRecrutador: plain.observacao_recrutador || null,
+          avaliadoPor: plain.avaliado_por || null,
+          avaliadoEm: plain.avaliado_em || null,
           is_principal: plain.is_principal,
           criadoEm: plain.criadoEm,
           downloadUrl: buildDownloadUrl(req, plain.id_arquivo),
@@ -96,6 +114,41 @@ module.exports = {
     } catch (err) {
       console.error('Erro listagem:', err);
       res.status(500).json({ error: 'Falha ao listar arquivos.' });
+    }
+  },
+
+  async updateMetadata(req, res) {
+    try {
+      const userId = req.user.id;
+      const id = Number(req.params.id);
+      const { descricao = null, skills = [] } = req.body || {};
+      const atualizado = await arquivoService.updateMetadata({
+        id_arquivo: id,
+        userId,
+        descricao,
+        skills
+      });
+      if (!atualizado) {
+        return res.status(404).json({ error: 'Arquivo nao encontrado.' });
+      }
+      return res.json({
+        mensagem: 'Informacoes atualizadas com sucesso.',
+        arquivo: {
+          id: atualizado.id_arquivo,
+          descricao: atualizado.descricao,
+          skills: atualizado.skills || [],
+          status: atualizado.status
+        }
+      });
+    } catch (err) {
+      console.error('Erro ao atualizar metadados do arquivo:', err);
+      if (err.status === 409 && err.vinculos) {
+        return res.status(409).json({
+          error: err.message || 'Documento vinculado a candidaturas.',
+          vinculos: err.vinculos
+        });
+      }
+      res.status(err.status || 500).json({ error: err.message || 'Falha ao atualizar dados do documento.' });
     }
   },
 

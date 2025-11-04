@@ -69,7 +69,12 @@ const DOCUMENT_TYPE_CONFIG = {
 const MAX_FILE_SIZE_MB = 10;
 const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
 const MAX_FILES_PER_USER = 20;
-const DEFAULT_STATUS = 'enviado';
+const DOCUMENT_STATUS = Object.freeze({
+  ENVIADO: 'enviado',
+  APROVADO: 'aprovado',
+  REPROVADO: 'reprovado'
+});
+const DEFAULT_STATUS = DOCUMENT_STATUS.ENVIADO;
 const BLOCKED_EXTENSIONS = new Set(['.exe', '.bat', '.cmd', '.sh', '.js', '.msi', '.com']);
 
 const ALL_ALLOWED_EXTENSIONS = new Set(
@@ -110,6 +115,7 @@ module.exports = {
   MAX_FILE_SIZE_MB,
   MAX_FILE_SIZE_BYTES,
   MAX_FILES_PER_USER,
+  DOCUMENT_STATUS,
   DEFAULT_STATUS,
   sanitizeTipo,
   isExtensionAllowed,

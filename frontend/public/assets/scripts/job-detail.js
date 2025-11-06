@@ -7,7 +7,7 @@ let usuario = null;
 let vagasDisponiveis = [];
 let minhasCandidaturas = [];
 const vagaCache = new Map();
-const PERMISSION_MESSAGE = 'Voc� n�o tem permiss�o para acessar este recurso.';
+const PERMISSION_MESSAGE = 'Você não tem permissão para acessar este recurso.';
 const jobListElement = document.getElementById('job-list');
 const jobListEmpty = document.getElementById('job-list-empty');
 const applicationsList = document.getElementById('applications-list');
@@ -25,6 +25,17 @@ const applyCurriculumSelect = document.getElementById('apply-curriculum');
 const applyDocumentsList = document.getElementById('apply-documents');
 const applyDocumentsEmpty = document.getElementById('apply-documents-empty');
 const applyJobIdElement = document.getElementById('apply-job-id');
+const vagaIdInput = document.getElementById('vaga-id');
+const jobTitleElement = document.getElementById('job-title');
+const jobDepartmentElement = document.getElementById('job-department');
+const jobDeadlineElement = document.getElementById('job-deadline');
+const jobStatusElement = document.getElementById('job-status');
+const jobTagsContainer = document.getElementById('job-tags');
+const jobDescriptionSection = document.getElementById('job-description');
+const jobRequirementsSection = document.getElementById('job-requirements');
+const jobDifferentialsSection = document.getElementById('job-differentials');
+const jobInfoSection = document.getElementById('job-info');
+const applyFeedbackElement = document.getElementById('apply-feedback');
 
 if (applyJobIdElement) {
   applyJobIdElement.hidden = true;
@@ -506,11 +517,13 @@ async function loadJobList(preferredId) {
     vagasDisponiveis = todas.filter((vaga) => !appliedIds.has(String(vaga.id_vaga)));
 
     if (!vagasDisponiveis.length) {
+      // Nenhuma vaga disponível (todas já aplicadas ou inexistentes): esconde a lista
       jobListElement.innerHTML = '';
       jobListElement.hidden = true;
       if (jobListEmpty) jobListEmpty.hidden = false;
-      const preferida = preferredId && todas.find((vaga) => String(vaga.id_vaga) === String(preferredId));
-      return preferida ? String(preferida.id_vaga) : null;
+      // Importante: não retornar a vaga preferida (que pode ser a já aplicada).
+      // Retornamos null para permitir que a UI limpe os detalhes e desabilite o formulário.
+      return null;
     }
 
     jobListElement.hidden = false;
@@ -557,6 +570,8 @@ async function carregarVaga(id) {
 
 function preencherDetalhesVaga() {
   if (!vagaAtual) return;
+  if (jobSummarySection) jobSummarySection.hidden = false;
+  if (jobDetailsSection) jobDetailsSection.hidden = false;
   document.getElementById('vaga-id').value = vagaAtual.id_vaga;
   atualizarApplyJobId(vagaAtual.id_vaga);
   const titulo = document.getElementById('job-title');
@@ -599,7 +614,8 @@ function atualizarFormularioDisponibilidade(vagaId) {
   if (applied) {
     feedback.textContent = 'Você já se candidatou a esta vaga.';
     feedback.hidden = false;
-  } else if (feedback.textContent === 'Voc� já se candidatou a esta vaga.') {
+  } else {
+    // Sempre ocultar/limpar quando não aplicado (não depender de comparação de string)
     feedback.textContent = '';
     feedback.hidden = true;
   }
@@ -676,7 +692,9 @@ async function enviarCandidatura(event) {
     if (proximaId) {
       await selectVaga(proximaId, true);
     } else {
-      atualizarFormularioDisponibilidade(vagaAtual?.id_vaga);
+      // Sem próxima vaga: limpar detalhes e desabilitar formulário até nova seleção
+      limparDetalhesVagaUI();
+      setApplyFormEnabled(false);
     }
   } catch (err) {
     console.error('Erro ao enviar candidatura:', err);
@@ -803,7 +821,9 @@ async function desistirCandidatura(candidaturaId) {
     if (nextId) {
       await selectVaga(nextId, true);
     } else {
-      atualizarFormularioDisponibilidade(currentVagaId);
+      // Sem vagas na lista: limpar tela e aguardar nova seleção quando houver
+      limparDetalhesVagaUI();
+      setApplyFormEnabled(false);
     }
   } catch (error) {
     console.error('Erro ao cancelar candidatura:', error);
@@ -848,6 +868,43 @@ if (applicationsList) {
     if (!id) return;
     mostrarDetalhesCandidatura(id);
   });
+}
+
+function setApplyFormEnabled(enabled) {
+  const form = document.getElementById('apply-form');
+  if (!form) return;
+  Array.from(form.elements).forEach((el) => {
+    if (el.type === 'hidden') return;
+    el.disabled = !enabled;
+  });
+  const submit = form.querySelector('button[type="submit"]');
+  if (submit) submit.disabled = !enabled;
+}
+
+function limparDetalhesVagaUI() {
+  vagaAtual = null;
+  if (vagaIdInput) vagaIdInput.value = '';
+  atualizarApplyJobId(null);
+  if (jobTitleElement) jobTitleElement.textContent = 'Selecione uma vaga';
+  if (jobDepartmentElement) jobDepartmentElement.textContent = '';
+  if (jobDeadlineElement) jobDeadlineElement.textContent = '';
+  if (jobStatusElement) {
+    jobStatusElement.textContent = 'Status: -';
+    jobStatusElement.classList.remove('is-open', 'is-closed');
+  }
+  if (jobTagsContainer) jobTagsContainer.innerHTML = '';
+  if (jobDescriptionSection) jobDescriptionSection.innerHTML = '';
+  if (jobRequirementsSection) jobRequirementsSection.innerHTML = '';
+  if (jobDifferentialsSection) jobDifferentialsSection.innerHTML = '';
+  if (jobInfoSection) jobInfoSection.innerHTML = '';
+  // Oculta as seções de dados quando não há vaga selecionada
+  if (jobSummarySection) jobSummarySection.hidden = true;
+  if (jobDetailsSection) jobDetailsSection.hidden = true;
+  // Também limpa feedback de aplicação
+  if (applyFeedbackElement) {
+    applyFeedbackElement.textContent = '';
+    applyFeedbackElement.hidden = true;
+  }
 }
 
 if (applyCurriculumSelect) {
@@ -927,6 +984,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
     }
     atualizarApplyJobId(null);
+    limparDetalhesVagaUI();
     return;
   }
 

@@ -82,6 +82,31 @@ function sanitizeCargoPayload(payload) {
   return sanitized;
 }
 
+function mapCargoOutput(cargoPlain) {
+  if (!cargoPlain || typeof cargoPlain !== 'object') return cargoPlain;
+  const out = { ...cargoPlain };
+  out.modelo_trabalho = normalizarModeloTrabalho(out.modelo_trabalho) || null;
+  out.regime_contratual = normalizarRegime(out.regime_contratual) || null;
+  if (out.escolaridade_minima && typeof out.escolaridade_minima === 'string') {
+    out.escolaridade_minima = out.escolaridade_minima.trim();
+  }
+  if (out.requisitos_minimos && typeof out.requisitos_minimos === 'string') {
+    out.requisitos_minimos = out.requisitos_minimos.trim();
+  }
+  if (out.requisitos_desejaveis && typeof out.requisitos_desejaveis === 'string') {
+    out.requisitos_desejaveis = out.requisitos_desejaveis.trim();
+  }
+  if (out.jornada && typeof out.jornada === 'string') {
+    out.jornada = out.jornada.trim();
+  }
+  // Garante tipo numérico
+  if (out.tempo_experiencia_meses !== undefined && out.tempo_experiencia_meses !== null) {
+    const n = Number(out.tempo_experiencia_meses);
+    out.tempo_experiencia_meses = Number.isNaN(n) ? null : n;
+  }
+  return out;
+}
+
 async function validarDepartamentoAtivo(departamentoId, transaction) {
   if (departamentoId === undefined || departamentoId === null || departamentoId === '') return null;
   const id = Number(departamentoId);
@@ -164,7 +189,7 @@ async function getCargoById(id, transaction = null, { includeDeleted = false } =
   });
 
   if (!cargo) return null;
-  const plain = cargo.get({ plain: true });
+  const plain = mapCargoOutput(cargo.get({ plain: true }));
   plain.skills_count = plain.skills?.length || 0;
   plain.required_skills_count = plain.skills?.filter((skill) => skill.obrigatorio).length || 0;
   return plain;
@@ -257,7 +282,7 @@ async function listarCargos(params = {}) {
   });
 
   const enriched = rows.map((row) => {
-    const plain = row.get({ plain: true });
+    const plain = mapCargoOutput(row.get({ plain: true }));
     plain.skills_count = plain.skills?.length || 0;
     delete plain.skills;
     return plain;

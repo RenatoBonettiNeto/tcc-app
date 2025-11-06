@@ -22,6 +22,7 @@ const state = {
   options: {
     departamentos: []
   },
+  pendingDepartamento: null,
   formSkills: [],
   originalSkills: [],
   currentDetail: null
@@ -90,17 +91,17 @@ function normalizeCargo(raw) {
   const skills = raw.skills || raw.competencias || [];
   return {
     id: raw.id_cargo ?? raw.id ?? raw.cargo_id ?? null,
-    nome: raw.nome ?? '',
-    descricao: raw.descricao ?? '',
-    departamentoId: raw.departamento_id ?? departamento?.id_departamento ?? departamento?.id ?? null,
-    departamentoNome: departamento?.nome ?? raw.departamento_nome ?? raw.department_name ?? '',
-    modeloTrabalho: raw.modelo_trabalho ?? '',
+    nome: raw.nome ?? raw.name ?? '',
+    descricao: raw.descricao ?? raw.description ?? '',
+    departamentoId: raw.departamento_id ?? raw.departamentoId ?? departamento?.id_departamento ?? departamento?.id ?? null,
+    departamentoNome: departamento?.nome ?? raw.departamento_nome ?? raw.department_name ?? raw.departamentoNome ?? '',
+    modeloTrabalho: raw.modelo_trabalho ?? raw.modeloTrabalho ?? '',
     jornada: raw.jornada ?? '',
-    regimeContratual: raw.regime_contratual ?? '',
-    escolaridadeMinima: raw.escolaridade_minima ?? '',
-    tempoExperiencia: raw.tempo_experiencia_meses ?? raw.tempo_experiencia ?? null,
-    requisitosMinimos: raw.requisitos_minimos ?? '',
-    requisitosDesejaveis: raw.requisitos_desejaveis ?? '',
+    regimeContratual: raw.regime_contratual ?? raw.regimeContratual ?? '',
+    escolaridadeMinima: raw.escolaridade_minima ?? raw.escolaridadeMinima ?? '',
+    tempoExperiencia: raw.tempo_experiencia_meses ?? raw.tempo_experiencia ?? raw.tempoExperiencia ?? null,
+    requisitosMinimos: raw.requisitos_minimos ?? raw.requisitosMinimos ?? '',
+    requisitosDesejaveis: raw.requisitos_desejaveis ?? raw.requisitosDesejaveis ?? '',
     status: raw.status ?? 'Ativo',
     updatedAt: raw.updated_at ?? raw.updatedAt ?? null,
     createdAt: raw.created_at ?? raw.createdAt ?? null,
@@ -155,14 +156,22 @@ function populateForm(cargo) {
   elements.nomeInput.value = data.nome ?? '';
   elements.descricaoInput.value = data.descricao ?? '';
   elements.departamentoSelect.value = data.departamentoId ? String(data.departamentoId) : '';
-  elements.modeloFormSelect.value = data.modeloTrabalho ?? '';
+  state.pendingDepartamento = data.departamentoId
+    ? { id: String(data.departamentoId), nome: data.departamentoNome || '' }
+    : null;
+  setSelectValue(elements.modeloFormSelect, data.modeloTrabalho ?? '');
   elements.jornadaInput.value = data.jornada ?? '';
-  elements.regimeSelect.value = data.regimeContratual ?? '';
-  elements.escolaridadeSelect.value = data.escolaridadeMinima ?? '';
+  setSelectValue(elements.regimeSelect, data.regimeContratual ?? '');
+  setSelectValue(elements.escolaridadeSelect, data.escolaridadeMinima ?? '');
   elements.experienciaInput.value = data.tempoExperiencia ?? '';
   elements.requisitosMinText.value = data.requisitosMinimos ?? '';
   elements.requisitosDesText.value = data.requisitosDesejaveis ?? '';
   elements.statusFormSelect.value = data.status ?? 'Ativo';
+}
+
+function setSelectValue(selectEl, value) {
+  if (!selectEl) return;
+  selectEl.value = value ?? '';
 }
 
 function uniqueId() {
@@ -269,7 +278,12 @@ function renderDepartmentFilters() {
   const currentForm = elements.departamentoSelect.value;
   elements.departmentSelect.innerHTML = '<option value="">Todos</option>';
   elements.departamentoSelect.innerHTML = '<option value="">Selecione</option>';
-  state.options.departamentos
+  
+  const list = [...state.options.departamentos];
+  if (state.pendingDepartamento && !list.some((d) => String(d.id) === String(state.pendingDepartamento.id))) {
+    list.push({ id: state.pendingDepartamento.id, nome: state.pendingDepartamento.nome || 'Departamento' });
+  }
+  list
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
     .forEach((dept) => {
       const optFilter = document.createElement('option');
@@ -281,7 +295,11 @@ function renderDepartmentFilters() {
       elements.departamentoSelect.appendChild(optForm);
     });
   if (currentFilter) elements.departmentSelect.value = currentFilter;
-  if (currentForm) elements.departamentoSelect.value = currentForm;
+  if (currentForm) {
+    elements.departamentoSelect.value = currentForm;
+  } else if (state.pendingDepartamento?.id) {
+    elements.departamentoSelect.value = String(state.pendingDepartamento.id);
+  }
 }
 
 function renderStatusChip(status) {

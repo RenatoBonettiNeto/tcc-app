@@ -55,8 +55,9 @@
                     <label for="gestorresponsavel">Gestor Responsável</label>
                     <input type="text" name="gestorresponsavel" id="gestorresponsavel" placeholder="Gestor Responsável" title="Gestor Responsável">
 
-                    <label for="tags">Tags (separadas por vírgula)</label>
-                    <input type="text" name="tags" id="tags" placeholder="ex.: JavaScript, Remoto" title="Tags (separadas por vírgula)">
+                    <label for="tags">Skills necessárias</label>
+                    <select name="tags" id="tags" multiple required class="skills-select" title="Skills necessárias"></select>
+                    <p class="skills-hint">Selecione uma ou mais skills cadastradas no sistema.</p>
 
                     <label for="situacao">Situação</label>
                     <select name="situacao" id="situacao" title="Situação">
@@ -116,8 +117,9 @@
                     <label for="edit-gestorresponsavel">Gestor Responsável</label>
                     <input type="text" id="edit-gestorresponsavel" placeholder="Gestor Responsável" title="Gestor Responsável">
 
-                    <label for="edit-tags">Tags (separadas por vírgula)</label>
-                    <input type="text" id="edit-tags" placeholder="ex.: JavaScript, Remoto" title="Tags (separadas por vírgula)">
+                    <label for="edit-tags">Skills necessárias</label>
+                    <select id="edit-tags" multiple required class="skills-select" title="Skills necessárias"></select>
+                    <p class="skills-hint">Selecione uma ou mais skills cadastradas no sistema.</p>
 
                     <label for="edit-situacao">Situação</label>
                     <select id="edit-situacao" title="Situação">
@@ -176,8 +178,8 @@
                         <label for="view-gestorresponsavel">Gestor Responsável</label>
                         <input type="text" id="view-gestorresponsavel" readonly title="Gestor Responsável">
 
-                        <label for="view-tags">Tags</label>
-                        <input type="text" id="view-tags" readonly title="Tags">
+                        <label for="view-tags">Skills selecionadas</label>
+                        <input type="text" id="view-tags" readonly title="Skills selecionadas">
 
                         <label for="view-situacao">Situação</label>
                         <input type="text" id="view-situacao" readonly title="Situação">

@@ -15,7 +15,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       items: [],
       loading: false,
       lastLoadedVagaId: null
-    }
+    },
+    skills: [],
+    skillsLoaded: false
   };
 
   const elements = {
@@ -40,7 +42,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     formDeptSelect: document.getElementById('departamento'),
     formSetorSelect: document.getElementById('setor'),
     editDeptSelect: document.getElementById('edit-departamento'),
-    editSetorSelect: document.getElementById('edit-setor')
+    editSetorSelect: document.getElementById('edit-setor'),
+    formTagsSelect: document.getElementById('tags'),
+    editTagsSelect: document.getElementById('edit-tags')
   };
 
   const truncate = (text, max = 120) => {
@@ -126,9 +130,92 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  function renderSkillSelect(select, selectedValues = null) {
+    if (!select) return;
+
+    let normalizedSelection = Array.isArray(selectedValues)
+      ? selectedValues.map((value) => value.trim()).filter(Boolean)
+      : Array.from(select.selectedOptions || [])
+        .map((option) => option.value.trim())
+        .filter(Boolean);
+
+    if (!normalizedSelection.length && select.dataset.pendingSkills) {
+      try {
+        const stored = JSON.parse(select.dataset.pendingSkills);
+        if (Array.isArray(stored)) {
+          normalizedSelection = stored;
+        }
+      } catch (error) {
+        select.dataset.pendingSkills = '[]';
+      }
+    } else {
+      select.dataset.pendingSkills = JSON.stringify(normalizedSelection);
+    }
+
+    const selectedSet = new Set(normalizedSelection);
+    const listSize = Math.min(Math.max(state.skills.length, 4), 8);
+
+    select.innerHTML = '';
+    select.multiple = true;
+    if (listSize > 0) {
+      select.size = listSize;
+    }
+
+    if (!state.skillsLoaded) {
+      const option = document.createElement('option');
+      option.value = '';
+      option.textContent = 'Carregando skills...';
+      option.disabled = true;
+      option.selected = true;
+      select.appendChild(option);
+      select.disabled = true;
+      return;
+    }
+
+    if (!state.skills.length) {
+      const option = document.createElement('option');
+      option.value = '';
+      option.textContent = 'Nenhuma skill disponível';
+      option.disabled = true;
+      option.selected = true;
+      select.appendChild(option);
+      select.disabled = true;
+      return;
+    }
+
+    select.disabled = false;
+
+    state.skills.forEach((skill) => {
+      const option = document.createElement('option');
+      option.value = skill.nome;
+      option.textContent = skill.nome;
+      if (selectedSet.has(skill.nome)) {
+        option.selected = true;
+        selectedSet.delete(skill.nome);
+      }
+      select.appendChild(option);
+    });
+
+    if (selectedSet.size) {
+      selectedSet.forEach((value) => {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = value;
+        option.selected = true;
+        select.appendChild(option);
+      });
+    }
+
+    select.dataset.pendingSkills = JSON.stringify(
+      Array.from(select.selectedOptions || []).map((option) => option.value.trim()).filter(Boolean)
+    );
+  }
+
   const resetFormSelects = () => {
     renderDepartamentoSelect(elements.formDeptSelect, 'Selecione um departamento');
     renderSetorSelect(elements.formSetorSelect, '', '');
+    renderSkillSelect(elements.formTagsSelect, []);
+    renderSkillSelect(elements.editTagsSelect, []);
   };
 
   const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
@@ -282,8 +369,37 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  async function loadSkills() {
+    state.skillsLoaded = false;
+    try {
+      const response = await apiFetch('/skills');
+      if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
+      if (!response.ok) {
+        throw new Error('Falha ao carregar skills.');
+      }
+      const data = await response.json();
+      const items = data.items ?? data.data ?? [];
+      state.skills = items
+        .map((item) => ({
+          id: String(item.id ?? item.id_skill ?? ''),
+          nome: item.nome ?? '',
+          descricao: item.descricao ?? ''
+        }))
+        .filter((skill) => skill.nome)
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    } catch (error) {
+      console.error(error);
+      mensagem('alerta', 'Não foi possível carregar as skills.');
+      state.skills = [];
+    } finally {
+      state.skillsLoaded = true;
+      renderSkillSelect(elements.formTagsSelect);
+      renderSkillSelect(elements.editTagsSelect);
+    }
+  }
+
   async function loadReferenceData() {
-    await Promise.all([loadDepartamentos(), loadSetores()]);
+    await Promise.all([loadDepartamentos(), loadSetores(), loadSkills()]);
     if (elements.formDeptSelect) {
       elements.formDeptSelect.addEventListener('change', (event) => {
         renderSetorSelect(elements.formSetorSelect, event.target.value, '');
@@ -658,7 +774,7 @@ async function fetchVaga(id) {
     setFieldValue('edit-cargahoraria', vaga.cargahoraria);
     setFieldValue('edit-nivel', vaga.nivel);
     setFieldValue('edit-gestorresponsavel', vaga.gestorresponsavel);
-    setFieldValue('edit-tags', Array.isArray(vaga.tags) ? vaga.tags.join(', ') : '');
+    renderSkillSelect(elements.editTagsSelect, Array.isArray(vaga.tags) ? vaga.tags : []);
     const situacaoSelect = document.getElementById('edit-situacao');
     if (situacaoSelect) situacaoSelect.value = vaga.situacao ? 'true' : 'false';
 
@@ -811,14 +927,30 @@ async function fetchVaga(id) {
     ];
     return fields.reduce((acc, field) => {
       const el = document.getElementById(prefix ? `${prefix}-${field}` : field);
-      acc[field] = (el?.value ?? '').trim();
+      if (!el) {
+        acc[field] = '';
+        return acc;
+      }
+      if (el.multiple) {
+        acc[field] = Array.from(el.selectedOptions || [])
+          .map((option) => option.value.trim())
+          .filter(Boolean);
+      } else {
+        acc[field] = (el.value ?? '').trim();
+      }
       return acc;
     }, {});
   }
 
   function validateRequired(values, labels) {
     for (const [field, label] of Object.entries(labels)) {
-      if (!values[field]) {
+      const value = values[field];
+      const isEmpty =
+        value === undefined ||
+        value === null ||
+        (typeof value === 'string' && !value.trim()) ||
+        (Array.isArray(value) && value.length === 0);
+      if (isEmpty) {
         mensagem('alerta', `${label} \u00e9 obrigat\u00f3rio!`);
         return false;
       }
@@ -838,10 +970,12 @@ async function fetchVaga(id) {
       prazocandidatura: values.prazocandidatura,
       gestorresponsavel: values.gestorresponsavel,
       situacao: values.situacao === 'true',
-      tags: values.tags
-        .split(',')
-        .map((tag) => tag.trim())
-        .filter(Boolean),
+      tags: Array.isArray(values.tags)
+        ? values.tags.map((tag) => tag.trim()).filter(Boolean)
+        : (values.tags || '')
+          .split(',')
+          .map((tag) => tag.trim())
+          .filter(Boolean),
       departamento_id: Number(values.departamento),
       setor_id: Number(values.setor)
     };
@@ -883,6 +1017,7 @@ async function fetchVaga(id) {
         mensagem('sucesso', 'Vaga registrada com sucesso!');
         elements.form.reset();
         renderSetorSelect(elements.formSetorSelect, '', '');
+        renderSkillSelect(elements.formTagsSelect, []);
         hideModal(elements.modal);
         await loadVagas();
       } else if (response.status === 409 && data?.message) {

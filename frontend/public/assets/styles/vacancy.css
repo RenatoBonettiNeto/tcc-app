@@ -426,6 +426,57 @@ body.modal-open { overflow: hidden; }
   resize: vertical;
 }
 
+.skills-select {
+  grid-column: 1 / -1;
+  min-height: 150px;
+  border-radius: 14px;
+  border: 1px solid rgba(37, 99, 235, 0.35);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), #f9fbff);
+  padding: 6px;
+  color: var(--text);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.08);
+}
+
+.skills-hint {
+  grid-column: 1 / -1;
+  margin: -4px 0 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.skills-select:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+  outline: none;
+}
+
+.skills-select option {
+  padding: 6px 10px;
+  border-radius: 8px;
+  margin: 2px 0;
+  cursor: pointer;
+}
+
+.skills-select option:checked {
+  background: var(--brand);
+  color: #fff;
+}
+
+.skills-select::-webkit-scrollbar {
+  width: 8px;
+}
+
+.skills-select::-webkit-scrollbar-track {
+  background: rgba(37, 99, 235, 0.08);
+  border-radius: 999px;
+}
+
+.skills-select::-webkit-scrollbar-thumb {
+  background: rgba(37, 99, 235, 0.45);
+  border-radius: 999px;
+}
+
 #vacancy-form input,
 #vacancy-form select,
 #vacancy-form textarea,

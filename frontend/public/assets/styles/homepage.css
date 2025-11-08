@@ -1,8 +1,20 @@
+:root {
+  --home-bg-start: #eef1ff;
+  --home-bg-end: #f8fbff;
+  --home-surface: rgba(255, 255, 255, 0.94);
+  --home-border: rgba(148, 163, 184, 0.3);
+  --home-text: #0f172a;
+  --home-muted: #64748b;
+}
+
 body {
   margin: 0;
-  background: #f5f7fb;
-  color: #1f2937;
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  min-height: 100vh;
+  background: radial-gradient(circle at 18% 18%, rgba(37, 99, 235, 0.18), transparent 55%),
+    radial-gradient(circle at 82% 0%, rgba(14, 165, 233, 0.18), transparent 60%),
+    linear-gradient(160deg, var(--home-bg-start) 0%, var(--home-bg-end) 55%, #ffffff 100%);
+  color: var(--home-text);
+  font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
 
 #mensagem {
@@ -10,20 +22,21 @@ body {
 }
 
 .homepage {
-  max-width: 1200px;
-  margin: 110px auto 48px;
-  padding: 0 24px 64px;
+  max-width: 1240px;
+  margin: 120px auto 64px;
+  padding: 0 32px 80px;
   display: flex;
   flex-direction: column;
   gap: 32px;
 }
 
 .dashboard-section {
-  background: #ffffff;
-  border-radius: 20px;
-  border: 1px solid #d9dfe8;
-  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.08);
-  padding: 28px 32px 36px;
+  background: var(--home-surface);
+  border-radius: 24px;
+  border: 1px solid var(--home-border);
+  box-shadow: 0 28px 60px -32px rgba(15, 23, 42, 0.35);
+  backdrop-filter: blur(14px);
+  padding: 32px 36px 40px;
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -37,14 +50,14 @@ body {
 
 .dashboard-header h1 {
   margin: 0;
-  font-size: 2rem;
-  color: #1f2937;
+  font-size: 2.2rem;
+  color: var(--home-text);
 }
 
 .dashboard-header p {
   margin: 0;
-  color: #64748b;
-  font-size: 0.98rem;
+  color: var(--home-muted);
+  font-size: 1rem;
 }
 
 .dashboard-grid {
@@ -56,27 +69,28 @@ body {
 .dashboard-empty {
   margin: 0;
   padding: 24px;
-  border-radius: 16px;
-  background: #f1f5f9;
-  color: #475569;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--home-muted);
   text-align: center;
+  border: 1px solid var(--home-border);
 }
 
 .dashboard-card {
-  border-radius: 18px;
-  padding: 22px;
+  border-radius: 22px;
+  padding: 24px;
   color: #fff;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 140px;
-  box-shadow: 0 18px 32px rgba(15, 23, 42, 0.12);
+  min-height: 150px;
+  box-shadow: 0 28px 40px rgba(15, 23, 42, 0.18);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .dashboard-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 22px 40px rgba(15, 23, 42, 0.18);
+  box-shadow: 0 32px 55px rgba(15, 23, 42, 0.22);
 }
 
 .dashboard-card span {
@@ -94,7 +108,7 @@ body {
 
 .dashboard-card p {
   margin: 16px 0 0;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   opacity: 0.9;
   line-height: 1.4;
 }
@@ -167,10 +181,10 @@ body {
 
 .modal-content {
   position: relative;
-  background: #ffffff;
-  border-radius: 20px;
-  border: 1px solid #d9dfe8;
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+  background: var(--home-surface);
+  border-radius: 24px;
+  border: 1px solid var(--home-border);
+  box-shadow: 0 32px 70px rgba(15, 23, 42, 0.3);
   padding: 32px;
   width: min(920px, 95vw);
   max-height: 90vh;
@@ -190,7 +204,7 @@ body {
   text-transform: uppercase;
   font-size: 0.8rem;
   letter-spacing: 0.08em;
-  color: #475569;
+  color: var(--home-muted);
   margin: 0 0 6px;
 }
 
@@ -304,33 +318,33 @@ body {
 .btn-outline {
   cursor: pointer;
   font-weight: 600;
-  border-radius: 12px;
+  border-radius: 999px;
   transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
   font-size: 1rem;
 }
 
 .btn-primary {
-  padding: 12px 24px;
+  padding: 12px 26px;
   border: none;
-  background: #2563eb;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
   color: #fff;
-  box-shadow: 0 14px 24px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 20px 45px -20px rgba(37, 99, 235, 0.75);
 }
 
 .btn-primary:hover {
   transform: translateY(-1px);
-  box-shadow: 0 16px 28px rgba(37, 99, 235, 0.3);
+  box-shadow: 0 26px 55px -22px rgba(37, 99, 235, 0.82);
 }
 
 .btn-outline {
   padding: 12px 20px;
-  border: 1px solid #94a3b8;
-  background: transparent;
-  color: #475569;
+  border: 1px solid rgba(37, 99, 235, 0.35);
+  background: rgba(255, 255, 255, 0.9);
+  color: #2563eb;
 }
 
 .btn-outline:hover {
-  background: #f8fafc;
+  background: rgba(37, 99, 235, 0.12);
 }
 
 .onboarding-actions {

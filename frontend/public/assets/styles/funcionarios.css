@@ -1,26 +1,31 @@
 :root {
-  --emp-bg: #f5f7fb;
-  --emp-surface: #ffffff;
-  --emp-border: #d9dfe8;
-  --emp-text: #1f2a37;
+  --emp-bg-start: #eef1ff;
+  --emp-bg-end: #f7fbff;
+  --emp-surface: rgba(255, 255, 255, 0.94);
+  --emp-border: rgba(148, 163, 184, 0.32);
+  --emp-text: #0f1f33;
   --emp-muted: #5f6b7c;
   --emp-accent: #2563eb;
-  --emp-accent-soft: rgba(37, 99, 235, 0.12);
+  --emp-accent-strong: #1d4ed8;
+  --emp-accent-soft: rgba(37, 99, 235, 0.14);
   --emp-danger: #dc2626;
   --emp-success: #15803d;
 }
 
 body {
-  background: var(--emp-bg);
+  background: radial-gradient(circle at 15% 15%, rgba(37, 99, 235, 0.18), transparent 55%),
+    radial-gradient(circle at 85% 0%, rgba(14, 165, 233, 0.18), transparent 60%),
+    linear-gradient(165deg, var(--emp-bg-start) 0%, var(--emp-bg-end) 55%, #ffffff 100%);
   color: var(--emp-text);
   margin: 0;
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  min-height: 100vh;
 }
 
 .employees-page {
-  max-width: 1200px;
-  margin: 110px auto 48px;
-  padding: 0 24px 64px;
+  max-width: 1240px;
+  margin: 120px auto 64px;
+  padding: 0 32px 80px;
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -29,9 +34,10 @@ body {
 .employees-toolbar {
   background: var(--emp-surface);
   border: 1px solid var(--emp-border);
-  border-radius: 16px;
-  padding: 24px 28px;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+  border-radius: 24px;
+  padding: 30px 36px;
+  box-shadow: 0 28px 60px -32px rgba(15, 23, 42, 0.35);
+  backdrop-filter: blur(14px);
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -69,12 +75,20 @@ body {
 
 .filter-group input,
 .filter-group select {
-  padding: 10px 12px;
-  border-radius: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
   border: 1px solid var(--emp-border);
   background: #fff;
   font-size: 0.97rem;
   color: var(--emp-text);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.filter-group input:focus,
+.filter-group select:focus {
+  border-color: var(--emp-accent);
+  box-shadow: 0 0 0 4px var(--emp-accent-soft);
+  outline: none;
 }
 
 .filter-group select[multiple] {
@@ -84,9 +98,9 @@ body {
 .employees-table-section {
   background: var(--emp-surface);
   border: 1px solid var(--emp-border);
-  border-radius: 16px;
+  border-radius: 24px;
   padding: 0;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 28px 60px -32px rgba(15, 23, 42, 0.35);
 }
 
 .table-wrapper {
@@ -160,21 +174,21 @@ tbody tr:hover {
 .btn-outline {
   cursor: pointer;
   font-weight: 600;
-  border-radius: 10px;
+  border-radius: 999px;
   transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
 .btn-primary {
-  padding: 12px 22px;
+  padding: 12px 26px;
   border: none;
-  background: var(--emp-accent);
+  background: linear-gradient(135deg, var(--emp-accent) 0%, var(--emp-accent-strong) 70%);
   color: #fff;
-  box-shadow: 0 10px 18px rgba(37, 99, 235, 0.18);
+  box-shadow: 0 18px 40px -18px rgba(37, 99, 235, 0.7);
 }
 
 .btn-primary:hover {
   transform: translateY(-1px);
-  box-shadow: 0 12px 24px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 24px 52px -22px rgba(37, 99, 235, 0.75);
 }
 
 .btn-primary:disabled {
@@ -184,9 +198,9 @@ tbody tr:hover {
 }
 
 .btn-outline {
-  padding: 10px 18px;
-  border: 1px solid var(--emp-accent);
-  background: transparent;
+  padding: 11px 22px;
+  border: 1px solid rgba(37, 99, 235, 0.35);
+  background: rgba(255, 255, 255, 0.9);
   color: var(--emp-accent);
 }
 

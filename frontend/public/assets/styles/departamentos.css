@@ -1,11 +1,13 @@
 :root {
-  --dept-bg: #f4f6fb;
-  --dept-surface: #ffffff;
-  --dept-border: #d4dbea;
-  --dept-text: #142033;
+  --dept-bg-start: #eff2ff;
+  --dept-bg-end: #f8fbff;
+  --dept-surface: rgba(255, 255, 255, 0.94);
+  --dept-border: rgba(148, 163, 184, 0.28);
+  --dept-text: #0f1f33;
   --dept-muted: #5f6c85;
   --dept-accent: #2563eb;
-  --dept-accent-soft: rgba(37, 99, 235, 0.12);
+  --dept-accent-strong: #1d4ed8;
+  --dept-accent-soft: rgba(37, 99, 235, 0.15);
   --dept-danger: #dc2626;
   --dept-success: #15803d;
 }
@@ -18,15 +20,18 @@
 
 body {
   margin: 0;
-  background: var(--dept-bg);
+  background: radial-gradient(circle at 15% 15%, rgba(37, 99, 235, 0.18), transparent 55%),
+    radial-gradient(circle at 85% 0%, rgba(56, 189, 248, 0.18), transparent 60%),
+    linear-gradient(165deg, var(--dept-bg-start) 0%, var(--dept-bg-end) 55%, #ffffff 100%);
   color: var(--dept-text);
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  min-height: 100vh;
 }
 
 .departments-page {
-  max-width: 1100px;
-  margin: 110px auto 56px;
-  padding: 0 24px 64px;
+  max-width: 1240px;
+  margin: 120px auto 64px;
+  padding: 0 32px 80px;
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -35,12 +40,13 @@ body {
 .departments-toolbar {
   background: var(--dept-surface);
   border: 1px solid var(--dept-border);
-  border-radius: 16px;
-  padding: 24px 28px;
-  box-shadow: 0 16px 36px rgba(20, 32, 51, 0.08);
+  border-radius: 24px;
+  padding: 30px 36px;
+  box-shadow: 0 28px 60px -32px rgba(15, 23, 42, 0.35);
   display: flex;
   flex-direction: column;
   gap: 20px;
+  backdrop-filter: blur(14px);
 }
 
 .toolbar-primary {
@@ -82,34 +88,42 @@ body {
 .filter-group input,
 .filter-group select {
   border: 1px solid var(--dept-border);
-  border-radius: 10px;
-  padding: 10px 12px;
+  border-radius: 12px;
+  padding: 12px 14px;
   font-size: 0.96rem;
   background: #fff;
   color: var(--dept-text);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.filter-group input:focus,
+.filter-group select:focus {
+  border-color: var(--dept-accent);
+  box-shadow: 0 0 0 4px var(--dept-accent-soft);
+  outline: none;
 }
 
 .btn-primary,
 .btn-outline {
-  border-radius: 10px;
-  padding: 10px 16px;
+  border-radius: 999px;
+  padding: 12px 22px;
   font-weight: 600;
   font-size: 0.95rem;
   cursor: pointer;
-  transition: transform 0.1s ease, box-shadow 0.2s ease;
+  transition: transform 0.15s ease, box-shadow 0.2s ease;
   border: 1px solid transparent;
 }
 
 .btn-primary {
-  background: var(--dept-accent);
-  border-color: var(--dept-accent);
+  background: linear-gradient(135deg, var(--dept-accent) 0%, var(--dept-accent-strong) 70%);
+  border-color: transparent;
   color: #fff;
-  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.18);
+  box-shadow: 0 18px 40px -18px rgba(37, 99, 235, 0.7);
 }
 
 .btn-primary:hover {
   transform: translateY(-1px);
-  box-shadow: 0 10px 22px rgba(37, 99, 235, 0.22);
+  box-shadow: 0 24px 48px -20px rgba(37, 99, 235, 0.75);
 }
 
 .btn-primary:disabled {
@@ -119,22 +133,23 @@ body {
 }
 
 .btn-outline {
-  background: #fff;
-  border-color: var(--dept-border);
-  color: var(--dept-text);
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(37, 99, 235, 0.3);
+  color: var(--dept-accent);
 }
 
 .btn-outline:hover {
   border-color: var(--dept-accent);
   color: var(--dept-accent);
+  box-shadow: inset 0 0 0 1px var(--dept-accent-soft);
 }
 
 .departments-table-section,
 .departments-tree-section {
   background: var(--dept-surface);
   border: 1px solid var(--dept-border);
-  border-radius: 16px;
-  box-shadow: 0 16px 36px rgba(20, 32, 51, 0.08);
+  border-radius: 24px;
+  box-shadow: 0 28px 60px -32px rgba(15, 23, 42, 0.35);
 }
 
 .departments-table-section {

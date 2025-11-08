@@ -1,11 +1,13 @@
 :root {
-  --profile-bg: #f5f7fb;
-  --profile-surface: #ffffff;
-  --profile-border: #d9dfe8;
-  --profile-text: #1f2a37;
+  --profile-bg-start: #eef1ff;
+  --profile-bg-end: #f7fbff;
+  --profile-surface: rgba(255, 255, 255, 0.94);
+  --profile-border: rgba(148, 163, 184, 0.3);
+  --profile-text: #0f1f33;
   --profile-muted: #5f6b7c;
   --profile-accent: #2563eb;
-  --profile-accent-soft: rgba(37, 99, 235, 0.12);
+  --profile-accent-strong: #1d4ed8;
+  --profile-accent-soft: rgba(37, 99, 235, 0.14);
   --profile-success: #15803d;
   --profile-danger: #dc2626;
   --profile-skill-pending-bg: rgba(37, 99, 235, 0.12);
@@ -18,15 +20,18 @@
 
 body {
   margin: 0;
-  background-color: var(--profile-bg);
+  background: radial-gradient(circle at 20% 20%, rgba(37, 99, 235, 0.18), transparent 55%),
+    radial-gradient(circle at 80% 0%, rgba(129, 140, 248, 0.15), transparent 60%),
+    linear-gradient(165deg, var(--profile-bg-start) 0%, var(--profile-bg-end) 50%, #ffffff 100%);
   color: var(--profile-text);
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  min-height: 100vh;
 }
 
 .profile-container {
-  max-width: 1100px;
-  margin: 110px auto 48px;
-  padding: 0 24px 64px;
+  max-width: 1220px;
+  margin: 120px auto 64px;
+  padding: 0 32px 80px;
   display: flex;
   flex-direction: column;
   gap: 32px;
@@ -50,9 +55,10 @@ body {
 .profile-list {
   background: var(--profile-surface);
   border: 1px solid var(--profile-border);
-  border-radius: 16px;
-  padding: 28px 32px;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+  border-radius: 24px;
+  padding: 32px 36px;
+  box-shadow: 0 28px 60px -32px rgba(15, 23, 42, 0.35);
+  backdrop-filter: blur(14px);
 }
 
 .section-header {
@@ -153,26 +159,22 @@ body {
 .action-button {
   cursor: pointer;
   font-weight: 600;
-  border-radius: 10px;
+  border-radius: 999px;
   transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
 .btn-primary {
   align-self: flex-start;
-  padding: 12px 24px;
+  padding: 12px 28px;
   border: none;
-  background: var(--profile-accent);
+  background: linear-gradient(135deg, var(--profile-accent) 0%, var(--profile-accent-strong) 70%);
   color: #fff;
-  box-shadow: 0 10px 18px rgba(37, 99, 235, 0.18);
+  box-shadow: 0 18px 40px -20px rgba(37, 99, 235, 0.7);
 }
 
 .btn-primary:hover {
   transform: translateY(-1px);
-  box-shadow: 0 12px 24px rgba(37, 99, 235, 0.2);
-}
-
-.btn-primary:active {
-  transform: translateY(0);
+  box-shadow: 0 22px 48px -20px rgba(37, 99, 235, 0.8);
 }
 
 .btn-primary:disabled {
@@ -182,9 +184,9 @@ body {
 }
 
 .btn-outline {
-  padding: 12px 20px;
-  border: 1px solid var(--profile-accent);
-  background: transparent;
+  padding: 11px 24px;
+  border: 1px solid rgba(37, 99, 235, 0.35);
+  background: rgba(255, 255, 255, 0.9);
   color: var(--profile-accent);
 }
 

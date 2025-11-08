@@ -14,6 +14,7 @@ router.get('/usuarios/disponiveis', funcionarioController.listAvailableUsers);
 router.get('/usuarios/vinculados', funcionarioController.listLinkedUsers);
 router.get('/:id/documentos', funcionarioController.listDocuments);
 router.get('/:id/documentos/:documentoId/download', funcionarioController.downloadDocument);
+router.patch('/:id/documentos/:documentoId', funcionarioController.updateDocument);
 router.patch('/:id/documentos/:documentoId/revisao', funcionarioController.reviewDocument);
 router.patch('/:id/restaurar', funcionarioController.restore);
 router.get('/:id', funcionarioController.show);

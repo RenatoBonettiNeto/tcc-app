@@ -37,7 +37,17 @@ const STATUS_CLASS = {
 
 const SKILL_LEVEL_MIN = 1;
 const SKILL_LEVEL_MAX = 5;
-const DEFAULT_SKILL_LEVEL = 1;
+const SKILL_STATUS = {
+  PENDENTE: 'pendente',
+  APROVADA: 'aprovada',
+  REPROVADA: 'reprovada'
+};
+const SKILL_STATUS_LABEL = {
+  pendente: 'Pendente',
+  aprovada: 'Aprovada',
+  reprovada: 'Reprovada'
+};
+const DEFAULT_SKILL_STATUS = SKILL_STATUS.PENDENTE;
 
 function normalizeSkillLevelValue(value) {
   if (value === undefined || value === null || value === '') return null;
@@ -48,81 +58,119 @@ function normalizeSkillLevelValue(value) {
   return intLevel;
 }
 
-function buildSkill(nome, nivel) {
+function normalizeSkillStatusValue(value) {
+  if (typeof value !== 'string') return DEFAULT_SKILL_STATUS;
+  const normalized = value.trim().toLowerCase();
+  if (!normalized) return DEFAULT_SKILL_STATUS;
+  if (normalized === SKILL_STATUS.APROVADA || normalized === SKILL_STATUS.REPROVADA) {
+    return normalized;
+  }
+  return DEFAULT_SKILL_STATUS;
+}
+
+function normalizeCatalogIdValue(value) {
+  const number = Number(value);
+  if (!Number.isInteger(number) || number <= 0) return null;
+  return number;
+}
+
+function normalizeSkillDescriptionValue(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return trimmed.slice(0, 500);
+}
+
+function buildSkill(nome, options = {}) {
   if (!nome) return null;
+  const normalizedNome = typeof nome === 'string' ? nome.trim() : '';
+  if (!normalizedNome) return null;
+
+  const {
+    nivel = null,
+    status = DEFAULT_SKILL_STATUS,
+    descricao = null,
+    catalogoId = null
+  } = options;
+
   const level = normalizeSkillLevelValue(nivel);
-  return {
-    nome,
-    nivel: level !== null ? level : DEFAULT_SKILL_LEVEL
+  const finalStatus = normalizeSkillStatusValue(status);
+  const finalDescricao = normalizeSkillDescriptionValue(descricao);
+  const finalCatalogoId = normalizeCatalogIdValue(catalogoId);
+
+  const skill = {
+    nome: normalizedNome,
+    nivel: level,
+    status: finalStatus
   };
+
+  if (finalDescricao) {
+    skill.descricao = finalDescricao;
+  }
+
+  if (finalCatalogoId !== null) {
+    skill.catalogoId = finalCatalogoId;
+  }
+
+  return skill;
 }
 
 function sanitizeSkillFromRaw(raw) {
   if (!raw) return null;
   if (typeof raw === 'string') {
-    const trimmed = raw.trim();
-    if (!trimmed) return null;
-    let nome = trimmed;
-    let nivel = null;
-    const colonIndex = trimmed.lastIndexOf(':');
-    if (colonIndex > -1) {
-      const potentialNome = trimmed.slice(0, colonIndex).trim();
-      const potentialNivel = trimmed.slice(colonIndex + 1).trim();
-      if (potentialNome) {
-        const parsedNivel = normalizeSkillLevelValue(potentialNivel);
-        if (parsedNivel !== null) {
-          nome = potentialNome;
-          nivel = parsedNivel;
-        }
-      }
-    }
-    return buildSkill(nome, nivel);
+    const parsed = parseSkillFromInput(raw);
+    if (!parsed) return null;
+    return buildSkill(parsed.nome, parsed);
   }
   if (typeof raw === 'object') {
     const nome = typeof raw.nome === 'string' ? raw.nome.trim() : '';
     if (!nome) return null;
-    return buildSkill(nome, raw.nivel);
+    return buildSkill(nome, {
+      nivel: raw.nivel,
+      status: raw.status,
+      descricao: raw.descricao,
+      catalogoId: raw.catalogoId ?? raw.id ?? raw.catalogo_id
+    });
   }
   return null;
 }
 
 function sanitizeSkillList(skills) {
   const result = [];
-  const seen = new Set();
+  const indexByName = new Map();
   (Array.isArray(skills) ? skills : []).forEach((item) => {
     const skill = sanitizeSkillFromRaw(item);
     if (!skill) return;
     const key = skill.nome.toLowerCase();
-    if (seen.has(key)) return;
-    seen.add(key);
+    if (indexByName.has(key)) {
+      const existing = result[indexByName.get(key)];
+      if (typeof skill.nivel === 'number') {
+        existing.nivel = skill.nivel;
+      }
+      if (skill.descricao) {
+        existing.descricao = skill.descricao;
+      }
+      if (skill.catalogoId) {
+        existing.catalogoId = skill.catalogoId;
+      }
+      existing.status = skill.status || existing.status;
+      return;
+    }
+    indexByName.set(key, result.length);
     result.push(skill);
   });
-  return result;
-}
-
-function parseSkillFromInput(value) {
-  if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  let nome = trimmed;
-  let nivel = DEFAULT_SKILL_LEVEL;
-  const colonIndex = trimmed.lastIndexOf(':');
-  if (colonIndex > -1) {
-    const potentialNome = trimmed.slice(0, colonIndex).trim();
-    const potentialNivel = trimmed.slice(colonIndex + 1).trim();
-    if (!potentialNome) return null;
-    const parsedNivel = normalizeSkillLevelValue(potentialNivel);
-    if (parsedNivel === null) return null;
-    nome = potentialNome;
-    nivel = parsedNivel;
+  if (result.length > MAX_SKILLS_PER_DOCUMENT) {
+    return result.slice(0, MAX_SKILLS_PER_DOCUMENT);
   }
-  return { nome, nivel };
+  return result;
 }
 
 function formatSkillLabel(skill) {
   if (!skill) return '';
-  const level = typeof skill.nivel === 'number' ? skill.nivel : DEFAULT_SKILL_LEVEL;
-  return `${skill.nome} (Nível: ${level})`;
+  const level = typeof skill.nivel === 'number' ? skill.nivel : 'a definir';
+  const statusKey = typeof skill.status === 'string' ? skill.status : DEFAULT_SKILL_STATUS;
+  const statusLabel = SKILL_STATUS_LABEL[statusKey] || SKILL_STATUS_LABEL[DEFAULT_SKILL_STATUS];
+  return `${skill.nome} (Nível: ${level}, Status: ${statusLabel})`;
 }
 
 const metadataModalState = {
@@ -149,6 +197,214 @@ const metadataElements = {
   reviewSummary: document.getElementById('document-review-summary'),
   reviewObservation: document.getElementById('document-review-observation')
 };
+
+const skillCatalogElements = {
+  datalist: document.getElementById('document-skill-options'),
+  list: document.getElementById('document-skill-catalog-list'),
+  empty: document.getElementById('document-skill-catalog-empty'),
+  refresh: document.getElementById('document-skill-refresh'),
+  suggestions: document.getElementById('document-skill-suggestions')
+};
+
+const skillCatalogState = {
+  items: [],
+  map: new Map(),
+  loading: false,
+  loaded: false
+};
+
+function getCatalogSkillByName(nome) {
+  if (!nome) return null;
+  const key = nome.trim().toLowerCase();
+  return skillCatalogState.map.get(key) || null;
+}
+
+function updateSkillCatalogState(items) {
+  const normalized = Array.isArray(items) ? items : [];
+  skillCatalogState.items = normalized
+    .filter((item) => item && typeof item.nome === 'string')
+    .map((item) => ({
+      id: normalizeCatalogIdValue(item.id ?? item.catalogoId),
+      nome: item.nome.trim(),
+      descricao: normalizeSkillDescriptionValue(item.descricao)
+    }))
+    .sort((a, b) => a.nome.localeCompare(b.nome));
+
+  skillCatalogState.map.clear();
+  skillCatalogState.items.forEach((item) => {
+    skillCatalogState.map.set(item.nome.toLowerCase(), item);
+  });
+}
+
+function renderSkillInputSuggestions(query = '') {
+  if (!skillCatalogElements.suggestions) return;
+  const container = skillCatalogElements.suggestions;
+  container.innerHTML = '';
+  const term = typeof query === 'string' ? query.trim().toLowerCase() : '';
+
+  if (!term) {
+    container.hidden = true;
+    return;
+  }
+
+  const suggestions = skillCatalogState.items
+    .filter((item) => item.nome.toLowerCase().includes(term))
+    .slice(0, 8);
+
+  if (!suggestions.length) {
+    container.hidden = true;
+    return;
+  }
+
+  suggestions.forEach((item) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'metadata-skill-suggestion metadata-skill-suggestion--inline';
+    button.dataset.skill = item.nome;
+    button.setAttribute('role', 'option');
+
+    const name = document.createElement('span');
+    name.className = 'metadata-skill-suggestion__name';
+    name.textContent = item.nome;
+    button.appendChild(name);
+
+    if (item.descricao) {
+      const description = document.createElement('span');
+      description.className = 'metadata-skill-suggestion__desc';
+      description.textContent = item.descricao;
+      button.appendChild(description);
+    }
+
+    container.appendChild(button);
+  });
+
+  container.hidden = false;
+}
+
+function renderSkillCatalogSuggestions() {
+  if (skillCatalogElements.datalist) {
+    skillCatalogElements.datalist.innerHTML = '';
+    skillCatalogState.items.forEach((item) => {
+      const option = document.createElement('option');
+      option.value = item.nome;
+      if (item.descricao) {
+        option.label = item.descricao;
+      }
+      skillCatalogElements.datalist.appendChild(option);
+    });
+  }
+
+  if (skillCatalogElements.list) {
+    skillCatalogElements.list.innerHTML = '';
+    if (!skillCatalogState.items.length) {
+      if (skillCatalogElements.empty) {
+        skillCatalogElements.empty.textContent = skillCatalogState.loaded
+          ? 'Nenhuma skill cadastrada até o momento.'
+          : 'Carregando catálogo de skills...';
+        skillCatalogElements.empty.hidden = false;
+      }
+      return;
+    }
+
+    if (skillCatalogElements.empty) {
+      skillCatalogElements.empty.hidden = true;
+    }
+
+    skillCatalogState.items.slice(0, 30).forEach((item) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'metadata-skill-suggestion';
+      button.dataset.skill = item.nome;
+      button.textContent = item.descricao ? `${item.nome} • ${item.descricao}` : item.nome;
+      skillCatalogElements.list.appendChild(button);
+    });
+  }
+
+  renderSkillInputSuggestions(metadataElements.skillInput?.value || '');
+}
+
+async function loadSkillCatalog({ force = false } = {}) {
+  if (skillCatalogState.loading) return skillCatalogState.items;
+  if (skillCatalogState.loaded && !force) {
+    renderSkillCatalogSuggestions();
+    return skillCatalogState.items;
+  }
+
+  skillCatalogState.loading = true;
+  if (skillCatalogElements.empty) {
+    skillCatalogElements.empty.textContent = 'Carregando catálogo de skills...';
+    skillCatalogElements.empty.hidden = false;
+  }
+
+  try {
+    const resp = await apiFetch('/skills');
+    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) {
+      skillCatalogState.loaded = false;
+      return [];
+    }
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      mensagem('erro', data?.detail || 'Falha ao carregar catálogo de skills.');
+      skillCatalogState.loaded = false;
+      return [];
+    }
+    const items = Array.isArray(data?.items) ? data.items : [];
+    updateSkillCatalogState(items);
+    skillCatalogState.loaded = true;
+    renderSkillCatalogSuggestions();
+    return skillCatalogState.items;
+  } catch (err) {
+    console.error('Erro ao carregar catálogo de skills:', err);
+    if (skillCatalogElements.empty) {
+      skillCatalogElements.empty.textContent = 'Não foi possível carregar o catálogo de skills.';
+      skillCatalogElements.empty.hidden = false;
+    }
+    skillCatalogState.loaded = false;
+    return [];
+  } finally {
+    skillCatalogState.loading = false;
+  }
+}
+
+function buildSkillTooltip(skill) {
+  const parts = [];
+  const statusKey = normalizeSkillStatusValue(skill?.status);
+  const statusLabel = SKILL_STATUS_LABEL[statusKey] || SKILL_STATUS_LABEL[DEFAULT_SKILL_STATUS];
+  parts.push(`Status: ${statusLabel}`);
+  const levelText = typeof skill?.nivel === 'number' ? skill.nivel : 'a definir';
+  parts.push(`Nível: ${levelText}`);
+  if (skill?.descricao) {
+    parts.push(skill.descricao);
+  }
+  return parts.join('\n');
+}
+
+function parseSkillFromInput(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  let nome = trimmed;
+  const colonIndex = trimmed.lastIndexOf(':');
+  if (colonIndex > -1) {
+    const potentialNome = trimmed.slice(0, colonIndex).trim();
+    const potentialNivel = trimmed.slice(colonIndex + 1).trim();
+    if (potentialNome) {
+      const parsedNivel = normalizeSkillLevelValue(potentialNivel);
+      if (parsedNivel !== null) {
+        nome = potentialNome;
+      }
+    }
+  }
+  const catalogSkill = getCatalogSkillByName(nome);
+  const normalizedNome = catalogSkill?.nome || nome;
+  return {
+    nome: normalizedNome,
+    nivel: null,
+    status: DEFAULT_SKILL_STATUS,
+    descricao: catalogSkill?.descricao || null,
+    catalogoId: catalogSkill?.id || null
+  };
+}
 
 let documentos = [];
 let usuario = null;
@@ -246,10 +502,14 @@ function resetMetadataModalState() {
 function renderMetadataSkillTags() {
   if (!metadataElements.skillTags) return;
   metadataElements.skillTags.innerHTML = '';
+  metadataModalState.skills = sanitizeSkillList(metadataModalState.skills);
   metadataModalState.skills.forEach((skill) => {
+    const statusKey = normalizeSkillStatusValue(skill.status);
     const tag = document.createElement('span');
-    tag.className = 'metadata-skill-tag';
+    tag.className = `metadata-skill-tag metadata-skill-tag--${statusKey}`;
+    tag.dataset.status = statusKey;
     tag.textContent = formatSkillLabel(skill);
+    tag.title = buildSkillTooltip(skill);
     if (!metadataModalState.locked) {
       tag.appendChild(document.createTextNode(' '));
     }
@@ -275,7 +535,7 @@ function renderMetadataSkillTags() {
 function addMetadataSkill(rawValue) {
   const parsed = parseSkillFromInput(rawValue || '');
   if (!parsed) {
-    mensagem('alerta', 'Informe a skill no formato Nome:nível, com nível entre 1 e 5. Ex.: Java:3');
+    mensagem('alerta', 'Digite o nome da skill que deseja cadastrar.');
     return;
   }
   if (metadataModalState.skills.length >= MAX_SKILLS_PER_DOCUMENT) {
@@ -285,16 +545,24 @@ function addMetadataSkill(rawValue) {
   const key = parsed.nome.toLowerCase();
   const exists = metadataModalState.skills.some((skill) => skill.nome.toLowerCase() === key);
   if (exists) {
-    mensagem('alerta', 'Esta skill já foi adicionada.');
+    mensagem('alerta', 'Esta skill já está na lista.');
     return;
   }
-  metadataModalState.skills.push(buildSkill(parsed.nome, parsed.nivel));
+  const skill = buildSkill(parsed.nome, parsed);
+  if (!skill) {
+    mensagem('alerta', 'Não foi possível adicionar a skill informada.');
+    return;
+  }
+  metadataModalState.skills.push(skill);
+  metadataModalState.skills = sanitizeSkillList(metadataModalState.skills);
   renderMetadataSkillTags();
+  renderSkillInputSuggestions(metadataElements.skillInput?.value || '');
 }
 
 function removeMetadataSkill(name) {
   const key = (name || '').toLowerCase();
-  metadataModalState.skills = metadataModalState.skills.filter((skill) => skill.nome.toLowerCase() !== key);
+  metadataModalState.skills = metadataModalState.skills
+    .filter((skill) => skill.nome.toLowerCase() !== key);
   renderMetadataSkillTags();
 }
 
@@ -310,6 +578,10 @@ function closeMetadataModal() {
   metadataElements.form?.reset();
   if (metadataElements.skillTags) metadataElements.skillTags.innerHTML = '';
   if (metadataElements.reviewInfo) metadataElements.reviewInfo.setAttribute('hidden', '');
+  if (skillCatalogElements.suggestions) {
+    skillCatalogElements.suggestions.innerHTML = '';
+    skillCatalogElements.suggestions.hidden = true;
+  }
   document.removeEventListener('keydown', handleMetadataEscape);
   resetMetadataModalState();
 }
@@ -323,6 +595,12 @@ function cancelMetadataModal() {
 
 function openMetadataModal({ mode, filename, description = '', skills = [], doc = null, canEdit = true }) {
   if (!metadataElements.modal || !metadataElements.form) return null;
+
+  if (!skillCatalogState.loaded && !skillCatalogState.loading) {
+    loadSkillCatalog().catch(() => {});
+  } else {
+    renderSkillCatalogSuggestions();
+  }
 
   metadataModalState.mode = mode;
   metadataModalState.skills = normalizeSkillList(skills);
@@ -342,6 +620,10 @@ function openMetadataModal({ mode, filename, description = '', skills = [], doc 
   if (metadataElements.skillInput) {
     metadataElements.skillInput.value = '';
     metadataElements.skillInput.disabled = metadataModalState.locked;
+  }
+  if (skillCatalogElements.suggestions) {
+    skillCatalogElements.suggestions.innerHTML = '';
+    skillCatalogElements.suggestions.hidden = true;
   }
   if (metadataElements.skillAdd) {
     metadataElements.skillAdd.disabled = metadataModalState.locked;
@@ -456,6 +738,7 @@ async function handleMetadataFormSubmit(event) {
     if (resultado.ok) {
       closeMetadataModal();
       await carregarDocumentos();
+      await loadSkillCatalog({ force: true });
     }
     return;
   }
@@ -609,18 +892,43 @@ function initMetadataModal() {
     metadataElements.skillAdd.addEventListener('click', () => {
       if (metadataModalState.locked) return;
       addMetadataSkill(metadataElements.skillInput?.value);
-      if (metadataElements.skillInput) metadataElements.skillInput.value = '';
+      if (metadataElements.skillInput) {
+        metadataElements.skillInput.value = '';
+        renderSkillInputSuggestions('');
+      }
     });
   }
 
   if (metadataElements.skillInput) {
+    metadataElements.skillInput.addEventListener('input', (event) => {
+      if (metadataModalState.locked) return;
+      renderSkillInputSuggestions(event.target.value);
+    });
+
     metadataElements.skillInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        if (skillCatalogElements.suggestions) {
+          skillCatalogElements.suggestions.hidden = true;
+        }
+        return;
+      }
       if (event.key === 'Enter') {
         event.preventDefault();
         if (metadataModalState.locked) return;
         addMetadataSkill(metadataElements.skillInput.value);
         metadataElements.skillInput.value = '';
+        renderSkillInputSuggestions('');
       }
+    });
+
+    metadataElements.skillInput.addEventListener('change', (event) => {
+      if (metadataModalState.locked) return;
+      const value = event.target.value;
+      if (!value) return;
+      if (!getCatalogSkillByName(value)) return;
+      addMetadataSkill(value);
+      event.target.value = '';
+      renderSkillInputSuggestions('');
     });
   }
 
@@ -630,6 +938,41 @@ function initMetadataModal() {
       const button = event.target.closest('button.metadata-skill-remove');
       if (!button) return;
       removeMetadataSkill(button.dataset.skill);
+    });
+  }
+
+  if (skillCatalogElements.list) {
+    skillCatalogElements.list.addEventListener('click', (event) => {
+      if (metadataModalState.locked) return;
+      const button = event.target.closest('button.metadata-skill-suggestion');
+      if (!button) return;
+      addMetadataSkill(button.dataset.skill || '');
+      if (metadataElements.skillInput) {
+        metadataElements.skillInput.value = '';
+        metadataElements.skillInput.focus();
+      }
+      renderSkillInputSuggestions('');
+    });
+  }
+
+  if (skillCatalogElements.suggestions) {
+    skillCatalogElements.suggestions.addEventListener('click', (event) => {
+      if (metadataModalState.locked) return;
+      const button = event.target.closest('button.metadata-skill-suggestion');
+      if (!button) return;
+      addMetadataSkill(button.dataset.skill || '');
+      if (metadataElements.skillInput) {
+        metadataElements.skillInput.value = '';
+        metadataElements.skillInput.focus();
+      }
+      renderSkillInputSuggestions('');
+    });
+  }
+
+  if (skillCatalogElements.refresh) {
+    skillCatalogElements.refresh.addEventListener('click', async () => {
+      await loadSkillCatalog({ force: true });
+      mensagem('sucesso', 'Catálogo de skills atualizado.');
     });
   }
 
@@ -682,9 +1025,12 @@ function renderDocumentList() {
       const skillsWrapper = document.createElement('div');
       skillsWrapper.className = 'doc-skill-tags';
       doc.skills.forEach((skill) => {
+        const statusKey = normalizeSkillStatusValue(skill.status);
         const tag = document.createElement('span');
-        tag.className = 'doc-skill-tag';
+        tag.className = `doc-skill-tag doc-skill-tag--${statusKey}`;
+        tag.dataset.status = statusKey;
         tag.textContent = formatSkillLabel(skill);
+        tag.title = buildSkillTooltip(skill);
         skillsWrapper.appendChild(tag);
       });
       nameContainer.appendChild(skillsWrapper);
@@ -984,6 +1330,7 @@ async function processFiles(files, tipo) {
       mensagem('sucesso', uploadedCount > 1 ? 'Arquivos enviados.' : 'Arquivo enviado.');
       await carregarDocumentos();
       await carregarUsuario();
+      await loadSkillCatalog({ force: true });
     } else if (cancelled) {
       mensagem('alerta', 'Envio cancelado.');
     }
@@ -1189,6 +1536,7 @@ function initPasswordModal() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+  loadSkillCatalog().catch(() => {});
   initUploadArea();
   initMetadataModal();
   initContactForm();

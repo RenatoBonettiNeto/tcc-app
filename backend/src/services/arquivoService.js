@@ -1,5 +1,6 @@
 ﻿const fs = require('fs/promises');
 const { Arquivos, Usuarios, Candidaturas, Vaga, Funcionarios, db } = require('../config/database');
+const skillService = require('./skillService');
 const {
   DOCUMENT_TYPE_CONFIG,
   MAX_FILES_PER_USER,
@@ -7,10 +8,9 @@ const {
   DEFAULT_STATUS,
   DOCUMENT_STATUS
 } = require('../constants/documentos');
-const { normalizeSkills, normalizeSkillLevel } = require('../utils/validators');
+const { sanitizeSkillsCollection } = require('../utils/validators');
 
 const MAX_SKILLS_PER_DOCUMENT = 20;
-const DEFAULT_SKILL_LEVEL = 1;
 
 async function ensureCountLimit(userId) {
   const total = await Arquivos.count({ where: { id_usuario: userId } });
@@ -40,67 +40,55 @@ function sanitizeDescription(value) {
   return trimmed.slice(0, 2000);
 }
 
-function sanitizeSkillLevel(value) {
-  const level = normalizeSkillLevel(value);
-  return level !== null ? level : DEFAULT_SKILL_LEVEL;
-}
-
-function sanitizeSkillObject(raw) {
-  if (!raw) return null;
-  if (typeof raw === 'string') {
-    const normalized = normalizeSkills([raw]);
-    return normalized.length ? sanitizeSkillObject(normalized[0]) : null;
-  }
-  if (typeof raw === 'object') {
-    const nome = typeof raw.nome === 'string' ? raw.nome.trim() : '';
-    if (!nome) return null;
-    return {
-      nome,
-      nivel: sanitizeSkillLevel(raw.nivel)
-    };
-  }
-  return null;
-}
-
 function sanitizeSkillsList(input) {
-  const normalized = normalizeSkills(input);
-  if (!Array.isArray(normalized) || !normalized.length) return [];
-
-  const result = [];
-  const seen = new Set();
-
-  normalized.forEach((item) => {
-    const skill = sanitizeSkillObject(item);
-    if (!skill) return;
-    const key = skill.nome.toLowerCase();
-    if (seen.has(key)) return;
-    result.push(skill);
-    seen.add(key);
-  });
-
-  if (result.length > MAX_SKILLS_PER_DOCUMENT) {
-    return result.slice(0, MAX_SKILLS_PER_DOCUMENT);
-  }
-
-  return result;
+  return sanitizeSkillsCollection(input, { limit: MAX_SKILLS_PER_DOCUMENT });
 }
 
 function mergeSkills(baseList = [], extraList = []) {
-  const merged = [];
-  const seen = new Set();
+  const base = sanitizeSkillsCollection(baseList);
+  const extras = sanitizeSkillsCollection(extraList);
+  const mergedMap = new Map();
 
-  const addSkill = (raw) => {
-    const skill = sanitizeSkillObject(raw);
-    if (!skill) return;
-    const key = skill.nome.toLowerCase();
-    if (seen.has(key)) return;
-    merged.push(skill);
-    seen.add(key);
+  const upsert = (skill) => {
+    if (!skill || typeof skill !== 'object') return;
+    const nome = typeof skill.nome === 'string' ? skill.nome.trim() : '';
+    if (!nome) return;
+    const key = nome.toLowerCase();
+    const payload = {
+      nome,
+      nivel: skill.nivel ?? null,
+      status: skill.status || 'pendente',
+      descricao: skill.descricao || null
+    };
+    if (skill.catalogoId) {
+      payload.catalogoId = skill.catalogoId;
+    }
+
+    if (mergedMap.has(key)) {
+      const existing = mergedMap.get(key);
+      if (payload.nivel !== null && payload.nivel !== undefined) {
+        existing.nivel = payload.nivel;
+      }
+      if (payload.descricao) {
+        existing.descricao = payload.descricao;
+      }
+      if (payload.catalogoId) {
+        existing.catalogoId = payload.catalogoId;
+      }
+      existing.status = payload.status || existing.status || 'pendente';
+      return;
+    }
+
+    mergedMap.set(key, payload);
   };
 
-  (Array.isArray(baseList) ? baseList : []).forEach(addSkill);
-  (Array.isArray(extraList) ? extraList : []).forEach(addSkill);
+  base.forEach(upsert);
+  extras.forEach(upsert);
 
+  const merged = Array.from(mergedMap.values());
+  if (merged.length > MAX_SKILLS_PER_DOCUMENT) {
+    return merged.slice(0, MAX_SKILLS_PER_DOCUMENT);
+  }
   return merged;
 }
 
@@ -133,6 +121,8 @@ const PRINCIPAL_ALLOWED_TYPES = Object.entries(DOCUMENT_TYPE_CONFIG)
 
 module.exports = {
   async upload({ userId, file, tipo, descricao, skills }) {
+    const sanitizedSkills = sanitizeSkillsList(skills);
+    const catalogSkills = await skillService.ensureSkillsCatalog(sanitizedSkills);
     const registro = await Arquivos.create({
       id_usuario: userId,
       nome_original: file.originalname,
@@ -142,7 +132,7 @@ module.exports = {
       tamanho_bytes: file.size,
       tipo: sanitizeTipo(tipo),
       descricao: sanitizeDescription(descricao),
-      skills: sanitizeSkillsList(skills),
+      skills: catalogSkills,
       status: DEFAULT_STATUS,
       observacao_recrutador: null,
       avaliado_por: null,
@@ -197,7 +187,8 @@ module.exports = {
     }
 
     arquivo.descricao = sanitizeDescription(descricao);
-    arquivo.skills = sanitizeSkillsList(skills);
+    const sanitizedSkills = sanitizeSkillsList(skills);
+    arquivo.skills = await skillService.ensureSkillsCatalog(sanitizedSkills);
     arquivo.status = DEFAULT_STATUS;
     arquivo.observacao_recrutador = null;
     arquivo.avaliado_por = null;
@@ -205,6 +196,47 @@ module.exports = {
     arquivo.atualizadoEm = new Date();
     await arquivo.save();
     return arquivo;
+  },
+
+  async updateForFuncionario({ funcionarioId, arquivoId, descricao, skills }) {
+    return db.transaction(async (transaction) => {
+      const funcionario = await Funcionarios.findByPk(funcionarioId, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!funcionario) {
+        const err = new Error('Funcionário não encontrado.');
+        err.status = 404;
+        throw err;
+      }
+
+      if (!funcionario.user_id) {
+        const err = new Error('Funcionário não possui usuário vinculado.');
+        err.status = 400;
+        throw err;
+      }
+
+      const arquivo = await Arquivos.findOne({
+        where: { id_arquivo: arquivoId, id_usuario: funcionario.user_id },
+        transaction,
+        lock: transaction.LOCK.UPDATE
+      });
+
+      if (!arquivo) {
+        const err = new Error('Documento não encontrado para o colaborador informado.');
+        err.status = 404;
+        throw err;
+      }
+
+      arquivo.descricao = sanitizeDescription(descricao);
+      const sanitizedSkills = sanitizeSkillsList(skills);
+      arquivo.skills = await skillService.ensureSkillsCatalog(sanitizedSkills);
+      arquivo.status = DEFAULT_STATUS;
+      arquivo.observacao_recrutador = null;
+      arquivo.avaliado_por = null;
+      arquivo.avaliado_em = null;
+      arquivo.atualizadoEm = new Date();
+
+      await arquivo.save({ transaction });
+      return arquivo;
+    });
   },
 
   async rename({ id_arquivo, userId, novoNome }) {
@@ -335,24 +367,40 @@ module.exports = {
       }
 
       const agora = new Date();
+      const sanitizedDocSkills = sanitizeSkillsList(arquivo.skills);
+      const catalogDocSkills = await skillService.ensureSkillsCatalog(sanitizedDocSkills);
+
+      arquivo.skills = catalogDocSkills;
       arquivo.status = status;
       arquivo.observacao_recrutador = observacao;
       arquivo.avaliado_por = avaliadorId;
       arquivo.avaliado_em = agora;
       arquivo.atualizadoEm = agora;
-      await arquivo.save({ transaction });
 
       if (status === DOCUMENT_STATUS.APROVADO) {
-        const docSkills = sanitizeSkillsList(arquivo.skills);
-        if (docSkills.length) {
-          const atuais = Array.isArray(funcionario.skills_principais) ? [...funcionario.skills_principais] : [];
-          const combinadas = mergeSkills(atuais, docSkills);
-          funcionario.skills_principais = combinadas;
+        const aprovadas = catalogDocSkills
+          .filter((skill) => (skill.status || 'pendente') !== 'reprovada')
+          .map((skill) => ({
+            ...skill,
+            status: 'aprovada'
+          }));
+
+        if (aprovadas.length) {
+          const atuais = sanitizeSkillsCollection(funcionario.skills_principais);
+          const combinadas = mergeSkills(
+            atuais.map((skill) => ({ ...skill, status: skill.status || 'aprovada' })),
+            aprovadas
+          );
+          const finalSkills = await skillService.ensureSkillsCatalog(
+            combinadas.map((skill) => ({ ...skill, status: 'aprovada' }))
+          );
+          funcionario.skills_principais = finalSkills;
           funcionario.updated_at = agora;
           await funcionario.save({ transaction });
         }
       }
 
+      await arquivo.save({ transaction });
       return arquivo;
     });
   },

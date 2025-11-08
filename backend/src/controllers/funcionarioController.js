@@ -2,6 +2,7 @@ const funcionarioService = require('../services/funcionarioService');
 const arquivoService = require('../services/arquivoService');
 const { DOCUMENT_STATUS } = require('../constants/documentos');
 const { sendProblem } = require('../utils/problemDetails');
+const { sanitizeSkillsCollection } = require('../utils/validators');
 
 function handleError(res, error, defaultDetail) {
   const status = error.status || 500;
@@ -128,7 +129,7 @@ module.exports = {
           mime_type: plain.mime_type,
           tamanho_bytes: plain.tamanho_bytes,
           descricao: plain.descricao || null,
-          skills: Array.isArray(plain.skills) ? plain.skills : [],
+          skills: sanitizeSkillsCollection(plain.skills),
           status: plain.status,
           observacaoRecrutador: plain.observacao_recrutador || null,
           avaliadoPor: plain.avaliado_por || null,
@@ -174,6 +175,49 @@ module.exports = {
         title: error.status && error.status < 500 ? 'Requisição inválida' : 'Erro interno do servidor',
         detail: error.message || 'Falha ao baixar documento.'
       });
+    }
+  },
+
+  async updateDocument(req, res) {
+    const funcionarioId = Number(req.params.id);
+    const documentoId = Number(req.params.documentoId);
+    if (!Number.isInteger(funcionarioId) || funcionarioId <= 0) {
+      return sendProblem(res, {
+        status: 400,
+        title: 'Requisição inválida',
+        detail: 'Funcionário inválido.'
+      });
+    }
+
+    if (!Number.isInteger(documentoId) || documentoId <= 0) {
+      return sendProblem(res, {
+        status: 400,
+        title: 'Requisição inválida',
+        detail: 'Documento inválido.'
+      });
+    }
+
+    const { descricao = null, skills = [] } = req.body || {};
+
+    try {
+      const atualizado = await arquivoService.updateForFuncionario({
+        funcionarioId,
+        arquivoId: documentoId,
+        descricao,
+        skills
+      });
+
+      return res.json({
+        mensagem: 'Documento atualizado com sucesso.',
+        arquivo: {
+          id: atualizado.id_arquivo,
+          descricao: atualizado.descricao,
+          skills: sanitizeSkillsCollection(atualizado.skills),
+          status: atualizado.status
+        }
+      });
+    } catch (error) {
+      return handleError(res, error, 'Falha ao atualizar documento do funcionário.');
     }
   },
 

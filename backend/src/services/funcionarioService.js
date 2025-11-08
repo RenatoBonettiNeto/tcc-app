@@ -6,7 +6,8 @@ const {
   Usuarios,
   db
 } = require('../config/database');
-const { sanitizeCPF, isValidCPF, isValidEmail, normalizeSkills } = require('../utils/validators');
+const { sanitizeCPF, isValidCPF, isValidEmail, sanitizeSkillsCollection } = require('../utils/validators');
+const skillService = require('./skillService');
 
 const STATUS_VALUES = ['Ativo', 'Afastado', 'Desativado'];
 const MODELO_TRABALHO_VALUES = ['Presencial', 'Hibrido', 'Remoto'];
@@ -185,7 +186,13 @@ async function criarFuncionario(payload, userContext) {
     }
 
     const matricula = await gerarMatricula(transaction);
-    const skills = normalizeSkills(payload.skills_principais);
+    const rawSkills = sanitizeSkillsCollection(payload.skills_principais);
+    const skills = await skillService.ensureSkillsCatalog(
+      rawSkills.map((skill) => ({
+        ...skill,
+        status: skill.status || 'aprovada'
+      }))
+    );
 
     const novoFuncionario = await Funcionarios.create({
       matricula,
@@ -376,7 +383,13 @@ async function atualizarFuncionario(id, payload) {
     }
 
     if (payload.skills_principais !== undefined) {
-      payload.skills_principais = normalizeSkills(payload.skills_principais);
+      const rawSkills = sanitizeSkillsCollection(payload.skills_principais);
+      payload.skills_principais = await skillService.ensureSkillsCatalog(
+        rawSkills.map((skill) => ({
+          ...skill,
+          status: skill.status || 'aprovada'
+        }))
+      );
     }
 
     await funcionario.update({

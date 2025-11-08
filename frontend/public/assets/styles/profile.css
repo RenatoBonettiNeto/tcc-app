@@ -8,6 +8,12 @@
   --profile-accent-soft: rgba(37, 99, 235, 0.12);
   --profile-success: #15803d;
   --profile-danger: #dc2626;
+  --profile-skill-pending-bg: rgba(37, 99, 235, 0.12);
+  --profile-skill-pending-text: #1d4ed8;
+  --profile-skill-approved-bg: rgba(21, 128, 61, 0.16);
+  --profile-skill-approved-text: #166534;
+  --profile-skill-rejected-bg: rgba(220, 38, 38, 0.14);
+  --profile-skill-rejected-text: #b91c1c;
 }
 
 body {
@@ -464,6 +470,24 @@ body {
   color: var(--profile-text);
 }
 
+.metadata-skill-suggestions {
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--profile-border);
+  border-radius: 10px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.12);
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.metadata-skill-suggestions[hidden] {
+  display: none;
+}
+
 .metadata-skill-tags {
   display: flex;
   flex-wrap: wrap;
@@ -480,6 +504,21 @@ body {
   border-radius: 999px;
   padding: 6px 10px;
   font-size: 0.85rem;
+}
+
+.metadata-skill-tag--pendente {
+  background: var(--profile-skill-pending-bg);
+  color: var(--profile-skill-pending-text);
+}
+
+.metadata-skill-tag--aprovada {
+  background: var(--profile-skill-approved-bg);
+  color: var(--profile-skill-approved-text);
+}
+
+.metadata-skill-tag--reprovada {
+  background: var(--profile-skill-rejected-bg);
+  color: var(--profile-skill-rejected-text);
 }
 
 .metadata-skill-remove {
@@ -500,6 +539,62 @@ body {
   margin: 0;
   color: var(--profile-muted);
   font-size: 0.9rem;
+}
+
+.metadata-skill-catalog {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.metadata-skill-catalog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--profile-muted);
+}
+
+.metadata-skill-catalog-list {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.metadata-skill-suggestion {
+  border: 1px solid var(--profile-border);
+  background: #fff;
+  border-radius: 8px;
+  padding: 8px 10px;
+  text-align: left;
+  font-size: 0.85rem;
+  color: var(--profile-text);
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.metadata-skill-suggestion--inline {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.metadata-skill-suggestion__name {
+  font-weight: 600;
+  color: var(--profile-text);
+}
+
+.metadata-skill-suggestion__desc {
+  font-size: 0.8rem;
+  color: var(--profile-muted);
+}
+
+.metadata-skill-suggestion:hover,
+.metadata-skill-suggestion:focus {
+  border-color: var(--profile-accent);
+  box-shadow: 0 0 0 3px var(--profile-accent-soft);
 }
 
 .field-hint {
@@ -538,6 +633,21 @@ body {
   border-radius: 999px;
   padding: 4px 10px;
   font-size: 0.75rem;
+}
+
+.doc-skill-tag--pendente {
+  background: var(--profile-skill-pending-bg);
+  color: var(--profile-skill-pending-text);
+}
+
+.doc-skill-tag--aprovada {
+  background: var(--profile-skill-approved-bg);
+  color: var(--profile-skill-approved-text);
+}
+
+.doc-skill-tag--reprovada {
+  background: var(--profile-skill-rejected-bg);
+  color: var(--profile-skill-rejected-text);
 }
 
 .doc-status {

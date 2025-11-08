@@ -9,6 +9,7 @@ const CandidaturaModel = require('../models/candidatura');
 const DepartamentoModel = require('../models/departamento');
 const CargoModel = require('../models/cargo');
 const CargoSkillModel = require('../models/cargoSkill');
+const SkillModel = require('../models/skill');
 const FuncionarioModel = require('../models/funcionario');
 const CandidaturaArquivoModel = require('../models/candidaturaArquivo');
 
@@ -39,6 +40,7 @@ const Candidaturas = CandidaturaModel(db, Sequelize);
 const Departamentos = DepartamentoModel(db, Sequelize);
 const Cargos = CargoModel(db, Sequelize);
 const CargoSkills = CargoSkillModel(db, Sequelize);
+const Skills = SkillModel(db, Sequelize);
 const Funcionarios = FuncionarioModel(db, Sequelize);
 const CandidaturaArquivos = CandidaturaArquivoModel(db, Sequelize);
 
@@ -116,6 +118,7 @@ module.exports = {
   Departamentos,
   Cargos,
   CargoSkills,
+  Skills,
   Funcionarios,
   CandidaturaArquivos,
   syncDatabase,

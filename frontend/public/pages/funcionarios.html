@@ -221,13 +221,17 @@
               <label for="input-nivel-carreira">Nível de carreira</label>
               <input type="text" id="input-nivel-carreira" placeholder="Júnior, Pleno, etc.">
             </div>
-            <div class="field-group">
+            <div class="field-group full-width">
               <label for="input-skills">Skills principais</label>
-              <div class="tag-input" data-field="skills_principais">
-                <div id="skills-tags" class="tag-list"></div>
-                <input type="text" id="input-skills" placeholder="Digite a skill e pressione Enter">
+              <div class="skills-editor" id="employee-skills-editor" data-field="skills_principais">
+                <div id="employee-skills-list" class="skills-editor-list"></div>
+                <div class="skills-editor-add">
+                  <input type="text" id="employee-skill-name" placeholder="Nome da skill" list="skills-catalog-options" autocomplete="off">
+                  <button type="button" id="employee-skill-add" class="btn-outline btn-small">Adicionar skill</button>
+                </div>
+                <p class="field-hint">Defina o nível (1 a 5) e uma breve descrição para cada skill cadastrada.</p>
               </div>
-              <small>Use dois pontos para informar o nível (1 a 5, ex.: JavaScript:4).</small>
+              <datalist id="skills-catalog-options"></datalist>
             </div>
           </div>
         </section>

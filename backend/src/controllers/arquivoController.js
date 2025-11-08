@@ -4,6 +4,7 @@ const {
   MAX_FILES_PER_USER,
   sanitizeTipo
 } = require('../constants/documentos');
+const { sanitizeSkillsCollection } = require('../utils/validators');
 
 async function safeRemoveUploadedFile(file) {
   if (file?.path) {
@@ -65,7 +66,7 @@ module.exports = {
           tamanho_bytes: registro.tamanho_bytes,
           tipo: registro.tipo,
           descricao: registro.descricao,
-          skills: registro.skills || [],
+          skills: sanitizeSkillsCollection(registro.skills),
           status: registro.status,
           observacao_recrutador: registro.observacao_recrutador,
           avaliado_por: registro.avaliado_por,
@@ -99,7 +100,7 @@ module.exports = {
           tamanho_bytes: plain.tamanho_bytes,
           tipo: plain.tipo,
           descricao: plain.descricao || null,
-          skills: Array.isArray(plain.skills) ? plain.skills : [],
+          skills: sanitizeSkillsCollection(plain.skills),
           status: plain.status,
           observacaoRecrutador: plain.observacao_recrutador || null,
           avaliadoPor: plain.avaliado_por || null,
@@ -136,7 +137,7 @@ module.exports = {
         arquivo: {
           id: atualizado.id_arquivo,
           descricao: atualizado.descricao,
-          skills: atualizado.skills || [],
+          skills: sanitizeSkillsCollection(atualizado.skills),
           status: atualizado.status
         }
       });

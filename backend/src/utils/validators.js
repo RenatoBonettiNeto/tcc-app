@@ -1,7 +1,8 @@
 const CPF_LENGTH = 11;
 const SKILL_LEVEL_MIN = 1;
 const SKILL_LEVEL_MAX = 5;
-const DEFAULT_SKILL_LEVEL = 1;
+const SKILL_STATUS_VALUES = ['pendente', 'aprovada', 'reprovada'];
+const SKILL_DESCRIPTION_MAX_LENGTH = 500;
 
 function sanitizeCPF(cpf = '') {
   return cpf.replace(/\D/g, '');
@@ -42,13 +43,60 @@ function normalizeSkillLevel(value) {
   return intLevel;
 }
 
-function buildSkill(nome, nivel) {
+function normalizeSkillStatus(value) {
+  if (typeof value !== 'string') return 'pendente';
+  const normalized = value.trim().toLowerCase();
+  if (!normalized) return 'pendente';
+  if (!SKILL_STATUS_VALUES.includes(normalized)) return 'pendente';
+  return normalized;
+}
+
+function sanitizeSkillDescription(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return trimmed.slice(0, SKILL_DESCRIPTION_MAX_LENGTH);
+}
+
+function normalizeCatalogoId(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const number = Number(value);
+  if (!Number.isInteger(number) || number <= 0) return null;
+  return number;
+}
+
+function buildSkill(nome, options = {}) {
   if (!nome) return null;
-  const level = normalizeSkillLevel(nivel);
-  return {
-    nome,
-    nivel: level !== null ? level : DEFAULT_SKILL_LEVEL
+  const normalizedNome = typeof nome === 'string' ? nome.trim() : '';
+  if (!normalizedNome) return null;
+
+  const {
+    nivel = null,
+    status = null,
+    descricao = null,
+    catalogoId = null
+  } = options;
+
+  const normalizedNivel = normalizeSkillLevel(nivel);
+  const normalizedStatus = normalizeSkillStatus(status);
+  const normalizedDescricao = sanitizeSkillDescription(descricao);
+  const normalizedCatalogoId = normalizeCatalogoId(catalogoId);
+
+  const skill = {
+    nome: normalizedNome,
+    nivel: normalizedNivel,
+    status: normalizedStatus
   };
+
+  if (normalizedDescricao !== null) {
+    skill.descricao = normalizedDescricao;
+  }
+
+  if (normalizedCatalogoId !== null) {
+    skill.catalogoId = normalizedCatalogoId;
+  }
+
+  return skill;
 }
 
 function parseSkillString(raw) {
@@ -69,7 +117,7 @@ function parseSkillString(raw) {
       }
     }
   }
-  return buildSkill(nome, nivel);
+  return buildSkill(nome, { nivel });
 }
 
 function normalizeSkills(input) {
@@ -101,7 +149,12 @@ function normalizeSkills(input) {
     if (item && typeof item === 'object') {
       const nome = typeof item.nome === 'string' ? item.nome.trim() : '';
       if (!nome) return;
-      const skill = buildSkill(nome, item.nivel);
+      const skill = buildSkill(nome, {
+        nivel: item.nivel,
+        status: item.status,
+        descricao: item.descricao,
+        catalogoId: item.catalogoId ?? item.id ?? item.catalogo_id
+      });
       if (skill) normalized.push(skill);
     }
   });
@@ -109,10 +162,69 @@ function normalizeSkills(input) {
   return normalized;
 }
 
+function sanitizeSkillsCollection(input, { limit } = {}) {
+  const normalized = normalizeSkills(input);
+  if (!Array.isArray(normalized) || !normalized.length) return [];
+
+  const result = [];
+  const seen = new Map();
+
+  normalized.forEach((skill) => {
+    if (!skill || typeof skill !== 'object') return;
+    const nome = typeof skill.nome === 'string' ? skill.nome.trim() : '';
+    if (!nome) return;
+    const key = nome.toLowerCase();
+
+    const normalizedNivel = normalizeSkillLevel(skill.nivel);
+    const normalizedStatus = normalizeSkillStatus(skill.status);
+    const normalizedDescricao = sanitizeSkillDescription(skill.descricao);
+    const normalizedCatalogoId = normalizeCatalogoId(skill.catalogoId ?? skill.id ?? skill.catalogo_id);
+
+    if (seen.has(key)) {
+      const index = seen.get(key);
+      const existing = result[index];
+      if (normalizedNivel !== null) {
+        existing.nivel = normalizedNivel;
+      }
+      if (normalizedDescricao !== null) {
+        existing.descricao = normalizedDescricao;
+      }
+      if (normalizedCatalogoId !== null) {
+        existing.catalogoId = normalizedCatalogoId;
+      }
+      existing.status = normalizedStatus || existing.status || 'pendente';
+      return;
+    }
+
+    const entry = {
+      nome,
+      nivel: normalizedNivel,
+      status: normalizedStatus,
+      descricao: normalizedDescricao
+    };
+    if (normalizedCatalogoId !== null) {
+      entry.catalogoId = normalizedCatalogoId;
+    }
+
+    result.push(entry);
+    seen.set(key, result.length - 1);
+  });
+
+  if (typeof limit === 'number' && limit > 0 && result.length > limit) {
+    return result.slice(0, limit);
+  }
+
+  return result;
+}
+
 module.exports = {
   sanitizeCPF,
   isValidCPF,
   isValidEmail,
   normalizeSkills,
-  normalizeSkillLevel
+  normalizeSkillLevel,
+  normalizeSkillStatus,
+  sanitizeSkillDescription,
+  sanitizeSkillsCollection,
+  normalizeCatalogoId
 };

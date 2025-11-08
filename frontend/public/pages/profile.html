@@ -169,11 +169,20 @@
           <div class="field-group">
             <label for="document-skill-input">Skills relacionadas</label>
             <div class="metadata-skill-input">
-              <input type="text" id="document-skill-input" placeholder="Digite e pressione Enter">
+              <input type="text" id="document-skill-input" placeholder="Digite o nome da skill e pressione Enter" autocomplete="off">
               <button type="button" id="document-skill-add" class="btn-outline btn-small">Adicionar</button>
             </div>
-            <p class="field-hint">Use palavras-chave que descrevam competências comprovadas pelo documento e informe o nível (1 a 5, ex.: Java:3).</p>
+            <div id="document-skill-suggestions" class="metadata-skill-suggestions" role="listbox" aria-label="Sugestões de skills" hidden></div>
+            <p class="field-hint">Selecione uma skill já cadastrada ou digite para incluir uma nova. O nível será definido pelo recrutador.</p>
             <div id="document-skill-tags" class="metadata-skill-tags"></div>
+            <div class="metadata-skill-catalog">
+              <div class="metadata-skill-catalog-header">
+                <span>Skills cadastradas</span>
+                <button type="button" id="document-skill-refresh" class="btn-outline btn-small">Atualizar</button>
+              </div>
+              <div id="document-skill-catalog-list" class="metadata-skill-catalog-list" role="listbox" aria-label="Skills cadastradas"></div>
+              <p id="document-skill-catalog-empty" class="metadata-skill-empty">Carregando catálogo de skills...</p>
+            </div>
           </div>
           <div class="field-group" id="document-review-info" hidden>
             <label>Revisão do recrutador</label>

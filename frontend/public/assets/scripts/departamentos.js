@@ -55,7 +55,7 @@ const elements = {
   statusSelectForm: document.getElementById('select-status'),
   missaoInput: document.getElementById('input-missao'),
   objetivosInput: document.getElementById('input-objetivos'),
-  detailDrawer: document.getElementById('department-detail'),
+  detailDrawer: document.getElementById('department-detail-modal'),
   detailClose: document.getElementById('detail-close'),
   detailName: document.getElementById('detail-name'),
   detailBody: document.getElementById('detail-body'),
@@ -551,6 +551,20 @@ async function restoreDepartment(id) {
   }
 }
 
+function buildDetailGrid(entries = []) {
+  if (!Array.isArray(entries) || !entries.length) return '';
+  return `
+    <dl class="detail-grid">
+      ${entries.map((entry) => `
+        <div>
+          <dt>${entry.label}</dt>
+          <dd>${entry.value ?? '-'}</dd>
+        </div>
+      `).join('')}
+    </dl>
+  `;
+}
+
 function renderDetail(dept) {
   if (!dept) return;
   state.currentDetail = dept;
@@ -559,48 +573,59 @@ function renderDetail(dept) {
   const statusBadge = `<span class="badge">${dept.status}</span>`;
   const parentInfo = dept.parentNome || 'Sem vínculo';
   const infoSection = `
-    <section class="detail-body-section">
+    <section class="detail-section">
       <h3>Informações gerais</h3>
-      <div class="detail-item"><span>Status</span>${statusBadge}</div>
-      <div class="detail-item"><span>Sigla</span>${dept.sigla || '-'}</div>
-      <div class="detail-item"><span>Departamento pai</span>${parentInfo}</div>
-      <div class="detail-item"><span>Gestor responsável</span>${gestao}</div>
+      ${buildDetailGrid([
+        { label: 'Status', value: statusBadge },
+        { label: 'Sigla', value: dept.sigla || '-' },
+        { label: 'Departamento pai', value: parentInfo },
+        { label: 'Gestor responsável', value: gestao }
+      ])}
     </section>
   `;
   const contatoSection = `
-    <section class="detail-body-section">
+    <section class="detail-section">
       <h3>Contato e localização</h3>
-      <div class="detail-item"><span>E-mail setorial</span>${dept.email || '-'}</div>
-      <div class="detail-item"><span>Localização</span>${dept.localizacao || '-'}</div>
+      ${buildDetailGrid([
+        { label: 'E-mail setorial', value: dept.email || '-' },
+        { label: 'Localização', value: dept.localizacao || '-' }
+      ])}
     </section>
   `;
   const estrategiaSection = `
-    <section class="detail-body-section">
+    <section class="detail-section">
       <h3>Direcionadores</h3>
-      <div class="detail-item"><span>Missão</span>${dept.missao || '-'}</div>
-      <div class="detail-item"><span>Objetivos</span>${dept.objetivos || '-'}</div>
+      ${buildDetailGrid([
+        { label: 'Missão', value: dept.missao || '-' },
+        { label: 'Objetivos', value: dept.objetivos || '-' }
+      ])}
     </section>
   `;
 
   const funcionariosPreview = Array.isArray(dept.funcionariosPreview) ? dept.funcionariosPreview : [];
   const totalFuncionarios = dept.funcionariosCount ?? funcionariosPreview.length;
   const funcionariosSection = `
-    <section class="detail-body-section">
+    <section class="detail-section">
       <h3>Funcionários vinculados</h3>
       <div class="detail-item"><span>Total</span>${totalFuncionarios}</div>
       ${
         funcionariosPreview.length
-          ? `<ul class="employees-list">${funcionariosPreview.slice(0, 5).map((func) => `<li>${func.nome ?? func}</li>`).join('')}</ul>`
+          ? `<ul class="employees-list">${funcionariosPreview.slice(0, 5).map((func) => {
+            const nome = func?.nome || func?.nome_completo || func?.nomeCompleto || func;
+            return `<li>${nome}</li>`;
+          }).join('')}</ul>`
           : '<p class="detail-item">Nenhum funcionário listado.</p>'
       }
     </section>
   `;
 
   const auditoriaSection = `
-    <section class="detail-body-section">
+    <section class="detail-section">
       <h3>Auditoria</h3>
-      <div class="detail-item"><span>Criado em</span>${formatDate(dept.createdAt)}</div>
-      <div class="detail-item"><span>Atualizado em</span>${formatDate(dept.updatedAt)}</div>
+      ${buildDetailGrid([
+        { label: 'Criado em', value: formatDate(dept.createdAt) },
+        { label: 'Atualizado em', value: formatDate(dept.updatedAt) }
+      ])}
     </section>
   `;
 
@@ -629,6 +654,10 @@ async function handleTableAction(event) {
   const action = actionBtn.dataset.action;
 
   if (action === 'edit') {
+    if (elements.detailDrawer) {
+      elements.detailDrawer.setAttribute('hidden', '');
+      state.currentDetail = null;
+    }
     const department = await fetchDepartment(id);
     if (department) {
       openModal(true, department.raw ?? department);
@@ -745,6 +774,7 @@ function setupEvents() {
 
   elements.detailEdit.addEventListener('click', async () => {
     if (!state.currentDetail?.id) return;
+    elements.detailDrawer.setAttribute('hidden', '');
     const department = await fetchDepartment(state.currentDetail.id);
     if (department) {
       openModal(true, department.raw ?? department);
@@ -754,8 +784,16 @@ function setupEvents() {
   elements.detailToggleStatus.addEventListener('click', handleDetailAction);
 
   elements.detailDrawer.addEventListener('click', (event) => {
-    if (event.target === elements.detailDrawer) {
+    if (event.target === elements.detailDrawer || event.target.classList.contains('modal-backdrop')) {
       elements.detailDrawer.setAttribute('hidden', '');
+      state.currentDetail = null;
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && elements.detailDrawer && !elements.detailDrawer.hasAttribute('hidden')) {
+      elements.detailDrawer.setAttribute('hidden', '');
+      state.currentDetail = null;
     }
   });
 }

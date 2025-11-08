@@ -139,10 +139,14 @@
     </div>
   </div>
 
-  <aside id="department-detail" class="detail-drawer" hidden aria-live="polite">
-    <div class="detail-content">
+  <div id="department-detail-modal" class="modal detail-modal" hidden aria-live="polite">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content detail-modal__content">
       <header class="detail-header">
-        <h2 id="detail-name">Detalhes do departamento</h2>
+        <div>
+          <p class="detail-eyebrow">Departamento</p>
+          <h2 id="detail-name">Detalhes do departamento</h2>
+        </div>
         <button type="button" id="detail-close" aria-label="Fechar detalhes">&times;</button>
       </header>
       <div id="detail-body"></div>
@@ -151,7 +155,7 @@
         <button type="button" id="detail-toggle-status" class="btn-outline" data-action="archive">Inativar</button>
       </footer>
     </div>
-  </aside>
+  </div>
 
   <template id="tree-node-template">
     <details class="tree-node" open>
@@ -168,4 +172,3 @@
   <script type="module" src="../assets/scripts/departamentos.js"></script>
 </body>
 </html>
-

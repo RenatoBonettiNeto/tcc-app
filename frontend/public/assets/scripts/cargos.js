@@ -59,7 +59,7 @@ const elements = {
   statusFormSelect: document.getElementById('select-status'),
   skillsTable: document.getElementById('skills-table'),
   addSkillBtn: document.getElementById('btn-add-skill'),
-  detailDrawer: document.getElementById('role-detail'),
+  detailDrawer: document.getElementById('role-detail-modal'),
   detailClose: document.getElementById('detail-close'),
   detailName: document.getElementById('detail-name'),
   detailBody: document.getElementById('detail-body'),
@@ -608,53 +608,76 @@ async function restoreRole(id) {
 }
 
 function renderDetail(cargo, skills = []) {
+  const buildGrid = (entries = []) => `
+    <dl class="detail-grid">
+      ${entries.map((entry) => `
+        <div>
+          <dt>${entry.label}</dt>
+          <dd>${entry.value ?? '-'}</dd>
+        </div>
+      `).join('')}
+    </dl>
+  `;
+
   state.currentDetail = { cargo, skills };
   elements.detailName.textContent = cargo.nome || 'Cargo';
   const statusBadge = `<span class="badge">${cargo.status}</span>`;
   const overviewSection = `
-    <section class="detail-body-section">
+    <section class="detail-section">
       <h3>Informações gerais</h3>
-      <div class="detail-item"><span>Status</span>${statusBadge}</div>
-      <div class="detail-item"><span>Departamento</span>${cargo.departamentoNome || '-'}</div>
-      <div class="detail-item"><span>Modelo de trabalho</span>${cargo.modeloTrabalho || '-'}</div>
-      <div class="detail-item"><span>Regime contratual</span>${cargo.regimeContratual || '-'}</div>
+      ${buildGrid([
+        { label: 'Status', value: statusBadge },
+        { label: 'Departamento', value: cargo.departamentoNome || '-' },
+        { label: 'Modelo de trabalho', value: cargo.modeloTrabalho || '-' },
+        { label: 'Regime contratual', value: cargo.regimeContratual || '-' }
+      ])}
     </section>
   `;
 
   const detalhesSection = `
-    <section class="detail-body-section">
+    <section class="detail-section">
       <h3>Detalhes do cargo</h3>
-      <div class="detail-item"><span>Descrição</span>${cargo.descricao || '-'}</div>
-      <div class="detail-item"><span>Jornada</span>${cargo.jornada || '-'}</div>
-      <div class="detail-item"><span>Escolaridade mínima</span>${cargo.escolaridadeMinima || '-'}</div>
-      <div class="detail-item"><span>Experiência</span>${cargo.tempoExperiencia ? `${cargo.tempoExperiencia} meses` : '-'}</div>
+      ${buildGrid([
+        { label: 'Descrição', value: cargo.descricao || '-' },
+        { label: 'Jornada', value: cargo.jornada || '-' },
+        { label: 'Escolaridade mínima', value: cargo.escolaridadeMinima || '-' },
+        { label: 'Experiência', value: cargo.tempoExperiencia ? `${cargo.tempoExperiencia} meses` : '-' }
+      ])}
     </section>
   `;
 
   const requisitosSection = `
-    <section class="detail-body-section">
+    <section class="detail-section">
       <h3>Requisitos</h3>
-      <div class="detail-item"><span>Mínimos</span>${cargo.requisitosMinimos || '-'}</div>
-      <div class="detail-item"><span>Desejáveis</span>${cargo.requisitosDesejaveis || '-'}</div>
+      ${buildGrid([
+        { label: 'Mínimos', value: cargo.requisitosMinimos || '-' },
+        { label: 'Desejáveis', value: cargo.requisitosDesejaveis || '-' }
+      ])}
     </section>
   `;
 
-  const skillsSummary = skills.length
-    ? skills.map((skill) => `<span class="skill-chip ${skill.obrigatorio ? 'is-required' : ''}">${skill.skill} • Nível ${skill.nivel_requerido} • Peso ${skill.peso}</span>`).join('')
+  const skillsContent = skills.length
+    ? `<div class="skills-summary">${skills.map((skill) => `
+        <span class="skill-chip ${skill.obrigatorio ? 'is-required' : ''}">
+          ${skill.skill} • Nível ${skill.nivel_requerido} • Peso ${skill.peso}
+        </span>
+      `).join('')}</div>`
     : '<p class="detail-item">Nenhuma competência cadastrada.</p>';
 
   const skillsSection = `
-    <section class="detail-body-section">
+    <section class="detail-section">
       <h3>Competências (${skills.length})</h3>
-      <div class="skills-summary">${skillsSummary}</div>
+      ${skillsContent}
     </section>
   `;
 
   const auditoriaSection = `
-    <section class="detail-body-section">
+    <section class="detail-section">
       <h3>Auditoria</h3>
-      <div class="detail-item"><span>Criado em</span>${formatDate(cargo.createdAt)}</div>
-      <div class="detail-item"><span>Atualizado em</span>${formatDate(cargo.updatedAt)}</div>
+      ${buildGrid([
+        { label: 'Criado em', value: formatDate(cargo.createdAt) },
+        { label: 'Atualizado em', value: formatDate(cargo.updatedAt) }
+      ])}
     </section>
   `;
 
@@ -682,6 +705,10 @@ async function handleTableAction(event) {
   const action = button.dataset.action;
 
   if (action === 'edit') {
+    if (elements.detailDrawer) {
+      elements.detailDrawer.setAttribute('hidden', '');
+      state.currentDetail = null;
+    }
     const cargo = await fetchRole(id);
     if (cargo) {
       openModal(true, cargo);
@@ -824,6 +851,7 @@ function setupEvents() {
 
   elements.detailEdit.addEventListener('click', async () => {
     if (!state.currentDetail?.cargo?.id) return;
+    elements.detailDrawer.setAttribute('hidden', '');
     const cargo = await fetchRole(state.currentDetail.cargo.id);
     if (cargo) {
       openModal(true, cargo);
@@ -833,7 +861,14 @@ function setupEvents() {
   elements.detailToggleStatus.addEventListener('click', handleDetailAction);
 
   elements.detailDrawer.addEventListener('click', (event) => {
-    if (event.target === elements.detailDrawer) {
+    if (event.target === elements.detailDrawer || event.target.classList.contains('modal-backdrop')) {
+      elements.detailDrawer.setAttribute('hidden', '');
+      state.currentDetail = null;
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && elements.detailDrawer && !elements.detailDrawer.hasAttribute('hidden')) {
       elements.detailDrawer.setAttribute('hidden', '');
       state.currentDetail = null;
     }

@@ -20,29 +20,11 @@
       <div class="job-list-container">
         <div class="job-list-header">
           <h2>Vagas disponíveis</h2>
-          <p class="job-list-hint">Selecione uma vaga para visualizar detalhes e se candidatar.</p>
+          <p class="job-list-hint">Clique na vaga para abrir o modal de detalhes e se candidatar.</p>
         </div>
         <ul id="job-list" class="job-list" aria-label="Vagas disponíveis"></ul>
         <p id="job-list-empty" class="job-list-empty" hidden>Nenhuma vaga disponível no momento.</p>
       </div>
-      
-      <header class="job-header">
-        <div>
-          <h1 id="job-title">Carregando...</h1>
-          <p id="job-department" class="job-meta"></p>
-        </div>
-        <span id="job-status" class="job-status">Status: -</span>
-      </header>
-      <p id="job-deadline" class="job-deadline"></p>
-      <div class="job-tags" id="job-tags"></div>
-    </section>
-
-    <section class="job-details" aria-labelledby="detalhes-da-vaga">
-      <h2 id="detalhes-da-vaga" class="visually-hidden">Detalhes da vaga</h2>
-      <article class="job-section" id="job-description"></article>
-      <article class="job-section" id="job-requirements"></article>
-      <article class="job-section" id="job-differentials"></article>
-      <article class="job-section" id="job-info"></article>
     </section>
 
     <aside class="job-apply" aria-labelledby="aplicar">
@@ -107,6 +89,20 @@
         <button type="button" id="application-detail-close" aria-label="Fechar detalhes">&times;</button>
       </header>
       <div id="application-detail-body" class="job-modal-body"></div>
+    </div>
+  </div>
+
+  <div id="job-detail-modal" class="job-modal" role="dialog" aria-modal="true" aria-labelledby="job-detail-title" hidden>
+    <div class="job-modal-backdrop"></div>
+    <div class="job-modal-content job-detail-modal">
+      <header class="job-modal-header job-detail-header">
+        <div>
+          <h3 id="job-detail-title">Detalhes da vaga</h3>
+          <p id="job-detail-meta" class="job-detail-meta"></p>
+        </div>
+        <button type="button" id="job-detail-close" aria-label="Fechar janela de detalhes">&times;</button>
+      </header>
+      <div id="job-detail-body" class="job-modal-body job-detail-body"></div>
     </div>
   </div>
 

@@ -18,23 +18,18 @@ const applicationModal = document.getElementById('application-detail-modal');
 const applicationModalBody = document.getElementById('application-detail-body');
 const applicationModalTitle = document.getElementById('application-detail-title');
 const applicationModalClose = document.getElementById('application-detail-close');
+const jobDetailModal = document.getElementById('job-detail-modal');
+const jobDetailBody = document.getElementById('job-detail-body');
+const jobDetailTitle = document.getElementById('job-detail-title');
+const jobDetailMeta = document.getElementById('job-detail-meta');
+const jobDetailClose = document.getElementById('job-detail-close');
 const jobSummarySection = document.querySelector('.job-summary');
-const jobDetailsSection = document.querySelector('.job-details');
 const jobContainer = document.querySelector('.job-container');
 const applyCurriculumSelect = document.getElementById('apply-curriculum');
 const applyDocumentsList = document.getElementById('apply-documents');
 const applyDocumentsEmpty = document.getElementById('apply-documents-empty');
 const applyJobIdElement = document.getElementById('apply-job-id');
 const vagaIdInput = document.getElementById('vaga-id');
-const jobTitleElement = document.getElementById('job-title');
-const jobDepartmentElement = document.getElementById('job-department');
-const jobDeadlineElement = document.getElementById('job-deadline');
-const jobStatusElement = document.getElementById('job-status');
-const jobTagsContainer = document.getElementById('job-tags');
-const jobDescriptionSection = document.getElementById('job-description');
-const jobRequirementsSection = document.getElementById('job-requirements');
-const jobDifferentialsSection = document.getElementById('job-differentials');
-const jobInfoSection = document.getElementById('job-info');
 const applyFeedbackElement = document.getElementById('apply-feedback');
 
 if (applyJobIdElement) {
@@ -65,6 +60,184 @@ function mapDocumentoApi(doc) {
   };
 }
 
+function normalizeDetailContent(value) {
+  if (value === undefined || value === null) return 'Não informado.';
+  const text = String(value).trim();
+  return text || 'Não informado.';
+}
+
+function buildJobInfoTextBlock(vaga) {
+  const linhas = [];
+  if (vaga.local) linhas.push(`Local ou modelo: ${vaga.local}`);
+  if (vaga.cargahoraria) linhas.push(`Carga horária: ${vaga.cargahoraria}`);
+  if (vaga.nivel) linhas.push(`Nível: ${vaga.nivel}`);
+  if (vaga.gestorresponsavel) linhas.push(`Gestor responsável: ${vaga.gestorresponsavel}`);
+  if (vaga.tipocontrato) linhas.push(`Tipo de contrato: ${vaga.tipocontrato}`);
+  if (vaga.faixasalarial) linhas.push(`Faixa salarial: ${vaga.faixasalarial}`);
+  return linhas.join('\n');
+}
+
+function formatDateTimeLong(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const datePart = date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+  const timePart = date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return `${datePart} • ${timePart}`;
+}
+
+function appendJobDetailField(label, value) {
+  if (!jobDetailBody) return;
+  const wrapper = document.createElement('label');
+  wrapper.className = 'job-detail-field';
+  const span = document.createElement('span');
+  span.textContent = label;
+  wrapper.appendChild(span);
+  const textarea = document.createElement('textarea');
+  textarea.readOnly = true;
+  const textoNormalizado = normalizeDetailContent(value);
+  textarea.value = textoNormalizado;
+  const linhas = textoNormalizado.split(/\r?\n/).length;
+  textarea.rows = Math.min(20, Math.max(6, linhas + 1));
+  wrapper.appendChild(textarea);
+  jobDetailBody.appendChild(wrapper);
+}
+
+function appendJobDetailGrid(title, entries = []) {
+  if (!jobDetailBody || !Array.isArray(entries)) return;
+  const validEntries = entries.filter((item) => item?.value);
+  if (!validEntries.length) return;
+  const section = document.createElement('section');
+  section.className = 'job-detail-grid';
+  const heading = document.createElement('h4');
+  heading.textContent = title;
+  section.appendChild(heading);
+  const list = document.createElement('div');
+  list.className = 'job-detail-grid-list';
+  validEntries.forEach((entry) => {
+    const item = document.createElement('div');
+    item.className = 'job-detail-grid-item';
+    const labelEl = document.createElement('span');
+    labelEl.textContent = entry.label;
+    const valueEl = document.createElement('strong');
+    valueEl.textContent = entry.value;
+    item.appendChild(labelEl);
+    item.appendChild(valueEl);
+    list.appendChild(item);
+  });
+  section.appendChild(list);
+  jobDetailBody.appendChild(section);
+}
+
+function renderJobSkillsSection(vaga) {
+  if (!jobDetailBody) return;
+  const skills = Array.isArray(vaga?.tags) ? vaga.tags.filter(Boolean) : [];
+  const section = document.createElement('section');
+  section.className = 'job-detail-skills';
+  const heading = document.createElement('h4');
+  heading.textContent = 'Skills e competências valorizadas';
+  section.appendChild(heading);
+  if (!skills.length) {
+    const empty = document.createElement('p');
+    empty.textContent = 'Nenhuma skill foi cadastrada para esta vaga.';
+    section.appendChild(empty);
+  } else {
+    const list = document.createElement('div');
+    list.className = 'job-detail-skills-chips';
+    skills.forEach((skill) => {
+      const chip = document.createElement('span');
+      chip.className = 'job-skill-chip';
+      chip.textContent = skill;
+      list.appendChild(chip);
+    });
+    section.appendChild(list);
+  }
+  jobDetailBody.appendChild(section);
+}
+
+function renderJobDetailModalContent(vaga) {
+  if (!vaga || !jobDetailBody) return;
+  jobDetailBody.innerHTML = '';
+  if (jobDetailTitle) {
+    jobDetailTitle.textContent = vaga.titulo || 'Detalhes da vaga';
+  }
+  if (jobDetailMeta) {
+    const partes = [];
+    if (vaga.departamento) partes.push(vaga.departamento);
+    if (vaga.nivel) partes.push(`Nível: ${vaga.nivel}`);
+    if (vaga.local) partes.push(vaga.local);
+    if (vaga.prazocandidatura) partes.push(`Prazo: ${formatDate(vaga.prazocandidatura)}`);
+    jobDetailMeta.textContent = partes.join(' • ');
+  }
+
+  const overview = document.createElement('div');
+  overview.className = 'job-detail-overview';
+  const idPill = document.createElement('span');
+  idPill.className = 'job-detail-id';
+  idPill.textContent = `ID ${vaga.id_vaga}`;
+  overview.appendChild(idPill);
+  const statusBadge = document.createElement('span');
+  statusBadge.className = 'job-detail-status';
+  statusBadge.dataset.status = vaga.situacao ? 'open' : 'closed';
+  statusBadge.textContent = vaga.situacao ? 'Vaga aberta' : 'Vaga encerrada';
+  overview.appendChild(statusBadge);
+  const prazo = formatDate(vaga.prazocandidatura);
+  if (prazo) {
+    const prazoPill = document.createElement('span');
+    prazoPill.className = 'job-detail-id';
+    prazoPill.textContent = `Prazo: ${prazo}`;
+    overview.appendChild(prazoPill);
+  }
+  jobDetailBody.appendChild(overview);
+
+  const infoPairs = [];
+  const departamentoNome = vaga.departamento || vaga.departamentoRef?.nome;
+  if (departamentoNome) infoPairs.push({ label: 'Departamento', value: departamentoNome });
+  const setorNome = vaga.setorRef?.nome;
+  if (setorNome) infoPairs.push({ label: 'Setor', value: setorNome });
+  if (vaga.local) infoPairs.push({ label: 'Local ou modelo', value: vaga.local });
+  if (vaga.cargahoraria) infoPairs.push({ label: 'Carga horária', value: vaga.cargahoraria });
+  if (vaga.nivel) infoPairs.push({ label: 'Nível', value: vaga.nivel });
+  if (vaga.gestorresponsavel) infoPairs.push({ label: 'Gestor responsável', value: vaga.gestorresponsavel });
+  if (vaga.tipocontrato) infoPairs.push({ label: 'Tipo de contrato', value: vaga.tipocontrato });
+  if (vaga.faixasalarial) infoPairs.push({ label: 'Faixa salarial', value: vaga.faixasalarial });
+  if (vaga.funcionarioSelecionado?.nome_completo) {
+    const funcionarioDados = vaga.funcionarioSelecionado.matricula
+      ? `${vaga.funcionarioSelecionado.nome_completo} (${vaga.funcionarioSelecionado.matricula})`
+      : vaga.funcionarioSelecionado.nome_completo;
+    infoPairs.push({ label: 'Colaborador selecionado', value: funcionarioDados });
+  }
+  appendJobDetailGrid('Dados da vaga', infoPairs);
+
+  const timelinePairs = [];
+  const criadoEm = formatDateTimeLong(vaga.criadoEm);
+  if (criadoEm) timelinePairs.push({ label: 'Criada em', value: criadoEm });
+  const atualizadoEm = formatDateTimeLong(vaga.atualizadoEm);
+  if (atualizadoEm) timelinePairs.push({ label: 'Atualizada em', value: atualizadoEm });
+  if (timelinePairs.length) {
+    appendJobDetailGrid('Linha do tempo', timelinePairs);
+  }
+
+  renderJobSkillsSection(vaga);
+  appendJobDetailField('Responsabilidades', vaga.descricao);
+  appendJobDetailField('Requisitos', vaga.requisitos);
+  appendJobDetailField('Diferenciais', vaga.diferenciais);
+  const infoExtra = buildJobInfoTextBlock(vaga);
+  appendJobDetailField('Informações gerais', infoExtra);
+
+}
+
+function openJobDetailModal() {
+  if (!vagaAtual || !jobDetailModal || !jobDetailBody) return;
+  renderJobDetailModalContent(vagaAtual);
+  jobDetailModal.removeAttribute('hidden');
+}
+
+function closeJobDetailModal() {
+  if (!jobDetailModal) return;
+  jobDetailModal.setAttribute('hidden', '');
+}
+
 function getVagaId() {
   const params = new URLSearchParams(window.location.search);
   return params.get('id');
@@ -85,97 +258,6 @@ function getSelectedDocumentosExtras() {
   return Array.from(document.querySelectorAll('input[name="documentosAdicionais"]:checked'))
     .map((input) => Number(input.value))
     .filter((value) => Number.isInteger(value) && value > 0);
-}
-
-function renderSection(container, titulo, conteudo) {
-  if (!container) return;
-  if (!conteudo) {
-    container.innerHTML = '';
-    container.hidden = true;
-    return;
-  }
-  container.hidden = false;
-  container.innerHTML = '';
-  const heading = document.createElement('h3');
-  heading.textContent = titulo;
-  container.appendChild(heading);
-
-  const paragraphs = conteudo.split(/\r?\n/).map(item => item.trim()).filter(Boolean);
-  if (!paragraphs.length) {
-    const p = document.createElement('p');
-    p.textContent = conteudo;
-    container.appendChild(p);
-    return;
-  }
-
-  if (paragraphs.length === 1) {
-    const p = document.createElement('p');
-    p.textContent = paragraphs[0];
-    container.appendChild(p);
-    return;
-  }
-
-  const list = document.createElement('ul');
-  paragraphs.forEach(line => {
-    const li = document.createElement('li');
-    li.textContent = line;
-    list.appendChild(li);
-  });
-  container.appendChild(list);
-}
-
-function renderJobInfo(vaga) {
-  const info = document.getElementById('job-info');
-  if (!info) return;
-  const itens = [];
-  if (vaga.local) itens.push({ label: 'Local ou modelo', value: vaga.local });
-  if (vaga.cargahoraria) itens.push({ label: 'Carga horaria', value: vaga.cargahoraria });
-  if (vaga.nivel) itens.push({ label: 'Nivel', value: vaga.nivel });
-  if (vaga.gestorresponsavel) itens.push({ label: 'Gestor responsavel', value: vaga.gestorresponsavel });
-  if (!itens.length) {
-    info.innerHTML = '';
-    info.hidden = true;
-    return;
-  }
-  info.hidden = false;
-  info.innerHTML = '';
-  const heading = document.createElement('h3');
-  heading.textContent = 'Informacoes gerais';
-  info.appendChild(heading);
-  const list = document.createElement('ul');
-  itens.forEach(item => {
-    const li = document.createElement('li');
-    li.textContent = `${item.label}: ${item.value}`;
-    list.appendChild(li);
-  });
-  info.appendChild(list);
-}
-
-function renderTags(tags) {
-  const container = document.getElementById('job-tags');
-  if (!container) return;
-  container.innerHTML = '';
-  if (!Array.isArray(tags) || !tags.length) {
-    container.hidden = true;
-    return;
-  }
-  container.hidden = false;
-  tags.forEach(tag => {
-    if (!tag) return;
-    const badge = document.createElement('span');
-    badge.className = 'job-tag';
-    badge.textContent = tag;
-    container.appendChild(badge);
-  });
-}
-
-function atualizarStatus(status) {
-  const statusEl = document.getElementById('job-status');
-  if (!statusEl) return;
-  const isOpen = status === true || status === 'aberta' || status === 'Aberta';
-  statusEl.textContent = `Status: ${isOpen ? 'Aberta' : 'Fechada'}`;
-  statusEl.classList.remove('is-open', 'is-closed');
-  statusEl.classList.add(isOpen ? 'is-open' : 'is-closed');
 }
 
 function atualizarApplyJobId(vagaId) {
@@ -570,30 +652,8 @@ async function carregarVaga(id) {
 
 function preencherDetalhesVaga() {
   if (!vagaAtual) return;
-  if (jobSummarySection) jobSummarySection.hidden = false;
-  if (jobDetailsSection) jobDetailsSection.hidden = false;
   document.getElementById('vaga-id').value = vagaAtual.id_vaga;
   atualizarApplyJobId(vagaAtual.id_vaga);
-  const titulo = document.getElementById('job-title');
-  if (titulo) titulo.textContent = vagaAtual.titulo || 'Vaga interna';
-  const depto = document.getElementById('job-department');
-  if (depto) {
-    const partes = [];
-    if (vagaAtual.departamento) partes.push(vagaAtual.departamento);
-    if (vagaAtual.nivel) partes.push(`Nivel: ${vagaAtual.nivel}`);
-    depto.textContent = partes.join(' • ');
-  }
-  const prazo = document.getElementById('job-deadline');
-  if (prazo) {
-    const formatted = formatDate(vagaAtual.prazocandidatura);
-    prazo.textContent = formatted ? `Prazo para candidatura: ${formatted}` : '';
-  }
-  atualizarStatus(vagaAtual.situacao);
-  renderTags(vagaAtual.tags);
-  renderSection(document.getElementById('job-description'), 'Responsabilidades', vagaAtual.descricao);
-  renderSection(document.getElementById('job-requirements'), 'Requisitos', vagaAtual.requisitos);
-  renderSection(document.getElementById('job-differentials'), 'Diferenciais', vagaAtual.diferenciais);
-  renderJobInfo(vagaAtual);
 }
 
 function atualizarFormularioDisponibilidade(vagaId) {
@@ -690,7 +750,7 @@ async function enviarCandidatura(event) {
     await carregarMinhasCandidaturas();
     const proximaId = await loadJobList(vagaAtual?.id_vaga);
     if (proximaId) {
-      await selectVaga(proximaId, true);
+      await selectVaga(proximaId, true, false);
     } else {
       // Sem próxima vaga: limpar detalhes e desabilitar formulário até nova seleção
       limparDetalhesVagaUI();
@@ -819,7 +879,7 @@ async function desistirCandidatura(candidaturaId) {
     const currentVagaId = vagaAtual?.id_vaga;
     const nextId = await loadJobList(currentVagaId);
     if (nextId) {
-      await selectVaga(nextId, true);
+      await selectVaga(nextId, true, false);
     } else {
       // Sem vagas na lista: limpar tela e aguardar nova seleção quando houver
       limparDetalhesVagaUI();
@@ -831,7 +891,7 @@ async function desistirCandidatura(candidaturaId) {
   }
 }
 
-async function selectVaga(id, updateHistory = true) {
+async function selectVaga(id, updateHistory = true, mostrarModal = false) {
   if (!id) return;
   const carregada = await carregarVaga(id);
   if (!carregada) return;
@@ -841,15 +901,22 @@ async function selectVaga(id, updateHistory = true) {
     window.history.replaceState({}, '', url);
   }
   atualizarFormularioDisponibilidade(id);
+  if (mostrarModal) {
+    openJobDetailModal();
+  }
 }
 
 if (jobListElement) {
-  jobListElement.addEventListener('click', (event) => {
+  jobListElement.addEventListener('click', async (event) => {
     const item = event.target.closest('.job-item');
     if (!item) return;
     const id = item.dataset.id;
-    if (!id || id === String(vagaAtual?.id_vaga)) return;
-    selectVaga(id);
+    if (!id) return;
+    if (id === String(vagaAtual?.id_vaga)) {
+      openJobDetailModal();
+      return;
+    }
+    await selectVaga(id, true, true);
   });
 }
 
@@ -883,23 +950,9 @@ function setApplyFormEnabled(enabled) {
 
 function limparDetalhesVagaUI() {
   vagaAtual = null;
+  closeJobDetailModal();
   if (vagaIdInput) vagaIdInput.value = '';
   atualizarApplyJobId(null);
-  if (jobTitleElement) jobTitleElement.textContent = 'Selecione uma vaga';
-  if (jobDepartmentElement) jobDepartmentElement.textContent = '';
-  if (jobDeadlineElement) jobDeadlineElement.textContent = '';
-  if (jobStatusElement) {
-    jobStatusElement.textContent = 'Status: -';
-    jobStatusElement.classList.remove('is-open', 'is-closed');
-  }
-  if (jobTagsContainer) jobTagsContainer.innerHTML = '';
-  if (jobDescriptionSection) jobDescriptionSection.innerHTML = '';
-  if (jobRequirementsSection) jobRequirementsSection.innerHTML = '';
-  if (jobDifferentialsSection) jobDifferentialsSection.innerHTML = '';
-  if (jobInfoSection) jobInfoSection.innerHTML = '';
-  // Oculta as seções de dados quando não há vaga selecionada
-  if (jobSummarySection) jobSummarySection.hidden = true;
-  if (jobDetailsSection) jobDetailsSection.hidden = true;
   // Também limpa feedback de aplicação
   if (applyFeedbackElement) {
     applyFeedbackElement.textContent = '';
@@ -927,9 +980,25 @@ if (applicationModal) {
   });
 }
 
+if (jobDetailClose) {
+  jobDetailClose.addEventListener('click', () => closeJobDetailModal());
+}
+
+if (jobDetailModal) {
+  jobDetailModal.addEventListener('click', (event) => {
+    if (event.target === jobDetailModal) {
+      closeJobDetailModal();
+    }
+  });
+}
+
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && applicationModal && !applicationModal.hasAttribute('hidden')) {
+  if (event.key !== 'Escape') return;
+  if (applicationModal && !applicationModal.hasAttribute('hidden')) {
     applicationModal.setAttribute('hidden', '');
+  }
+  if (jobDetailModal && !jobDetailModal.hasAttribute('hidden')) {
+    closeJobDetailModal();
   }
 });
 
@@ -948,7 +1017,6 @@ tabButtons.forEach((button) => {
     });
     const showApplications = tab === 'applications';
     if (jobSummarySection) jobSummarySection.classList.toggle('is-hidden', showApplications);
-    if (jobDetailsSection) jobDetailsSection.classList.toggle('is-hidden', showApplications);
     if (jobContainer) jobContainer.classList.toggle('single-column', showApplications);
     if (showApplications) {
       await carregarMinhasCandidaturas({ silent: true });
@@ -989,6 +1057,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   const shouldUpdateHistory = !vagaIdParam || (vagaIdParam && String(vagaIdParam) !== String(initialId));
-  await selectVaga(initialId, shouldUpdateHistory);
+  await selectVaga(initialId, shouldUpdateHistory, false);
   preencherFormUsuario();
 });

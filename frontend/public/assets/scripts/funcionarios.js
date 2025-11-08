@@ -258,12 +258,13 @@ const elements = {
   observacoesInput: document.getElementById('input-observacoes'),
   tabButtons: document.querySelectorAll('.tab-button'),
   tabPanels: document.querySelectorAll('.tab-panel'),
-  detailDrawer: document.getElementById('employee-detail'),
+  detailModal: document.getElementById('employee-detail-modal'),
   detailClose: document.getElementById('detail-close'),
   detailName: document.getElementById('detail-name'),
   detailBody: document.getElementById('detail-body'),
   detailEdit: document.getElementById('detail-edit'),
   detailToggleStatus: document.getElementById('detail-toggle-status'),
+  detailBackdrop: document.querySelector('#employee-detail-modal .modal-backdrop'),
   hiddenId: document.getElementById('employee-id'),
   userSearchInput: document.getElementById('user-search-input'),
   userSearchClear: document.getElementById('user-search-clear'),
@@ -308,6 +309,24 @@ const detailState = {
   status: null
 };
 
+function handleDetailEscape(event) {
+  if (event.key === 'Escape') {
+    closeDetailModal();
+  }
+}
+
+function openDetailModal() {
+  if (!elements.detailModal) return;
+  elements.detailModal.removeAttribute('hidden');
+  document.addEventListener('keydown', handleDetailEscape);
+}
+
+function closeDetailModal() {
+  if (!elements.detailModal) return;
+  elements.detailModal.setAttribute('hidden', '');
+  document.removeEventListener('keydown', handleDetailEscape);
+}
+
 const userStatusModalState = {
   userId: null,
   targetSituacao: null
@@ -329,6 +348,20 @@ const skillCatalogState = {
   loading: false,
   loaded: false
 };
+
+function getDepartamentoNomeById(id) {
+  if (!id) return null;
+  const alvo = state.options.departamentos.find((dept) => Number(dept.id_departamento) === Number(id));
+  return alvo?.nome || null;
+}
+
+function formatDepartamentosLista(ids) {
+  if (!Array.isArray(ids) || !ids.length) return '—';
+  const nomes = ids
+    .map((id) => getDepartamentoNomeById(id) || `ID ${id}`)
+    .filter(Boolean);
+  return nomes.length ? nomes.join(', ') : '—';
+}
 
 function getCatalogSkillByName(nome) {
   if (!nome) return null;
@@ -991,7 +1024,7 @@ function openModal(isEdit = false, funcionario = null) {
   elements.matriculaInput.parentElement.hidden = !isEdit;
   elements.modalTitle.textContent = isEdit ? 'Editar funcionário' : 'Novo funcionário';
   elements.statusSelectForm.value = 'Ativo';
-  elements.detailDrawer?.setAttribute('hidden', '');
+  closeDetailModal();
 
   if (funcionario) {
     const {
@@ -1068,6 +1101,7 @@ function openModal(isEdit = false, funcionario = null) {
     resetUserLinkState();
   }
 
+  toggleMobilidadeFieldLock(Boolean(isEdit));
   renderEmployeeSkills();
   updateUserSelectionInfo();
   activateTab('dados');
@@ -1080,6 +1114,20 @@ function closeModal() {
   elements.modal.setAttribute('hidden', '');
   state.currentEmployeeId = null;
   resetUserLinkState();
+}
+
+function toggleMobilidadeFieldLock(isLocked) {
+  const hint = isLocked ? 'Campo preenchido pelo colaborador no perfil.' : '';
+  [elements.areasInteresseInput, elements.pretensaoInput].forEach((field) => {
+    if (!field) return;
+    field.readOnly = isLocked;
+    field.classList.toggle('field-readonly', isLocked);
+    if (isLocked) {
+      field.setAttribute('title', hint);
+    } else {
+      field.removeAttribute('title');
+    }
+  });
 }
 
 function activateTab(tabName) {
@@ -1252,6 +1300,11 @@ function serializeForm() {
     payload.telefone = null;
   }
 
+  if (state.currentEmployeeId) {
+    delete payload.areas_interesse;
+    delete payload.pretensao_movimentacao;
+  }
+
   return payload;
 }
 
@@ -1349,6 +1402,10 @@ function renderDetail(funcionario) {
   detailState.status = funcionario.status;
   elements.detailName.textContent = `${funcionario.nome_completo} (${funcionario.matricula || 'sem matrícula'})`;
 
+  const setoresInteresse = formatDepartamentosLista(funcionario.interesses_departamentos);
+  const gestorNome = funcionario.gestor
+    ? `${funcionario.gestor.nome_completo}${funcionario.gestor.matricula ? ` (${funcionario.gestor.matricula})` : ''}`
+    : '—';
   const sections = [
     {
       title: 'Dados pessoais',
@@ -1365,7 +1422,7 @@ function renderDetail(funcionario) {
         { label: 'Departamento', value: funcionario.departamento?.nome || '—' },
         { label: 'Cargo', value: funcionario.cargo?.nome || '—' },
         { label: 'Status', value: funcionario.status },
-        { label: 'Gestor', value: funcionario.gestor ? `${funcionario.gestor.nome_completo} (${funcionario.gestor.matricula})` : '—' },
+        { label: 'Gestor', value: gestorNome },
         { label: 'Usuário vinculado', value: funcionario.usuario ? `${funcionario.usuario.nome} (${funcionario.usuario.email})` : '—' }
       ]
     },
@@ -1383,6 +1440,25 @@ function renderDetail(funcionario) {
       items: [
         { label: 'Áreas de interesse', value: funcionario.areas_interesse || '—' },
         { label: 'Pretensão de movimentação', value: funcionario.pretensao_movimentacao || '—' }
+      ]
+    },
+    {
+      title: 'Interesses e objetivos',
+      items: [
+        { label: 'Setores de interesse', value: setoresInteresse },
+        { label: 'Detalhes sobre áreas', value: funcionario.interesses_departamentos_observacao || '—' },
+        { label: 'Áreas para desenvolvimento', value: funcionario.interesse_desenvolvimento || '—' },
+        { label: 'Interesse em mudança de departamento', value: funcionario.interesse_mudanca_departamento || '—' }
+      ]
+    },
+    {
+      title: 'Satisfação e engajamento',
+      items: [
+        { label: 'Motivação atual', value: funcionario.motivacao_trabalho || '—' },
+        { label: 'Melhorias para a empresa', value: funcionario.melhoria_empresa || '—' },
+        { label: 'Satisfação com crescimento', value: funcionario.satisfacao_crescimento || '—' },
+        { label: 'Sugestão para o setor', value: funcionario.sugestao_melhoria_setor || '—' },
+        { label: 'Projetos ou iniciativas desejadas', value: funcionario.sugestao_projeto || '—' }
       ]
     },
     {
@@ -1416,18 +1492,25 @@ function renderDetail(funcionario) {
 
   elements.detailBody.innerHTML = '';
   sections.forEach((section) => {
-    const wrapper = document.createElement('div');
-    wrapper.className = 'detail-body-section';
+    const wrapper = document.createElement('section');
+    wrapper.className = 'detail-section';
     const title = document.createElement('h3');
     title.textContent = section.title;
     wrapper.appendChild(title);
 
+    const list = document.createElement('dl');
+    list.className = 'detail-grid';
+
     section.items.forEach((item) => {
-      const div = document.createElement('div');
-      div.className = 'detail-item';
-      div.innerHTML = `<span>${item.label}</span>${item.value}`;
-      wrapper.appendChild(div);
+      const term = document.createElement('dt');
+      term.textContent = item.label;
+      const description = document.createElement('dd');
+      description.textContent = item.value ?? '—';
+      list.appendChild(term);
+      list.appendChild(description);
     });
+
+    wrapper.appendChild(list);
 
     elements.detailBody.appendChild(wrapper);
   });
@@ -1438,7 +1521,7 @@ function renderDetail(funcionario) {
   elements.detailToggleStatus.dataset.targetStatus = isInactiveDetail ? 'Ativo' : 'Desativado';
   elements.detailToggleStatus.className = isInactiveDetail ? 'btn-primary' : 'btn-outline btn-danger';
 
-  elements.detailDrawer.removeAttribute('hidden');
+  openDetailModal();
 }
 
 async function openDetail(id) {
@@ -2491,15 +2574,20 @@ function setupEvents() {
     loadEmployees();
   });
 
-  elements.detailClose.addEventListener('click', () => {
-    elements.detailDrawer.setAttribute('hidden', '');
-  });
+  if (elements.detailClose) {
+    elements.detailClose.addEventListener('click', () => closeDetailModal());
+  }
+  if (elements.detailBackdrop) {
+    elements.detailBackdrop.addEventListener('click', () => closeDetailModal());
+  }
 
-  elements.detailEdit.addEventListener('click', () => {
-    if (detailState.current) {
-      openModal(true, detailState.current);
-    }
-  });
+  if (elements.detailEdit) {
+    elements.detailEdit.addEventListener('click', () => {
+      if (detailState.current) {
+        openModal(true, detailState.current);
+      }
+    });
+  }
 
   elements.detailToggleStatus.addEventListener('click', handleDetailAction);
   if (elements.userStatusModalConfirm) {
@@ -2546,11 +2634,13 @@ function setupEvents() {
     }
   });
 
-  elements.detailDrawer.addEventListener('click', (event) => {
-    if (event.target === elements.detailDrawer) {
-      elements.detailDrawer.setAttribute('hidden', '');
-    }
-  });
+  if (elements.detailModal) {
+    elements.detailModal.addEventListener('click', (event) => {
+      if (event.target === elements.detailModal) {
+        closeDetailModal();
+      }
+    });
+  }
 }
 
 document.addEventListener('DOMContentLoaded', async () => {

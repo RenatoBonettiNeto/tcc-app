@@ -86,6 +86,34 @@ const DEFAULT_COLORS = ['is-blue', 'is-purple', 'is-teal', 'is-orange', 'is-rose
 const dashboardGrid = document.getElementById('dashboard-grid');
 const dashboardTitle = document.getElementById('dashboard-title');
 const dashboardSubtitle = document.getElementById('dashboard-subtitle');
+let usuarioAtual = null;
+
+const onboardingElements = {
+  modal: document.getElementById('onboarding-modal'),
+  form: document.getElementById('onboarding-form'),
+  close: document.getElementById('onboarding-close'),
+  cancel: document.getElementById('onboarding-cancel'),
+  deptList: document.getElementById('onboarding-departments'),
+  deptNotes: document.getElementById('onboarding-dept-notes'),
+  development: document.getElementById('onboarding-development'),
+  transfer: document.getElementById('onboarding-transfer-interest'),
+  motivation: document.getElementById('onboarding-motivation'),
+  improvement: document.getElementById('onboarding-improvement'),
+  growth: document.getElementById('onboarding-growth'),
+  teamSuggestion: document.getElementById('onboarding-team-suggestion'),
+  projectIdea: document.getElementById('onboarding-project-idea'),
+  backdrop: document.querySelector('#onboarding-modal .modal-backdrop')
+};
+
+const ONBOARDING_TRIGGER_KEY = 'onboardingTrigger';
+
+const onboardingState = {
+  departamentos: [],
+  departamentosLoaded: false,
+  dismissed: false,
+  modalOpen: false,
+  loading: false
+};
 
 function formatNumber(value) {
   const number = Number.isFinite(Number(value)) ? Number(value) : 0;
@@ -118,6 +146,223 @@ function renderDashboard(tipo, resumo) {
     .join('');
 }
 
+function normalizeTextValue(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
+}
+
+function collectSelectedDepartamentos() {
+  if (!onboardingElements.deptList) return [];
+  return Array.from(onboardingElements.deptList.querySelectorAll('input[type="checkbox"]:checked'))
+    .map((input) => Number.parseInt(input.value, 10))
+    .filter((id) => Number.isInteger(id) && id > 0);
+}
+
+function collectOnboardingPayload() {
+  return {
+    interessesDepartamentos: collectSelectedDepartamentos(),
+    interessesDepartamentosObservacao: normalizeTextValue(onboardingElements.deptNotes?.value || ''),
+    interesseDesenvolvimento: normalizeTextValue(onboardingElements.development?.value || ''),
+    interesseMudancaDepartamento: normalizeTextValue(onboardingElements.transfer?.value || ''),
+    motivacaoTrabalho: normalizeTextValue(onboardingElements.motivation?.value || ''),
+    melhoriaEmpresa: normalizeTextValue(onboardingElements.improvement?.value || ''),
+    satisfacaoCrescimento: normalizeTextValue(onboardingElements.growth?.value || ''),
+    sugestaoMelhoriaSetor: normalizeTextValue(onboardingElements.teamSuggestion?.value || ''),
+    sugestaoProjeto: normalizeTextValue(onboardingElements.projectIdea?.value || ''),
+    formularioEngajamentoPreenchido: true
+  };
+}
+
+async function ensureDepartamentosLoaded() {
+  if (onboardingState.departamentosLoaded) return onboardingState.departamentos;
+  try {
+    const params = new URLSearchParams({
+      status: 'Ativo',
+      per_page: 500,
+      page: 1
+    });
+    const resp = await apiFetch(`/departamentos?${params.toString()}`);
+    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return [];
+    if (!resp.ok) {
+      mensagem('alerta', 'Não foi possível carregar os departamentos.');
+      return [];
+    }
+    const data = await resp.json();
+    const items = Array.isArray(data?.items) ? data.items : Array.isArray(data?.data) ? data.data : [];
+    onboardingState.departamentos = items
+      .map((item) => ({
+        id: Number(item.id_departamento ?? item.id ?? item.departamento_id ?? 0),
+        nome: item.nome ?? ''
+      }))
+      .filter((item) => Number.isInteger(item.id) && item.id > 0 && item.nome);
+    onboardingState.departamentosLoaded = true;
+  } catch (error) {
+    console.error('Erro ao carregar departamentos:', error);
+    mensagem('alerta', 'Falha ao carregar lista de departamentos.');
+  }
+  return onboardingState.departamentos;
+}
+
+function renderDepartamentoCheckboxes(selectedIds = []) {
+  if (!onboardingElements.deptList) return;
+  const selectedSet = new Set((Array.isArray(selectedIds) ? selectedIds : []).map((id) => Number(id)));
+  onboardingElements.deptList.innerHTML = '';
+  if (!onboardingState.departamentos.length) {
+    onboardingElements.deptList.innerHTML = '<p class="field-hint">Nenhum departamento disponível no momento.</p>';
+    return;
+  }
+  onboardingState.departamentos.forEach((dept) => {
+    const label = document.createElement('label');
+    label.className = 'onboarding-checkbox';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.value = dept.id;
+    checkbox.checked = selectedSet.has(dept.id);
+    const span = document.createElement('span');
+    span.textContent = dept.nome;
+    label.appendChild(checkbox);
+    label.appendChild(span);
+    onboardingElements.deptList.appendChild(label);
+  });
+}
+
+function fillOnboardingFields(funcionario) {
+  const prefs = Array.isArray(funcionario?.interessesDepartamentos) ? funcionario.interessesDepartamentos : [];
+  renderDepartamentoCheckboxes(prefs);
+  if (onboardingElements.deptNotes) {
+    onboardingElements.deptNotes.value = funcionario?.interessesDepartamentosObservacao || '';
+  }
+  if (onboardingElements.development) {
+    onboardingElements.development.value = funcionario?.interesseDesenvolvimento || '';
+  }
+  if (onboardingElements.transfer) {
+    onboardingElements.transfer.value = funcionario?.interesseMudancaDepartamento || '';
+  }
+  if (onboardingElements.motivation) {
+    onboardingElements.motivation.value = funcionario?.motivacaoTrabalho || '';
+  }
+  if (onboardingElements.improvement) {
+    onboardingElements.improvement.value = funcionario?.melhoriaEmpresa || '';
+  }
+  if (onboardingElements.growth) {
+    onboardingElements.growth.value = funcionario?.satisfacaoCrescimento || '';
+  }
+  if (onboardingElements.teamSuggestion) {
+    onboardingElements.teamSuggestion.value = funcionario?.sugestaoMelhoriaSetor || '';
+  }
+  if (onboardingElements.projectIdea) {
+    onboardingElements.projectIdea.value = funcionario?.sugestaoProjeto || '';
+  }
+}
+
+function handleOnboardingEscape(event) {
+  if (event.key === 'Escape') {
+    closeOnboardingModal({ dismissed: true });
+  }
+}
+
+function clearOnboardingTrigger() {
+  try {
+    sessionStorage.removeItem(ONBOARDING_TRIGGER_KEY);
+  } catch (_) {
+    // ignore
+  }
+}
+
+function closeOnboardingModal({ dismissed = true } = {}) {
+  if (!onboardingElements.modal || !onboardingState.modalOpen) return;
+  onboardingElements.modal.setAttribute('hidden', '');
+  document.removeEventListener('keydown', handleOnboardingEscape);
+  onboardingState.modalOpen = false;
+  if (dismissed) {
+    onboardingState.dismissed = true;
+  }
+  clearOnboardingTrigger();
+}
+
+async function openOnboardingModal(funcionario) {
+  if (!onboardingElements.modal || onboardingState.modalOpen) return;
+  await ensureDepartamentosLoaded();
+  onboardingElements.form?.reset();
+  fillOnboardingFields(funcionario);
+  onboardingElements.modal.removeAttribute('hidden');
+  onboardingState.modalOpen = true;
+  document.addEventListener('keydown', handleOnboardingEscape);
+  clearOnboardingTrigger();
+}
+
+function shouldShowOnboarding(usuario) {
+  let triggerActive = false;
+  try {
+    triggerActive = sessionStorage.getItem(ONBOARDING_TRIGGER_KEY) === '1';
+  } catch (_) {
+    triggerActive = false;
+  }
+  return Boolean(
+    usuario &&
+    usuario.tipo === 'C' &&
+    usuario.funcionario &&
+    !usuario.funcionario.formularioEngajamentoPreenchido &&
+    triggerActive &&
+    !onboardingState.dismissed
+  );
+}
+
+async function maybeShowOnboardingModal() {
+  if (!shouldShowOnboarding(usuarioAtual)) return;
+  try {
+    await openOnboardingModal(usuarioAtual.funcionario);
+  } catch (error) {
+    console.error('Erro ao abrir formulário de onboarding:', error);
+  }
+}
+
+async function handleOnboardingSubmit(event) {
+  event.preventDefault();
+  if (!onboardingElements.form) return;
+  if (onboardingState.loading) return;
+  const payload = collectOnboardingPayload();
+  if (!payload.interessesDepartamentos.length) {
+    mensagem('alerta', 'Selecione ao menos um setor de interesse.');
+    return;
+  }
+  onboardingState.loading = true;
+  const submitBtn = onboardingElements.form.querySelector('button[type="submit"]');
+  if (submitBtn) submitBtn.disabled = true;
+  try {
+    const resp = await apiFetch('/usuarios/me/formulario-engajamento', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      mensagem('erro', data?.error || 'Não foi possível salvar suas respostas.');
+      return;
+    }
+    mensagem('sucesso', 'Preferências salvas com sucesso.');
+    onboardingState.dismissed = false;
+    closeOnboardingModal({ dismissed: false });
+    await carregarUsuarioAtual();
+  } catch (error) {
+    console.error('Erro ao salvar formulário:', error);
+    mensagem('erro', 'Falha ao salvar formulário.');
+  } finally {
+    onboardingState.loading = false;
+    if (submitBtn) submitBtn.disabled = false;
+  }
+}
+
+function initOnboardingModal() {
+  if (!onboardingElements.modal || !onboardingElements.form) return;
+  onboardingElements.form.addEventListener('submit', handleOnboardingSubmit);
+  onboardingElements.close?.addEventListener('click', () => closeOnboardingModal({ dismissed: true }));
+  onboardingElements.cancel?.addEventListener('click', () => closeOnboardingModal({ dismissed: true }));
+  onboardingElements.backdrop?.addEventListener('click', () => closeOnboardingModal({ dismissed: true }));
+}
+
 async function carregarResumo(tipo) {
   try {
     const resp = await apiFetch('/dashboard/resumo');
@@ -134,28 +379,43 @@ async function carregarResumo(tipo) {
   }
 }
 
-async function inicializarDashboard() {
+async function carregarUsuarioAtual() {
   try {
     const resp = await apiFetch('/usuarios/me');
-    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
+    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return null;
     if (!resp.ok) {
       mensagem('erro', 'Falha ao carregar usuario.');
-      return;
+      return null;
     }
-
     const data = await resp.json();
-    const usuario = data?.usuario;
-    const tipo = usuario?.tipo || 'C';
+    usuarioAtual = data?.usuario || null;
+    return usuarioAtual;
+  } catch (error) {
+    console.error('Erro ao carregar usuario:', error);
+    mensagem('erro', 'Nao foi possivel carregar o usuario logado.');
+    return null;
+  }
+}
+
+async function inicializarDashboard() {
+  try {
+    const usuario = await carregarUsuarioAtual();
+    if (!usuario) return;
+    const tipo = usuario.tipo || 'C';
 
     const header = TITLES[tipo] || TITLES.C;
     if (dashboardTitle) dashboardTitle.textContent = header.title;
     if (dashboardSubtitle) dashboardSubtitle.textContent = header.subtitle;
 
     await carregarResumo(tipo);
+    await maybeShowOnboardingModal();
   } catch (error) {
     console.error('Erro ao inicializar homepage:', error);
     mensagem('erro', 'Nao foi possivel carregar o resumo.');
   }
 }
 
-document.addEventListener('DOMContentLoaded', inicializarDashboard);
+document.addEventListener('DOMContentLoaded', () => {
+  initOnboardingModal();
+  inicializarDashboard();
+});

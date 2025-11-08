@@ -14,6 +14,100 @@ const MODELO_TRABALHO_VALUES = ['Presencial', 'Hibrido', 'Remoto'];
 const MATRICULA_PREFIXO = 'FUNC';
 const MATRICULA_DIGITOS = 6;
 const LIKE_OPERATOR = (typeof db.getDialect === 'function' && db.getDialect() === 'postgres') ? Op.iLike : Op.like;
+const MAX_TEXT_LENGTH = 2000;
+const MAX_SHORT_TEXT_LENGTH = 120;
+
+const AREAS_INTERESSE_FIELDS = [
+  'interesses_departamentos',
+  'interesses_departamentos_observacao',
+  'interesse_desenvolvimento'
+];
+
+function hasOwnProperty(obj, key) {
+  return Object.prototype.hasOwnProperty.call(obj || {}, key);
+}
+
+function sanitizeOptionalText(value, maxLength = MAX_TEXT_LENGTH) {
+  if (value === undefined || value === null) return null;
+  const text = String(value).trim();
+  if (!text) return null;
+  return text.slice(0, maxLength);
+}
+
+function sanitizeShortText(value, maxLength = MAX_SHORT_TEXT_LENGTH) {
+  return sanitizeOptionalText(value, maxLength);
+}
+
+function sanitizeDepartamentoPreferencias(value) {
+  if (value === undefined || value === null) return [];
+  const baseArray = Array.isArray(value) ? value : [value];
+  const ids = baseArray
+    .map((item) => Number.parseInt(item, 10))
+    .filter((id) => Number.isInteger(id) && id > 0);
+  return Array.from(new Set(ids));
+}
+
+function extractFormularioCampos(payload = {}, { includeDefaults = false } = {}) {
+  const campos = {};
+
+  const handleField = (key, sanitizer, defaultValue) => {
+    if (hasOwnProperty(payload, key)) {
+      campos[key] = sanitizer(payload[key]);
+    } else if (includeDefaults) {
+      campos[key] = typeof defaultValue === 'function' ? defaultValue() : defaultValue;
+    }
+  };
+
+  handleField('interesses_departamentos', sanitizeDepartamentoPreferencias, []);
+  handleField('interesses_departamentos_observacao', (val) => sanitizeOptionalText(val, 1000), null);
+  handleField('interesse_desenvolvimento', (val) => sanitizeOptionalText(val, 1200), null);
+  handleField('interesse_mudanca_departamento', (val) => sanitizeShortText(val, 60), null);
+  handleField('motivacao_trabalho', (val) => sanitizeOptionalText(val, 1200), null);
+  handleField('melhoria_empresa', (val) => sanitizeOptionalText(val, 1200), null);
+  handleField('satisfacao_crescimento', (val) => sanitizeShortText(val, 60), null);
+  handleField('sugestao_melhoria_setor', (val) => sanitizeOptionalText(val, 1200), null);
+  handleField('sugestao_projeto', (val) => sanitizeOptionalText(val, 1200), null);
+
+  if (hasOwnProperty(payload, 'formulario_engajamento_preenchido')) {
+    campos.formulario_engajamento_preenchido = Boolean(payload.formulario_engajamento_preenchido);
+  } else if (includeDefaults) {
+    campos.formulario_engajamento_preenchido = false;
+  }
+
+  return campos;
+}
+
+async function buildAreasInteresseDescricao(campos = {}, transaction) {
+  const partes = [];
+  const ids = Array.isArray(campos.interesses_departamentos) ? campos.interesses_departamentos : [];
+  if (ids.length) {
+    const departamentos = await Departamentos.findAll({
+      where: { id_departamento: { [Op.in]: ids } },
+      attributes: ['id_departamento', 'nome'],
+      transaction
+    });
+    const nomePorId = new Map();
+    departamentos.forEach((dept) => {
+      nomePorId.set(Number(dept.id_departamento), dept.nome || null);
+    });
+    const nomesOrdenados = ids
+      .map((id) => nomePorId.get(Number(id)))
+      .filter((nome) => typeof nome === 'string' && nome.trim());
+    if (nomesOrdenados.length) {
+      partes.push(`Departamentos de interesse: ${nomesOrdenados.join(', ')}`);
+    }
+  }
+
+  if (campos.interesses_departamentos_observacao) {
+    partes.push(campos.interesses_departamentos_observacao);
+  }
+
+  if (campos.interesse_desenvolvimento) {
+    partes.push(`Áreas de desenvolvimento desejadas: ${campos.interesse_desenvolvimento}`);
+  }
+
+  return partes.length ? partes.join('\n\n') : null;
+}
 
 function parsePositiveInt(value, fallback) {
   const parsed = Number.parseInt(value, 10);
@@ -193,6 +287,7 @@ async function criarFuncionario(payload, userContext) {
         status: skill.status || 'aprovada'
       }))
     );
+    const formularioCampos = extractFormularioCampos(payload, { includeDefaults: true });
 
     const novoFuncionario = await Funcionarios.create({
       matricula,
@@ -212,6 +307,7 @@ async function criarFuncionario(payload, userContext) {
       jornada: payload.jornada || null,
       nivel_carreira: payload.nivel_carreira || null,
       skills_principais: skills,
+      ...formularioCampos,
       areas_interesse: payload.areas_interesse || null,
       pretensao_movimentacao: payload.pretensao_movimentacao || null,
       cidade: payload.cidade || null,
@@ -392,8 +488,19 @@ async function atualizarFuncionario(id, payload) {
       );
     }
 
+    if (hasOwnProperty(payload, 'areas_interesse')) {
+      delete payload.areas_interesse;
+    }
+
+    if (hasOwnProperty(payload, 'pretensao_movimentacao')) {
+      delete payload.pretensao_movimentacao;
+    }
+
+    const formularioCampos = extractFormularioCampos(payload);
+
     await funcionario.update({
       ...payload,
+      ...formularioCampos,
       nome_completo: payload.nome_completo !== undefined ? payload.nome_completo.trim() : funcionario.nome_completo
     }, { transaction });
 
@@ -580,6 +687,47 @@ async function listarUsuariosColaboradoresVinculados(params = {}) {
   };
 }
 
+async function atualizarFormularioEngajamentoPorUsuario(userId, payload = {}) {
+  if (!userId) {
+    const error = new Error('Usuário não informado.');
+    error.status = 400;
+    throw error;
+  }
+
+  return db.transaction(async (transaction) => {
+    const funcionario = await Funcionarios.findOne({
+      where: { user_id: userId },
+      transaction
+    });
+
+    if (!funcionario) {
+      const error = new Error('Funcionário não encontrado para este usuário.');
+      error.status = 404;
+      throw error;
+    }
+
+    const campos = extractFormularioCampos(payload);
+    const atualizarAreasInteresse = AREAS_INTERESSE_FIELDS.some((field) => hasOwnProperty(payload, field));
+
+    if (atualizarAreasInteresse) {
+      campos.areas_interesse = await buildAreasInteresseDescricao(campos, transaction);
+    }
+
+    if (hasOwnProperty(payload, 'interesse_mudanca_departamento')) {
+      campos.pretensao_movimentacao = campos.interesse_mudanca_departamento || null;
+    }
+
+    if (!Object.keys(campos).length) {
+      const error = new Error('Nenhum dado informado para atualização.');
+      error.status = 400;
+      throw error;
+    }
+
+    await funcionario.update(campos, { transaction });
+    return getFuncionarioById(funcionario.id_funcionario, transaction);
+  });
+}
+
 module.exports = {
   criarFuncionario,
   listarFuncionarios,
@@ -589,5 +737,6 @@ module.exports = {
   restaurarFuncionario,
   listarOpcoes,
   listarUsuariosColaboradoresDisponiveis,
-  listarUsuariosColaboradoresVinculados
+  listarUsuariosColaboradoresVinculados,
+  atualizarFormularioEngajamentoPorUsuario
 };

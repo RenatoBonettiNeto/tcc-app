@@ -1,4 +1,5 @@
 ﻿const usuarioService = require('../services/usuarioService');
+const funcionarioService = require('../services/funcionarioService');
 
 module.exports = {
   async register(req, res) {
@@ -111,6 +112,48 @@ module.exports = {
       console.error('Erro ao atualizar situacao do usuario:', error);
       res.status(error.status || 500).json({
         error: error.message || 'Erro ao atualizar situacao do usuario.'
+      });
+    }
+  },
+
+  async updateEngagementForm(req, res) {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Nao autenticado.' });
+      }
+
+      const body = req.body || {};
+      const payload = {};
+      const mapField = (source, target = source) => {
+        if (Object.prototype.hasOwnProperty.call(body, source)) {
+          payload[target] = body[source];
+        }
+      };
+
+      mapField('interessesDepartamentos', 'interesses_departamentos');
+      mapField('interessesDepartamentosObservacao', 'interesses_departamentos_observacao');
+      mapField('interesseDesenvolvimento', 'interesse_desenvolvimento');
+      mapField('interesseMudancaDepartamento', 'interesse_mudanca_departamento');
+      mapField('motivacaoTrabalho', 'motivacao_trabalho');
+      mapField('melhoriaEmpresa', 'melhoria_empresa');
+      mapField('satisfacaoCrescimento', 'satisfacao_crescimento');
+      mapField('sugestaoMelhoriaSetor', 'sugestao_melhoria_setor');
+      mapField('sugestaoProjeto', 'sugestao_projeto');
+      mapField('formularioEngajamentoPreenchido', 'formulario_engajamento_preenchido');
+
+      const funcionario = await funcionarioService.atualizarFormularioEngajamentoPorUsuario(userId, payload);
+      const usuario = await usuarioService.getById(userId);
+
+      res.json({
+        mensagem: 'Preferencias atualizadas com sucesso.',
+        funcionario: usuario?.funcionario || null,
+        usuario
+      });
+    } catch (error) {
+      console.error('Erro ao atualizar formulario de engajamento:', error);
+      res.status(error.status || 500).json({
+        error: error.message || 'Erro ao atualizar formulario.'
       });
     }
   }

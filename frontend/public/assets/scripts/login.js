@@ -59,6 +59,11 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             const data = await response.json();
             if (response.ok){
+                try {
+                    sessionStorage.setItem('onboardingTrigger', '1');
+                } catch (_) {
+                    // sessionStorage pode nao estar disponivel; segue fluxo normalmente
+                }
                 window.location.href = 'homepage.html';
             } else {
                 mensagem('erro', data?.error || 'Falha no login. Verifique suas credenciais.');

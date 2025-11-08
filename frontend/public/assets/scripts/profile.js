@@ -198,6 +198,33 @@ const metadataElements = {
   reviewObservation: document.getElementById('document-review-observation')
 };
 
+const engagementElements = {
+  button: document.getElementById('engagement-button'),
+  modal: document.getElementById('engagement-modal'),
+  close: document.getElementById('engagement-close'),
+  form: document.getElementById('engagement-form'),
+  edit: document.getElementById('engagement-edit'),
+  cancel: document.getElementById('engagement-cancel'),
+  save: document.getElementById('engagement-save'),
+  actions: document.getElementById('engagement-actions'),
+  departments: document.getElementById('engagement-departments'),
+  deptSummary: document.getElementById('engagement-departments-summary'),
+  deptNotes: document.getElementById('engagement-dept-notes'),
+  development: document.getElementById('engagement-development'),
+  transfer: document.getElementById('engagement-transfer'),
+  motivation: document.getElementById('engagement-motivation'),
+  improvement: document.getElementById('engagement-improvement'),
+  growth: document.getElementById('engagement-growth'),
+  team: document.getElementById('engagement-team'),
+  project: document.getElementById('engagement-project')
+};
+
+const engagementState = {
+  editing: false,
+  departamentos: [],
+  departamentosLoaded: false
+};
+
 const skillCatalogElements = {
   datalist: document.getElementById('document-skill-options'),
   list: document.getElementById('document-skill-catalog-list'),
@@ -822,7 +849,19 @@ function updateDetailsButtonState() {
 
 function refreshFuncionarioDetailsUI() {
   updateDetailsButtonState();
+  updateEngagementButtonState();
   fillEmployeeDetails(usuario?.funcionario || null);
+}
+
+function updateEngagementButtonState() {
+  if (!engagementElements.button) return;
+  if (usuario?.funcionario) {
+    engagementElements.button.removeAttribute('disabled');
+    engagementElements.button.title = 'Preferencias e sugestoes';
+  } else {
+    engagementElements.button.setAttribute('disabled', '');
+    engagementElements.button.title = FUNCIONARIO_PENDING_MESSAGE;
+  }
 }
 
 function initFuncionarioModal() {
@@ -870,6 +909,234 @@ function initFuncionarioModal() {
   });
 
   updateDetailsButtonState();
+}
+
+function normalizeEngagementText(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
+}
+
+async function loadEngagementDepartamentos() {
+  if (engagementState.departamentosLoaded) return engagementState.departamentos;
+  try {
+    const params = new URLSearchParams({ status: 'Ativo', per_page: 500, page: 1 });
+    const resp = await apiFetch(`/departamentos?${params.toString()}`);
+    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return [];
+    if (!resp.ok) {
+      mensagem('erro', 'Falha ao carregar departamentos.');
+      return [];
+    }
+    const data = await resp.json();
+    const items = Array.isArray(data?.items) ? data.items : Array.isArray(data?.data) ? data.data : [];
+    engagementState.departamentos = items
+      .map((item) => ({
+        id: Number(item.id_departamento ?? item.id ?? item.departamento_id ?? 0),
+        nome: item.nome ?? ''
+      }))
+      .filter((item) => Number.isInteger(item.id) && item.id > 0 && item.nome);
+    engagementState.departamentosLoaded = true;
+  } catch (error) {
+    console.error('Erro ao carregar departamentos:', error);
+    mensagem('alerta', 'Nao foi possivel carregar os departamentos.');
+  }
+  return engagementState.departamentos;
+}
+
+function renderEngagementDepartamentos(selectedIds = []) {
+  if (!engagementElements.departments) return;
+  const selectedSet = new Set((Array.isArray(selectedIds) ? selectedIds : []).map((id) => Number(id)));
+  engagementElements.departments.innerHTML = '';
+  if (!engagementState.departamentos.length) {
+    const option = document.createElement('option');
+    option.value = '';
+    option.textContent = 'Nenhum departamento disponível';
+    engagementElements.departments.appendChild(option);
+    return;
+  }
+  engagementState.departamentos.forEach((dept) => {
+    const option = document.createElement('option');
+    option.value = String(dept.id);
+    option.textContent = dept.nome;
+    if (selectedSet.has(dept.id)) {
+      option.selected = true;
+    }
+    engagementElements.departments.appendChild(option);
+  });
+}
+
+function formatEngagementDepartmentsSummary(selectedIds = []) {
+  if (!Array.isArray(selectedIds) || !selectedIds.length) {
+    return 'Nenhum departamento selecionado.';
+  }
+  const nomes = selectedIds.map((id) => {
+    const match = engagementState.departamentos.find((dept) => Number(dept.id) === Number(id));
+    return match?.nome || `ID ${id}`;
+  });
+  return nomes.join(', ');
+}
+
+function updateEngagementDepartmentsSummary(selectedIds = []) {
+  if (!engagementElements.deptSummary) return;
+  engagementElements.deptSummary.textContent = formatEngagementDepartmentsSummary(selectedIds);
+}
+
+function fillEngagementFormFromUsuario() {
+  if (!engagementElements.form) return;
+  const funcionario = usuario?.funcionario;
+  const selected = funcionario?.interessesDepartamentos || [];
+  renderEngagementDepartamentos(selected);
+  updateEngagementDepartmentsSummary(selected);
+  engagementElements.deptNotes.value = funcionario?.interessesDepartamentosObservacao || '';
+  engagementElements.development.value = funcionario?.interesseDesenvolvimento || '';
+  engagementElements.transfer.value = funcionario?.interesseMudancaDepartamento || '';
+  engagementElements.motivation.value = funcionario?.motivacaoTrabalho || '';
+  engagementElements.improvement.value = funcionario?.melhoriaEmpresa || '';
+  engagementElements.growth.value = funcionario?.satisfacaoCrescimento || '';
+  engagementElements.team.value = funcionario?.sugestaoMelhoriaSetor || '';
+  engagementElements.project.value = funcionario?.sugestaoProjeto || '';
+}
+
+function toggleEngagementEditing(enable) {
+  engagementState.editing = enable;
+  if (!engagementElements.form) return;
+  const controls = engagementElements.form.querySelectorAll('select, textarea');
+  controls.forEach((control) => {
+    control.disabled = !enable;
+  });
+  if (engagementElements.actions) {
+    if (enable) {
+      engagementElements.actions.removeAttribute('hidden');
+    } else {
+      engagementElements.actions.setAttribute('hidden', '');
+    }
+  }
+  if (engagementElements.edit) {
+    if (enable) {
+      engagementElements.edit.setAttribute('hidden', '');
+    } else {
+      engagementElements.edit.removeAttribute('hidden');
+    }
+  }
+}
+
+function handleEngagementEscape(event) {
+  if (event.key === 'Escape') {
+    closeEngagementModal();
+  }
+}
+
+async function openEngagementModal() {
+  if (!engagementElements.modal) return;
+  if (!usuario?.funcionario) {
+    mensagem('alerta', FUNCIONARIO_PENDING_MESSAGE);
+    return;
+  }
+  await loadEngagementDepartamentos();
+  fillEngagementFormFromUsuario();
+  toggleEngagementEditing(false);
+  engagementElements.modal.removeAttribute('hidden');
+  document.addEventListener('keydown', handleEngagementEscape);
+}
+
+function closeEngagementModal() {
+  if (!engagementElements.modal) return;
+  engagementElements.modal.setAttribute('hidden', '');
+  toggleEngagementEditing(false);
+  document.removeEventListener('keydown', handleEngagementEscape);
+}
+
+function collectEngagementPayload() {
+  const selected = Array.from(engagementElements.departments?.selectedOptions || [])
+    .map((option) => Number.parseInt(option.value, 10))
+    .filter((id) => Number.isInteger(id) && id > 0);
+  return {
+    interessesDepartamentos: selected,
+    interessesDepartamentosObservacao: normalizeEngagementText(engagementElements.deptNotes?.value || ''),
+    interesseDesenvolvimento: normalizeEngagementText(engagementElements.development?.value || ''),
+    interesseMudancaDepartamento: normalizeEngagementText(engagementElements.transfer?.value || ''),
+    motivacaoTrabalho: normalizeEngagementText(engagementElements.motivation?.value || ''),
+    melhoriaEmpresa: normalizeEngagementText(engagementElements.improvement?.value || ''),
+    satisfacaoCrescimento: normalizeEngagementText(engagementElements.growth?.value || ''),
+    sugestaoMelhoriaSetor: normalizeEngagementText(engagementElements.team?.value || ''),
+    sugestaoProjeto: normalizeEngagementText(engagementElements.project?.value || ''),
+    formularioEngajamentoPreenchido: true
+  };
+}
+
+async function handleEngagementSubmit(event) {
+  event.preventDefault();
+  if (!engagementState.editing) {
+    mensagem('alerta', 'Clique em editar para alterar as informações.');
+    return;
+  }
+  const payload = collectEngagementPayload();
+  if (!payload.interessesDepartamentos.length) {
+    mensagem('alerta', 'Selecione ao menos um departamento de interesse.');
+    return;
+  }
+  const submitBtn = engagementElements.save;
+  if (submitBtn) submitBtn.disabled = true;
+  try {
+    const resp = await apiFetch('/usuarios/me/formulario-engajamento', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      mensagem('erro', data?.error || 'Falha ao salvar formulario.');
+      return;
+    }
+    mensagem('sucesso', 'Preferencias atualizadas.');
+    closeEngagementModal();
+    await carregarUsuario();
+  } catch (error) {
+    console.error('Erro ao salvar formulario de engajamento:', error);
+    mensagem('erro', 'Falha ao salvar formulario.');
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
+}
+
+function initEngagementModal() {
+  if (!engagementElements.button || !engagementElements.modal) return;
+  engagementElements.button.addEventListener('click', () => {
+    if (!usuario?.funcionario) {
+      mensagem('alerta', FUNCIONARIO_PENDING_MESSAGE);
+      return;
+    }
+    openEngagementModal();
+  });
+  engagementElements.close?.addEventListener('click', () => closeEngagementModal());
+  engagementElements.edit?.addEventListener('click', async () => {
+    if (!usuario?.funcionario) {
+      mensagem('alerta', FUNCIONARIO_PENDING_MESSAGE);
+      return;
+    }
+    toggleEngagementEditing(true);
+  });
+  engagementElements.cancel?.addEventListener('click', () => {
+    fillEngagementFormFromUsuario();
+    toggleEngagementEditing(false);
+  });
+  engagementElements.form?.addEventListener('submit', handleEngagementSubmit);
+  engagementElements.departments?.addEventListener('change', () => {
+    const selected = Array.from(engagementElements.departments.selectedOptions || [])
+      .map((option) => Number.parseInt(option.value, 10))
+      .filter((id) => Number.isInteger(id) && id > 0);
+    updateEngagementDepartmentsSummary(selected);
+  });
+  const backdrop = engagementElements.modal.querySelector('.modal-backdrop');
+  backdrop?.addEventListener('click', () => closeEngagementModal());
+  engagementElements.modal.addEventListener('click', (event) => {
+    if (event.target === engagementElements.modal) {
+      closeEngagementModal();
+    }
+  });
+  toggleEngagementEditing(false);
+  updateEngagementButtonState();
 }
 
 function initMetadataModal() {
@@ -1541,6 +1808,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initMetadataModal();
   initContactForm();
   initFuncionarioModal();
+  initEngagementModal();
   initPasswordModal();
   await Promise.all([carregarUsuario(), carregarDocumentos()]);
   updateDocumentCount();

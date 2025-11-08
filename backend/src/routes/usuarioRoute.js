@@ -11,6 +11,7 @@ router.post('/alteruser', authMiddleware, UsuarioController.alterUser);
 router.post('/alterar-senha', authMiddleware, UsuarioController.changePassword);
 router.post('/logout', UsuarioController.logout);
 router.get('/me', authMiddleware, UsuarioController.me);
+router.patch('/me/formulario-engajamento', authMiddleware, UsuarioController.updateEngagementForm);
 router.patch('/:id/situacao', authMiddleware, requireRecruiter, UsuarioController.updateSituacao);
 
 module.exports = router;

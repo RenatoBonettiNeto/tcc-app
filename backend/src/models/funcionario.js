@@ -88,6 +88,48 @@ module.exports = (sequelize, DataTypes) => {
       allowNull: false,
       defaultValue: []
     },
+    interesses_departamentos: {
+      type: DataTypes.JSONB,
+      allowNull: false,
+      defaultValue: []
+    },
+    interesses_departamentos_observacao: {
+      type: DataTypes.TEXT,
+      allowNull: true
+    },
+    interesse_desenvolvimento: {
+      type: DataTypes.TEXT,
+      allowNull: true
+    },
+    interesse_mudanca_departamento: {
+      type: DataTypes.STRING(50),
+      allowNull: true
+    },
+    motivacao_trabalho: {
+      type: DataTypes.TEXT,
+      allowNull: true
+    },
+    melhoria_empresa: {
+      type: DataTypes.TEXT,
+      allowNull: true
+    },
+    satisfacao_crescimento: {
+      type: DataTypes.STRING(50),
+      allowNull: true
+    },
+    sugestao_melhoria_setor: {
+      type: DataTypes.TEXT,
+      allowNull: true
+    },
+    sugestao_projeto: {
+      type: DataTypes.TEXT,
+      allowNull: true
+    },
+    formulario_engajamento_preenchido: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false
+    },
     areas_interesse: {
       type: DataTypes.TEXT,
       allowNull: true

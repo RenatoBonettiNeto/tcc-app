@@ -292,19 +292,23 @@
     </div>
   </div>
 
-  <aside id="employee-detail" class="detail-drawer" hidden aria-live="polite">
-    <div class="detail-content">
+  <div id="employee-detail-modal" class="modal detail-modal" hidden aria-live="polite">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content detail-modal__content">
       <header class="detail-header">
-        <h2 id="detail-name">Detalhes do funcionário</h2>
+        <div>
+          <p class="detail-eyebrow">Funcionário</p>
+          <h2 id="detail-name">Detalhes do funcionário</h2>
+        </div>
         <button type="button" id="detail-close" aria-label="Fechar detalhes">&times;</button>
       </header>
-      <div id="detail-body"></div>
+      <div id="detail-body" class="detail-body"></div>
       <footer class="detail-footer">
         <button type="button" id="detail-edit" class="btn-primary">Editar</button>
         <button type="button" id="detail-toggle-status" class="btn-outline">Inativar</button>
       </footer>
     </div>
-  </aside>
+  </div>
 
   <div id="employee-documents-modal" class="modal" hidden>
     <div class="modal-backdrop"></div>

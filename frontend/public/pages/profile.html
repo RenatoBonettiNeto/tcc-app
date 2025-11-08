@@ -18,8 +18,16 @@
 
     <section class="profile-contact" aria-labelledby="contatos-title">
       <div class="section-header">
-        <h2 id="contatos-title">Dados de contato</h2>
-        <span class="section-hint">Atualize nome, e-mail e telefone antes de candidatar-se.</span>
+        <div class="section-copy">
+          <h2 id="contatos-title">Dados de contato</h2>
+          <span class="section-hint">Atualize nome, e-mail e telefone antes de candidatar-se.</span>
+        </div>
+        <button type="button" id="engagement-button" class="icon-button" aria-haspopup="dialog" aria-controls="engagement-modal" title="Preferências e sugestões">
+          <span class="sr-only">Preferências de engajamento</span>
+          <svg viewBox="0 0 24 24" role="presentation" focusable="false">
+            <path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-4.8L10 18.8V15H6a2 2 0 0 1-2-2V5zm2-1a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h5v2.38l2.92-2.92H18a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1H6zm2.5 4.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm3.5 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm3.5 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z" />
+          </svg>
+        </button>
       </div>
       <form id="contact-form" novalidate>
         <div class="field-group">
@@ -149,6 +157,89 @@
       <div class="modal-actions">
         <button type="button" id="employee-details-close" class="btn-primary">Fechar</button>
       </div>
+    </div>
+  </div>
+
+  <div id="engagement-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="engagement-modal-title" hidden>
+    <div class="modal-backdrop"></div>
+    <div class="modal-content engagement-modal">
+      <header class="engagement-header">
+        <div>
+          <p class="engagement-eyebrow">Preferências e sugestões</p>
+          <h3 id="engagement-modal-title">Interesses e engajamento</h3>
+        </div>
+        <button type="button" id="engagement-close" aria-label="Fechar formulário">&times;</button>
+      </header>
+      <p class="engagement-subtitle">Compartilhe seus interesses para que possamos sugerir oportunidades alinhadas ao que você busca.</p>
+      <div class="engagement-toolbar">
+        <button type="button" id="engagement-edit" class="btn-outline btn-small">Editar</button>
+      </div>
+      <form id="engagement-form" novalidate>
+        <section class="engagement-section" aria-labelledby="engagement-topics">
+          <h4 id="engagement-topics">🎯 Interesses e objetivos</h4>
+          <div class="field-group">
+            <label for="engagement-departments">Quais áreas despertam seu interesse?</label>
+            <select id="engagement-departments" multiple size="6"></select>
+            <p class="field-hint">Selecione todos os departamentos que você tem curiosidade em conhecer ou atuar.</p>
+            <p id="engagement-departments-summary" class="engagement-summary"></p>
+          </div>
+          <div class="field-group">
+            <label for="engagement-dept-notes">Conte mais sobre esses interesses</label>
+            <textarea id="engagement-dept-notes" rows="3" maxlength="1200"></textarea>
+          </div>
+          <div class="field-group">
+            <label for="engagement-development">Em quais áreas deseja se desenvolver profissionalmente?</label>
+            <textarea id="engagement-development" rows="3" maxlength="1200"></textarea>
+          </div>
+          <div class="field-group">
+            <label for="engagement-transfer">Interesse em mudar de departamento futuramente?</label>
+            <select id="engagement-transfer">
+              <option value="">Selecione</option>
+              <option value="Sim">Sim</option>
+              <option value="Talvez">Talvez</option>
+              <option value="Ainda não">Ainda não</option>
+            </select>
+          </div>
+        </section>
+
+        <section class="engagement-section" aria-labelledby="engagement-satisfaction">
+          <h4 id="engagement-satisfaction">📊 Satisfação e engajamento</h4>
+          <div class="field-group">
+            <label for="engagement-motivation">O que mais te motiva no trabalho atual?</label>
+            <textarea id="engagement-motivation" rows="3" maxlength="1200"></textarea>
+          </div>
+          <div class="field-group">
+            <label for="engagement-improvement">O que poderia ser melhorado na empresa?</label>
+            <textarea id="engagement-improvement" rows="3" maxlength="1200"></textarea>
+          </div>
+          <div class="field-group">
+            <label for="engagement-growth">Está satisfeito com as oportunidades de crescimento?</label>
+            <select id="engagement-growth">
+              <option value="">Selecione</option>
+              <option value="Sim">Sim</option>
+              <option value="Parcialmente">Parcialmente</option>
+              <option value="Não">Não</option>
+            </select>
+          </div>
+        </section>
+
+        <section class="engagement-section" aria-labelledby="engagement-suggestions">
+          <h4 id="engagement-suggestions">🧠 Sugestões</h4>
+          <div class="field-group">
+            <label for="engagement-team">Sugestão de melhoria para o setor</label>
+            <textarea id="engagement-team" rows="3" maxlength="1200"></textarea>
+          </div>
+          <div class="field-group">
+            <label for="engagement-project">Projetos ou iniciativas que gostaria de ver</label>
+            <textarea id="engagement-project" rows="3" maxlength="1200"></textarea>
+          </div>
+        </section>
+
+        <div id="engagement-actions" class="modal-actions" hidden>
+          <button type="button" id="engagement-cancel" class="btn-outline">Cancelar</button>
+          <button type="submit" id="engagement-save" class="btn-primary">Salvar</button>
+        </div>
+      </form>
     </div>
   </div>
 

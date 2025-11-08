@@ -18,7 +18,17 @@ const FUNCIONARIO_ATTRIBUTES = [
   'data_admissao',
   'modelo_trabalho',
   'email_corporativo',
-  'telefone'
+  'telefone',
+  'interesses_departamentos',
+  'interesses_departamentos_observacao',
+  'interesse_desenvolvimento',
+  'interesse_mudanca_departamento',
+  'motivacao_trabalho',
+  'melhoria_empresa',
+  'satisfacao_crescimento',
+  'sugestao_melhoria_setor',
+  'sugestao_projeto',
+  'formulario_engajamento_preenchido'
 ];
 
 const FUNCIONARIO_RELATIONS = [
@@ -56,7 +66,17 @@ function mapFuncionario(funcionario) {
     dataAdmissao: plain.data_admissao || null,
     modeloTrabalho: plain.modelo_trabalho || null,
     emailCorporativo: plain.email_corporativo || null,
-    telefone: plain.telefone || null
+    telefone: plain.telefone || null,
+    interessesDepartamentos: Array.isArray(plain.interesses_departamentos) ? plain.interesses_departamentos : [],
+    interessesDepartamentosObservacao: plain.interesses_departamentos_observacao || null,
+    interesseDesenvolvimento: plain.interesse_desenvolvimento || null,
+    interesseMudancaDepartamento: plain.interesse_mudanca_departamento || null,
+    motivacaoTrabalho: plain.motivacao_trabalho || null,
+    melhoriaEmpresa: plain.melhoria_empresa || null,
+    satisfacaoCrescimento: plain.satisfacao_crescimento || null,
+    sugestaoMelhoriaSetor: plain.sugestao_melhoria_setor || null,
+    sugestaoProjeto: plain.sugestao_projeto || null,
+    formularioEngajamentoPreenchido: Boolean(plain.formulario_engajamento_preenchido)
   };
 
   if (plain.departamento) {

@@ -20,6 +20,85 @@
             </section>
         </main>
 
+        <div id="onboarding-modal" class="modal onboarding-modal" hidden>
+            <div class="modal-backdrop"></div>
+            <div class="modal-content onboarding-content" role="dialog" aria-labelledby="onboarding-title" aria-modal="true">
+                <header class="onboarding-header">
+                    <div>
+                        <p class="onboarding-eyebrow">Primeiros passos</p>
+                        <h2 id="onboarding-title">Queremos conhecer você</h2>
+                        <p class="onboarding-subtitle">Preencha suas preferências para ajudarmos em oportunidades internas.</p>
+                    </div>
+                    <button type="button" id="onboarding-close" aria-label="Fechar formulário">&times;</button>
+                </header>
+                <form id="onboarding-form" class="onboarding-form" novalidate>
+                    <section class="onboarding-section" aria-labelledby="onboarding-interesses">
+                        <h3 id="onboarding-interesses">🎯 Interesses e objetivos</h3>
+                        <div class="field-group">
+                            <label>Quais áreas dentro da empresa despertam seu interesse em atuar ou aprender mais?</label>
+                            <div id="onboarding-departments" class="onboarding-dept-grid" role="group" aria-label="Departamentos disponíveis"></div>
+                            <p class="field-hint">Selecione um ou mais setores e complemente abaixo se desejar.</p>
+                        </div>
+                        <div class="field-group">
+                            <label for="onboarding-dept-notes">Conte mais sobre seus interesses</label>
+                            <textarea id="onboarding-dept-notes" maxlength="1200" rows="3" placeholder="Ex: Quero atuar em projetos de inovação digital."></textarea>
+                        </div>
+                        <div class="field-group">
+                            <label for="onboarding-development">Em quais áreas você gostaria de se desenvolver profissionalmente?</label>
+                            <textarea id="onboarding-development" maxlength="1200" rows="3" placeholder="Cursos, certificações ou habilidades desejadas."></textarea>
+                        </div>
+                        <div class="field-group">
+                            <label for="onboarding-transfer-interest">Você tem interesse em mudar de departamento futuramente?</label>
+                            <select id="onboarding-transfer-interest">
+                                <option value="">Selecione uma opção</option>
+                                <option value="Sim">Sim</option>
+                                <option value="Talvez">Talvez</option>
+                                <option value="Ainda não">Ainda não</option>
+                            </select>
+                        </div>
+                    </section>
+
+                    <section class="onboarding-section" aria-labelledby="onboarding-satisfacao">
+                        <h3 id="onboarding-satisfacao">📊 Satisfação e engajamento</h3>
+                        <div class="field-group">
+                            <label for="onboarding-motivation">O que mais te motiva no trabalho atual?</label>
+                            <textarea id="onboarding-motivation" maxlength="1200" rows="3"></textarea>
+                        </div>
+                        <div class="field-group">
+                            <label for="onboarding-improvement">Há algo que você acredita que poderia ser melhorado na empresa?</label>
+                            <textarea id="onboarding-improvement" maxlength="1200" rows="3"></textarea>
+                        </div>
+                        <div class="field-group">
+                            <label for="onboarding-growth">Está satisfeito com as oportunidades de crescimento profissional?</label>
+                            <select id="onboarding-growth">
+                                <option value="">Selecione uma opção</option>
+                                <option value="Sim">Sim</option>
+                                <option value="Parcialmente">Parcialmente</option>
+                                <option value="Não">Não</option>
+                            </select>
+                        </div>
+                    </section>
+
+                    <section class="onboarding-section" aria-labelledby="onboarding-sugestoes">
+                        <h3 id="onboarding-sugestoes">🧠 Sugestões e contribuições</h3>
+                        <div class="field-group">
+                            <label for="onboarding-team-suggestion">Você tem alguma sugestão de melhoria para o setor onde trabalha?</label>
+                            <textarea id="onboarding-team-suggestion" maxlength="1200" rows="3"></textarea>
+                        </div>
+                        <div class="field-group">
+                            <label for="onboarding-project-idea">Que tipo de projeto ou iniciativa gostaria de ver implementado na empresa?</label>
+                            <textarea id="onboarding-project-idea" maxlength="1200" rows="3"></textarea>
+                        </div>
+                    </section>
+
+                    <footer class="onboarding-actions">
+                        <button type="button" id="onboarding-cancel" class="btn-outline">Responder depois</button>
+                        <button type="submit" class="btn-primary">Salvar respostas</button>
+                    </footer>
+                </form>
+            </div>
+        </div>
+
         <script type="module" src="../assets/scripts/homepage.js"></script>
         <script type="module" src="../assets/scripts/header.js"></script>
     </body>

@@ -64,6 +64,22 @@ body {
   margin-bottom: 24px;
 }
 
+.section-header .section-copy {
+  flex: 1;
+  min-width: 220px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
 .section-header h2 {
   margin: 0;
   font-size: 1.4rem;
@@ -103,6 +119,7 @@ body {
 
 .field-group input,
 .field-group textarea,
+.field-group select,
 .profile-upload select {
   padding: 12px 14px;
   border: 1px solid var(--profile-border);
@@ -118,10 +135,17 @@ body {
 }
 
 .field-group input:focus,
+.field-group textarea:focus,
+.field-group select:focus,
 .profile-upload select:focus {
   outline: none;
   border-color: var(--profile-accent);
   box-shadow: 0 0 0 3px var(--profile-accent-soft);
+}
+
+.field-group select[multiple] {
+  min-height: 140px;
+  padding: 10px 12px;
 }
 
 .btn-primary,
@@ -166,6 +190,40 @@ body {
 
 .btn-outline:hover {
   background: var(--profile-accent-soft);
+}
+
+.btn-small {
+  padding: 8px 16px;
+  font-size: 0.9rem;
+}
+
+.icon-button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--profile-border);
+  background: #fff;
+  color: var(--profile-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.icon-button svg {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
+
+.icon-button:hover {
+  border-color: var(--profile-accent);
+  background: var(--profile-accent-soft);
+}
+
+.icon-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .btn-primary:focus-visible,
@@ -374,6 +432,8 @@ body {
   padding: 28px 32px;
   max-width: 420px;
   width: min(90%, 420px);
+  max-height: 90vh;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -519,6 +579,75 @@ body {
 .metadata-skill-tag--reprovada {
   background: var(--profile-skill-rejected-bg);
   color: var(--profile-skill-rejected-text);
+}
+
+.engagement-modal {
+  max-width: 760px;
+  width: min(95vw, 760px);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.engagement-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.engagement-eyebrow {
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.8rem;
+  color: var(--profile-muted);
+}
+
+.engagement-subtitle {
+  margin: 8px 0 0;
+  color: var(--profile-muted);
+}
+
+.engagement-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin: 8px 0 0;
+}
+
+.engagement-section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--profile-border);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.engagement-section:first-of-type {
+  margin-top: 0;
+  border-top: none;
+  padding-top: 0;
+}
+
+.engagement-section h4 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--profile-text);
+}
+
+#engagement-departments {
+  min-height: 160px;
+}
+
+#engagement-departments-summary,
+.engagement-summary {
+  margin: 6px 0 0;
+  color: var(--profile-muted);
+  font-size: 0.9rem;
+}
+
+#engagement-actions[hidden] {
+  display: none;
 }
 
 .metadata-skill-remove {

@@ -132,6 +132,7 @@
           </div>
         </div>
         <footer class="modal-footer">
+          <button type="button" id="department-form-delete" class="btn-danger" hidden>Excluir</button>
           <button type="button" id="department-form-cancel" class="btn-outline">Cancelar</button>
           <button type="submit" class="btn-primary">Salvar</button>
         </footer>
@@ -152,7 +153,23 @@
       <div id="detail-body"></div>
       <footer class="detail-footer">
         <button type="button" id="detail-edit" class="btn-primary">Editar</button>
+        <button type="button" id="detail-delete" class="btn-danger">Excluir</button>
         <button type="button" id="detail-toggle-status" class="btn-outline" data-action="archive">Inativar</button>
+      </footer>
+    </div>
+  </div>
+
+  <div id="department-confirm-modal" class="modal confirm-modal" hidden aria-live="polite">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content confirm-modal__content">
+      <header class="modal-header">
+        <h2 id="department-confirm-title">Confirmação</h2>
+        <button type="button" class="modal-close" data-confirm-close>&times;</button>
+      </header>
+      <p id="department-confirm-message" class="confirm-message"></p>
+      <footer class="modal-footer confirm-actions">
+        <button type="button" class="btn-outline" id="department-confirm-cancel">Cancelar</button>
+        <button type="button" class="btn-danger" id="department-confirm-confirm">Confirmar</button>
       </footer>
     </div>
   </div>

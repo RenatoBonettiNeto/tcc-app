@@ -3,6 +3,7 @@ const {
   Cargos,
   Departamentos,
   CargoSkills,
+  Funcionarios,
   db
 } = require('../config/database');
 
@@ -195,6 +196,19 @@ async function getCargoById(id, transaction = null, { includeDeleted = false } =
   return plain;
 }
 
+async function garantirCargoElegivelParaInativacao(id, transaction) {
+  const funcionariosCount = await Funcionarios.count({
+    where: { cargo_id: id },
+    transaction
+  });
+
+  if (funcionariosCount > 0) {
+    const error = new Error('Não é possível inativar ou excluir um cargo que possui funcionários vinculados.');
+    error.status = 400;
+    throw error;
+  }
+}
+
 async function criarCargo(payload, userContext) {
   return db.transaction(async (transaction) => {
     const errors = {};
@@ -317,6 +331,10 @@ async function atualizarCargo(id, payload) {
     await validarDepartamentoAtivo(updates.departamento_id, transaction);
     validarTempoExperiencia(updates.tempo_experiencia_meses);
 
+    if (updates.status === 'Inativo' && cargo.status !== 'Inativo') {
+      await garantirCargoElegivelParaInativacao(id, transaction);
+    }
+
     await cargo.update(updates, { transaction });
     return getCargoById(id, transaction);
   });
@@ -330,8 +348,30 @@ async function removerCargo(id) {
       error.status = 404;
       throw error;
     }
-    await cargo.destroy({ transaction });
+    if (cargo.status === 'Inativo') {
+      return { message: 'Cargo já está inativo.' };
+    }
+
+    await garantirCargoElegivelParaInativacao(id, transaction);
+
+    await cargo.update({ status: 'Inativo' }, { transaction });
     return { message: 'Cargo inativado com sucesso.' };
+  });
+}
+
+async function excluirCargo(id) {
+  return db.transaction(async (transaction) => {
+    const cargo = await Cargos.findByPk(id, { transaction });
+    if (!cargo) {
+      const error = new Error('Cargo não encontrado.');
+      error.status = 404;
+      throw error;
+    }
+
+    await garantirCargoElegivelParaInativacao(id, transaction);
+
+    await cargo.destroy({ force: true, transaction });
+    return { message: 'Cargo excluído com sucesso.' };
   });
 }
 
@@ -343,10 +383,14 @@ async function restaurarCargo(id) {
       error.status = 404;
       throw error;
     }
-    if (!cargo.deleted_at) {
-      return getCargoById(id, transaction, { includeDeleted: true });
+    if (cargo.deleted_at) {
+      await cargo.restore({ transaction });
     }
-    await cargo.restore({ transaction });
+
+    if (cargo.status !== 'Ativo') {
+      await cargo.update({ status: 'Ativo' }, { transaction });
+    }
+
     return getCargoById(id, transaction);
   });
 }
@@ -523,6 +567,7 @@ module.exports = {
   getCargoById,
   atualizarCargo,
   removerCargo,
+  excluirCargo,
   restaurarCargo,
   listarSkills,
   adicionarSkill,

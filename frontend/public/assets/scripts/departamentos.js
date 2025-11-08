@@ -45,6 +45,7 @@ const elements = {
   modalTitle: document.getElementById('department-modal-title'),
   form: document.getElementById('department-form'),
   formCancel: document.getElementById('department-form-cancel'),
+  formDelete: document.getElementById('department-form-delete'),
   hiddenId: document.getElementById('department-id'),
   nomeInput: document.getElementById('input-nome'),
   siglaInput: document.getElementById('input-sigla'),
@@ -60,7 +61,13 @@ const elements = {
   detailName: document.getElementById('detail-name'),
   detailBody: document.getElementById('detail-body'),
   detailEdit: document.getElementById('detail-edit'),
-  detailToggleStatus: document.getElementById('detail-toggle-status')
+  detailToggleStatus: document.getElementById('detail-toggle-status'),
+  detailDelete: document.getElementById('detail-delete'),
+  confirmModal: document.getElementById('department-confirm-modal'),
+  confirmTitle: document.getElementById('department-confirm-title'),
+  confirmMessage: document.getElementById('department-confirm-message'),
+  confirmCancel: document.getElementById('department-confirm-cancel'),
+  confirmConfirm: document.getElementById('department-confirm-confirm')
 };
 
 const treeTemplate = document.getElementById('tree-node-template');
@@ -71,6 +78,67 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
   hour: '2-digit',
   minute: '2-digit'
 });
+
+const confirmationState = {
+  resolve: null
+};
+
+function isConfirmationOpen() {
+  return elements.confirmModal && !elements.confirmModal.hasAttribute('hidden');
+}
+
+function closeConfirmation(result) {
+  if (elements.confirmModal) {
+    elements.confirmModal.setAttribute('hidden', '');
+  }
+  if (confirmationState.resolve) {
+    confirmationState.resolve(result);
+    confirmationState.resolve = null;
+  }
+}
+
+function requestConfirmation({
+  title = 'Confirmação',
+  message = 'Deseja continuar?',
+  confirmLabel = 'Confirmar',
+  variant = 'danger'
+} = {}) {
+  if (!elements.confirmModal) {
+    return Promise.resolve(window.confirm(message));
+  }
+
+  if (confirmationState.resolve) {
+    confirmationState.resolve(false);
+    confirmationState.resolve = null;
+  }
+
+  elements.confirmTitle.textContent = title;
+  elements.confirmMessage.textContent = message;
+
+  const confirmBtn = elements.confirmConfirm;
+  confirmBtn.textContent = confirmLabel;
+  confirmBtn.classList.remove('btn-primary', 'btn-danger');
+  confirmBtn.classList.add(variant === 'primary' ? 'btn-primary' : 'btn-danger');
+
+  elements.confirmModal.removeAttribute('hidden');
+
+  return new Promise((resolve) => {
+    confirmationState.resolve = resolve;
+  });
+}
+
+function setupConfirmationModal() {
+  if (!elements.confirmModal) return;
+  const closeBtn = elements.confirmModal.querySelector('[data-confirm-close]');
+  closeBtn?.addEventListener('click', () => closeConfirmation(false));
+  elements.confirmCancel?.addEventListener('click', () => closeConfirmation(false));
+  elements.confirmConfirm?.addEventListener('click', () => closeConfirmation(true));
+  elements.confirmModal.addEventListener('click', (event) => {
+    if (event.target === elements.confirmModal || event.target.classList.contains('modal-backdrop')) {
+      closeConfirmation(false);
+    }
+  });
+}
 
 function formatDate(value) {
   if (!value) return '-';
@@ -112,6 +180,9 @@ function normalizeDepartment(raw) {
 function resetForm() {
   elements.form.reset();
   elements.hiddenId.value = '';
+  if (elements.formDelete) {
+    elements.formDelete.setAttribute('hidden', '');
+  }
 }
 
 function closeModal() {
@@ -123,6 +194,9 @@ function openModal(isEdit, department = null) {
   if (isEdit && department) {
     elements.modalTitle.textContent = 'Editar departamento';
     populateForm(department);
+    if (elements.formDelete) {
+      elements.formDelete.removeAttribute('hidden');
+    }
   } else {
     elements.modalTitle.textContent = 'Novo departamento';
     resetForm();
@@ -518,8 +592,6 @@ async function fetchDepartment(id) {
 }
 
 async function archiveDepartment(id) {
-  const confirmArchive = window.confirm('Confirma inativar este departamento?');
-  if (!confirmArchive) return false;
   try {
     const response = await apiFetch(`/departamentos/${id}`, { method: 'DELETE' });
     if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return false;
@@ -543,6 +615,24 @@ async function restoreDepartment(id) {
       throw new Error('Falha ao reativar departamento.');
     }
     mensagem('sucesso', 'Departamento reativado.');
+    await Promise.all([loadDepartments(), loadParentOptions(), loadTree(true)]);
+    return true;
+  } catch (error) {
+    mensagem('erro', error.message || DEFAULT_ERROR_MESSAGE);
+    return false;
+  }
+}
+
+async function deleteDepartment(id) {
+  try {
+    const response = await apiFetch(`/departamentos/${id}/excluir`, { method: 'DELETE' });
+    if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return false;
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      const detail = body.detail || body.message || DEFAULT_ERROR_MESSAGE;
+      throw new Error(detail);
+    }
+    mensagem('sucesso', 'Departamento excluído.');
     await Promise.all([loadDepartments(), loadParentOptions(), loadTree(true)]);
     return true;
   } catch (error) {
@@ -674,6 +764,13 @@ async function handleTableAction(event) {
   }
 
   if (action === 'archive') {
+    const confirmed = await requestConfirmation({
+      title: 'Inativar departamento',
+      message: 'Confirma inativar este departamento? Ele não poderá ser utilizado até ser reativado.',
+      confirmLabel: 'Inativar',
+      variant: 'danger'
+    });
+    if (!confirmed) return;
     await archiveDepartment(id);
     return;
   }
@@ -700,6 +797,13 @@ async function handleDetailAction(event) {
   const id = state.currentDetail.id;
   if (!id) return;
   if (action === 'archive') {
+    const confirmed = await requestConfirmation({
+      title: 'Inativar departamento',
+      message: 'Confirma inativar este departamento? Ele não poderá ser utilizado até ser reativado.',
+      confirmLabel: 'Inativar',
+      variant: 'danger'
+    });
+    if (!confirmed) return;
     const success = await archiveDepartment(id);
     if (success) {
       const updated = await fetchDepartment(id);
@@ -750,6 +854,25 @@ function setupEvents() {
   elements.newDepartmentBtn.addEventListener('click', () => openModal(false, null));
   elements.modalClose.addEventListener('click', closeModal);
   elements.formCancel.addEventListener('click', closeModal);
+  elements.formDelete?.addEventListener('click', async () => {
+    const id = elements.hiddenId.value;
+    if (!id) return;
+    const confirmed = await requestConfirmation({
+      title: 'Excluir departamento',
+      message: 'Confirma excluir definitivamente este departamento? Esta ação não pode ser desfeita.',
+      confirmLabel: 'Excluir',
+      variant: 'danger'
+    });
+    if (!confirmed) return;
+    const success = await deleteDepartment(id);
+    if (success) {
+      closeModal();
+      if (elements.detailDrawer) {
+        elements.detailDrawer.setAttribute('hidden', '');
+      }
+      state.currentDetail = null;
+    }
+  });
   elements.form.addEventListener('submit', submitForm);
 
   elements.tableBody.addEventListener('click', handleTableAction);
@@ -782,6 +905,21 @@ function setupEvents() {
   });
 
   elements.detailToggleStatus.addEventListener('click', handleDetailAction);
+  elements.detailDelete?.addEventListener('click', async () => {
+    if (!state.currentDetail?.id) return;
+    const confirmed = await requestConfirmation({
+      title: 'Excluir departamento',
+      message: 'Confirma excluir definitivamente este departamento? Esta ação não pode ser desfeita.',
+      confirmLabel: 'Excluir',
+      variant: 'danger'
+    });
+    if (!confirmed) return;
+    const success = await deleteDepartment(state.currentDetail.id);
+    if (success) {
+      elements.detailDrawer.setAttribute('hidden', '');
+      state.currentDetail = null;
+    }
+  });
 
   elements.detailDrawer.addEventListener('click', (event) => {
     if (event.target === elements.detailDrawer || event.target.classList.contains('modal-backdrop')) {
@@ -791,7 +929,12 @@ function setupEvents() {
   });
 
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && elements.detailDrawer && !elements.detailDrawer.hasAttribute('hidden')) {
+    if (event.key !== 'Escape') return;
+    if (isConfirmationOpen()) {
+      closeConfirmation(false);
+      return;
+    }
+    if (elements.detailDrawer && !elements.detailDrawer.hasAttribute('hidden')) {
       elements.detailDrawer.setAttribute('hidden', '');
       state.currentDetail = null;
     }
@@ -803,5 +946,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadGestorOptions();
   await loadDepartments();
   await loadTree(true);
+  setupConfirmationModal();
   setupEvents();
 });

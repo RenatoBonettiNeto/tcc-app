@@ -2,6 +2,7 @@ const { Op } = require('sequelize');
 const {
   Departamentos,
   Funcionarios,
+  Cargos,
   db
 } = require('../config/database');
 
@@ -105,6 +106,31 @@ function sanitizePayload(payload) {
     sanitized.parent_departamento_id = sanitized.parent_departamento_id ? Number(sanitized.parent_departamento_id) : null;
   }
   return sanitized;
+}
+
+async function garantirDepartamentoElegivelParaInativacao(id, transaction) {
+  const [funcionariosCount, cargosCount] = await Promise.all([
+    Funcionarios.count({
+      where: { departamento_id: id },
+      transaction
+    }),
+    Cargos.count({
+      where: { departamento_id: id },
+      transaction
+    })
+  ]);
+
+  if (funcionariosCount > 0) {
+    const error = new Error('Não é possível inativar ou excluir um departamento que possui funcionários vinculados.');
+    error.status = 400;
+    throw error;
+  }
+
+  if (cargosCount > 0) {
+    const error = new Error('Não é possível inativar ou excluir um departamento que possui cargos vinculados.');
+    error.status = 400;
+    throw error;
+  }
 }
 
 async function getDepartamentoDetalhado(id, transaction = null, { includeDeleted = false } = {}) {
@@ -286,6 +312,10 @@ async function atualizarDepartamento(id, payload) {
     await validarGestor(updates.gestor_id, transaction);
     await validarParent(updates.parent_departamento_id, transaction, id);
 
+    if (updates.status === 'Inativo' && departamento.status !== 'Inativo') {
+      await garantirDepartamentoElegivelParaInativacao(id, transaction);
+    }
+
     await departamento.update({
       ...updates
     }, { transaction });
@@ -302,8 +332,30 @@ async function removerDepartamento(id) {
       error.status = 404;
       throw error;
     }
-    await departamento.destroy({ transaction });
+    if (departamento.status === 'Inativo') {
+      return { message: 'Departamento já está inativo.' };
+    }
+
+    await garantirDepartamentoElegivelParaInativacao(id, transaction);
+
+    await departamento.update({ status: 'Inativo' }, { transaction });
     return { message: 'Departamento inativado com sucesso.' };
+  });
+}
+
+async function excluirDepartamento(id) {
+  return db.transaction(async (transaction) => {
+    const departamento = await Departamentos.findByPk(id, { transaction });
+    if (!departamento) {
+      const error = new Error('Departamento não encontrado.');
+      error.status = 404;
+      throw error;
+    }
+
+    await garantirDepartamentoElegivelParaInativacao(id, transaction);
+
+    await departamento.destroy({ force: true, transaction });
+    return { message: 'Departamento excluído com sucesso.' };
   });
 }
 
@@ -315,11 +367,16 @@ async function restaurarDepartamento(id) {
       error.status = 404;
       throw error;
     }
-    if (!departamento.deleted_at) {
-      return getDepartamentoDetalhado(id, transaction, { includeDeleted: true });
+
+    if (departamento.deleted_at) {
+      await departamento.restore({ transaction });
     }
-    await departamento.restore({ transaction });
-    return getDepartamentoDetalhado(id, transaction);
+
+    if (departamento.status !== 'Ativo') {
+      await departamento.update({ status: 'Ativo' }, { transaction });
+    }
+
+    return getDepartamentoDetalhado(id, transaction, { includeDeleted: false });
   });
 }
 
@@ -329,5 +386,6 @@ module.exports = {
   getDepartamentoDetalhado,
   atualizarDepartamento,
   removerDepartamento,
+  excluirDepartamento,
   restaurarDepartamento
 };

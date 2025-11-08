@@ -104,7 +104,8 @@ body {
 }
 
 .btn-primary,
-.btn-outline {
+.btn-outline,
+.btn-danger {
   border-radius: 999px;
   padding: 12px 22px;
   font-weight: 600;
@@ -142,6 +143,18 @@ body {
   border-color: var(--dept-accent);
   color: var(--dept-accent);
   box-shadow: inset 0 0 0 1px var(--dept-accent-soft);
+}
+
+.btn-danger {
+  background: #fee2e2;
+  border-color: #fecaca;
+  color: #b91c1c;
+  box-shadow: inset 0 0 0 1px rgba(248, 113, 113, 0.15);
+}
+
+.btn-danger:hover {
+  border-color: #f87171;
+  box-shadow: inset 0 0 0 1px rgba(243, 75, 75, 0.3);
 }
 
 .departments-table-section,
@@ -382,7 +395,8 @@ tbody tr:hover {
   align-items: center;
 }
 
-#department-modal-close {
+#department-modal-close,
+.modal-close {
   border: none;
   background: transparent;
   font-size: 1.8rem;
@@ -432,6 +446,22 @@ tbody tr:hover {
   justify-content: flex-end;
   gap: 12px;
   margin-top: 12px;
+}
+
+.confirm-modal__content {
+  width: min(420px, 92vw);
+  padding: 24px;
+  gap: 12px;
+}
+
+.confirm-message {
+  font-size: 1rem;
+  color: var(--dept-text);
+  line-height: 1.4;
+}
+
+.confirm-actions {
+  justify-content: flex-end;
 }
 
 .detail-modal {

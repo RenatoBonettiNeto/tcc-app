@@ -16,6 +16,7 @@ router.use(requireRecruiter);
 
 router.post('/', cargoController.create);
 router.put('/:id', cargoController.update);
+router.delete('/:id/excluir', cargoController.destroy);
 router.delete('/:id', cargoController.remove);
 router.patch('/:id/restaurar', cargoController.restore);
 
@@ -24,4 +25,3 @@ router.put('/:cargoId/skills/:skillId', cargoController.updateSkill);
 router.delete('/:cargoId/skills/:skillId', cargoController.removeSkill);
 
 module.exports = router;
-

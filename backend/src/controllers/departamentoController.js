@@ -76,6 +76,15 @@ module.exports = {
     }
   },
 
+  async destroy(req, res) {
+    try {
+      const resultado = await departamentoService.excluirDepartamento(req.params.id);
+      res.json(resultado);
+    } catch (error) {
+      handleError(res, error, 'Falha ao excluir departamento.');
+    }
+  },
+
   async restore(req, res) {
     try {
       const departamento = await departamentoService.restaurarDepartamento(req.params.id);

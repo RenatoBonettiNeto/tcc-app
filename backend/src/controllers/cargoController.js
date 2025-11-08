@@ -77,6 +77,15 @@ module.exports = {
     }
   },
 
+  async destroy(req, res) {
+    try {
+      const resultado = await cargoService.excluirCargo(req.params.id);
+      res.json(resultado);
+    } catch (error) {
+      handleError(res, error, 'Falha ao excluir cargo.');
+    }
+  },
+
   async restore(req, res) {
     try {
       const cargo = await cargoService.restaurarCargo(req.params.id);

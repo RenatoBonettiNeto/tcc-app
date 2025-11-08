@@ -45,6 +45,7 @@ const elements = {
   modalTitle: document.getElementById('role-modal-title'),
   form: document.getElementById('role-form'),
   formCancel: document.getElementById('role-form-cancel'),
+  formDelete: document.getElementById('role-form-delete'),
   hiddenId: document.getElementById('role-id'),
   nomeInput: document.getElementById('input-nome'),
   descricaoInput: document.getElementById('input-descricao'),
@@ -64,7 +65,13 @@ const elements = {
   detailName: document.getElementById('detail-name'),
   detailBody: document.getElementById('detail-body'),
   detailEdit: document.getElementById('detail-edit'),
-  detailToggleStatus: document.getElementById('detail-toggle-status')
+  detailToggleStatus: document.getElementById('detail-toggle-status'),
+  detailDelete: document.getElementById('detail-delete'),
+  confirmModal: document.getElementById('role-confirm-modal'),
+  confirmTitle: document.getElementById('role-confirm-title'),
+  confirmMessage: document.getElementById('role-confirm-message'),
+  confirmCancel: document.getElementById('role-confirm-cancel'),
+  confirmConfirm: document.getElementById('role-confirm-confirm')
 };
 
 const skillTemplate = document.getElementById('skill-row-template');
@@ -75,6 +82,67 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
   hour: '2-digit',
   minute: '2-digit'
 });
+
+const confirmationState = {
+  resolve: null
+};
+
+function isConfirmationOpen() {
+  return elements.confirmModal && !elements.confirmModal.hasAttribute('hidden');
+}
+
+function closeConfirmation(result) {
+  if (elements.confirmModal) {
+    elements.confirmModal.setAttribute('hidden', '');
+  }
+  if (confirmationState.resolve) {
+    confirmationState.resolve(result);
+    confirmationState.resolve = null;
+  }
+}
+
+function requestConfirmation({
+  title = 'Confirmação',
+  message = 'Deseja continuar?',
+  confirmLabel = 'Confirmar',
+  variant = 'danger'
+} = {}) {
+  if (!elements.confirmModal) {
+    return Promise.resolve(window.confirm(message));
+  }
+
+  if (confirmationState.resolve) {
+    confirmationState.resolve(false);
+    confirmationState.resolve = null;
+  }
+
+  elements.confirmTitle.textContent = title;
+  elements.confirmMessage.textContent = message;
+
+  const confirmBtn = elements.confirmConfirm;
+  confirmBtn.textContent = confirmLabel;
+  confirmBtn.classList.remove('btn-primary', 'btn-danger');
+  confirmBtn.classList.add(variant === 'primary' ? 'btn-primary' : 'btn-danger');
+
+  elements.confirmModal.removeAttribute('hidden');
+
+  return new Promise((resolve) => {
+    confirmationState.resolve = resolve;
+  });
+}
+
+function setupConfirmationModal() {
+  if (!elements.confirmModal) return;
+  const closeBtn = elements.confirmModal.querySelector('[data-confirm-close]');
+  closeBtn?.addEventListener('click', () => closeConfirmation(false));
+  elements.confirmCancel?.addEventListener('click', () => closeConfirmation(false));
+  elements.confirmConfirm?.addEventListener('click', () => closeConfirmation(true));
+  elements.confirmModal.addEventListener('click', (event) => {
+    if (event.target === elements.confirmModal || event.target.classList.contains('modal-backdrop')) {
+      closeConfirmation(false);
+    }
+  });
+}
 
 function formatDate(value) {
   if (!value) return '-';
@@ -130,12 +198,18 @@ function resetForm() {
   state.formSkills = [];
   state.originalSkills = [];
   renderSkills();
+  if (elements.formDelete) {
+    elements.formDelete.setAttribute('hidden', '');
+  }
 }
 
 function openModal(isEdit, cargo = null) {
   if (isEdit && cargo) {
     elements.modalTitle.textContent = 'Editar cargo';
     populateForm(cargo);
+    if (elements.formDelete) {
+      elements.formDelete.removeAttribute('hidden');
+    }
   } else {
     elements.modalTitle.textContent = 'Novo cargo';
     resetForm();
@@ -574,8 +648,6 @@ async function fetchRole(id) {
 }
 
 async function archiveRole(id) {
-  const confirmArchive = window.confirm('Confirma inativar este cargo?');
-  if (!confirmArchive) return false;
   try {
     const response = await apiFetch(`/cargos/${id}`, { method: 'DELETE' });
     if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return false;
@@ -599,6 +671,24 @@ async function restoreRole(id) {
       throw new Error('Falha ao reativar cargo.');
     }
     mensagem('sucesso', 'Cargo reativado.');
+    await loadRoles();
+    return true;
+  } catch (error) {
+    mensagem('erro', error.message || DEFAULT_ERROR_MESSAGE);
+    return false;
+  }
+}
+
+async function deleteRole(id) {
+  try {
+    const response = await apiFetch(`/cargos/${id}/excluir`, { method: 'DELETE' });
+    if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return false;
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      const detail = body.detail || body.message || DEFAULT_ERROR_MESSAGE;
+      throw new Error(detail);
+    }
+    mensagem('sucesso', 'Cargo excluído.');
     await loadRoles();
     return true;
   } catch (error) {
@@ -725,6 +815,13 @@ async function handleTableAction(event) {
   }
 
   if (action === 'archive') {
+    const confirmed = await requestConfirmation({
+      title: 'Inativar cargo',
+      message: 'Confirma inativar este cargo? Ele não poderá ser utilizado até ser reativado.',
+      confirmLabel: 'Inativar',
+      variant: 'danger'
+    });
+    if (!confirmed) return;
     await archiveRole(id);
     return;
   }
@@ -739,6 +836,13 @@ async function handleDetailAction(event) {
   if (!state.currentDetail?.cargo?.id) return;
   const id = state.currentDetail.cargo.id;
   if (action === 'archive') {
+    const confirmed = await requestConfirmation({
+      title: 'Inativar cargo',
+      message: 'Confirma inativar este cargo? Ele não poderá ser utilizado até ser reativado.',
+      confirmLabel: 'Inativar',
+      variant: 'danger'
+    });
+    if (!confirmed) return;
     const success = await archiveRole(id);
     if (success) {
       const cargo = await fetchRole(id);
@@ -796,6 +900,25 @@ function setupEvents() {
 
   elements.modalClose.addEventListener('click', closeModal);
   elements.formCancel.addEventListener('click', closeModal);
+  elements.formDelete?.addEventListener('click', async () => {
+    const id = elements.hiddenId.value;
+    if (!id) return;
+    const confirmed = await requestConfirmation({
+      title: 'Excluir cargo',
+      message: 'Confirma excluir definitivamente este cargo? Esta ação não pode ser desfeita.',
+      confirmLabel: 'Excluir',
+      variant: 'danger'
+    });
+    if (!confirmed) return;
+    const success = await deleteRole(id);
+    if (success) {
+      closeModal();
+      if (elements.detailDrawer) {
+        elements.detailDrawer.setAttribute('hidden', '');
+      }
+      state.currentDetail = null;
+    }
+  });
   elements.form.addEventListener('submit', submitForm);
 
   elements.tableBody.addEventListener('click', handleTableAction);
@@ -859,6 +982,23 @@ function setupEvents() {
   });
 
   elements.detailToggleStatus.addEventListener('click', handleDetailAction);
+  elements.detailDelete?.addEventListener('click', async () => {
+    if (!state.currentDetail?.cargo?.id && !state.currentDetail?.id) return;
+    const id = state.currentDetail?.cargo?.id ?? state.currentDetail?.id;
+    if (!id) return;
+    const confirmed = await requestConfirmation({
+      title: 'Excluir cargo',
+      message: 'Confirma excluir definitivamente este cargo? Esta ação não pode ser desfeita.',
+      confirmLabel: 'Excluir',
+      variant: 'danger'
+    });
+    if (!confirmed) return;
+    const success = await deleteRole(id);
+    if (success) {
+      elements.detailDrawer.setAttribute('hidden', '');
+      state.currentDetail = null;
+    }
+  });
 
   elements.detailDrawer.addEventListener('click', (event) => {
     if (event.target === elements.detailDrawer || event.target.classList.contains('modal-backdrop')) {
@@ -868,7 +1008,12 @@ function setupEvents() {
   });
 
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && elements.detailDrawer && !elements.detailDrawer.hasAttribute('hidden')) {
+    if (event.key !== 'Escape') return;
+    if (isConfirmationOpen()) {
+      closeConfirmation(false);
+      return;
+    }
+    if (elements.detailDrawer && !elements.detailDrawer.hasAttribute('hidden')) {
       elements.detailDrawer.setAttribute('hidden', '');
       state.currentDetail = null;
     }
@@ -878,5 +1023,6 @@ function setupEvents() {
 document.addEventListener('DOMContentLoaded', async () => {
   await loadDepartmentsOptions();
   await loadRoles();
+  setupConfirmationModal();
   setupEvents();
 });

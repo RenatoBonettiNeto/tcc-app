@@ -15,8 +15,8 @@ router.use(requireRecruiter);
 
 router.post('/', departamentoController.create);
 router.put('/:id', departamentoController.update);
+router.delete('/:id/excluir', departamentoController.destroy);
 router.delete('/:id', departamentoController.remove);
 router.patch('/:id/restaurar', departamentoController.restore);
 
 module.exports = router;
-

@@ -176,6 +176,64 @@ body::after {
   font-size: 0.95rem;
 }
 
+.job-list-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.job-filters {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.job-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: var(--job-muted);
+}
+
+.job-filter-field select {
+  min-width: 200px;
+  border-radius: 999px;
+  border: 1px solid var(--job-border);
+  padding: 8px 14px;
+  font-size: 0.95rem;
+  background: #fff;
+}
+
+.job-filter-interest {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--job-muted);
+  cursor: pointer;
+}
+
+.job-filter-interest.is-disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.job-filter-interest.is-disabled input {
+  cursor: not-allowed;
+}
+
+.job-filter-interest input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--job-primary);
+  cursor: pointer;
+}
+
 .job-list {
   list-style: none;
   padding: 6px;
@@ -224,6 +282,41 @@ body::after {
   color: var(--job-muted);
 }
 
+.job-item-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.job-item-title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.job-item-meta-wrapper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.job-item-meta {
+  font-size: 0.85rem;
+  color: var(--job-muted);
+}
+
+.job-item-badge {
+  flex-shrink: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.15);
+  color: var(--job-success);
+}
+
 .job-item:hover {
   border-color: rgba(37, 99, 235, 0.35);
   box-shadow: var(--job-shadow-sm);
@@ -241,10 +334,16 @@ body::after {
   color: var(--job-primary);
 }
 
+.job-item--interest:not(.is-active) {
+  border-color: rgba(16, 185, 129, 0.4);
+  background: linear-gradient(140deg, rgba(16, 185, 129, 0.08), rgba(52, 211, 153, 0.12));
+}
+
 .job-list-empty {
   margin: 0;
   font-size: 0.95rem;
   color: var(--job-muted);
+  text-align: center;
 }
 
 .job-apply > .tab-panel {

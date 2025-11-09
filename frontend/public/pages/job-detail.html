@@ -18,14 +18,28 @@
 
     <section class="job-summary" aria-live="polite">
       <div class="job-list-container">
-        <div class="job-list-header">
+      <div class="job-list-header">
+        <div>
           <h2>Vagas disponíveis</h2>
           <p class="job-list-hint">Clique na vaga para abrir o modal de detalhes e se candidatar.</p>
         </div>
-        <ul id="job-list" class="job-list" aria-label="Vagas disponíveis"></ul>
-        <p id="job-list-empty" class="job-list-empty" hidden>Nenhuma vaga disponível no momento.</p>
+        <div class="job-filters" aria-label="Filtros de vagas">
+          <label class="job-filter-field" for="job-filter-cargo">
+            <span>Cargo</span>
+            <select id="job-filter-cargo">
+              <option value="">Todos os cargos</option>
+            </select>
+          </label>
+          <label class="job-filter-interest is-disabled" id="job-filter-interest-wrapper">
+            <input type="checkbox" id="job-filter-interest" disabled>
+            <span>Somente cargos do meu interesse</span>
+          </label>
+        </div>
       </div>
-    </section>
+      <ul id="job-list" class="job-list" aria-label="Vagas disponíveis"></ul>
+      <p id="job-list-empty" class="job-list-empty" hidden>Nenhuma vaga disponível no momento.</p>
+    </div>
+  </section>
 
     <aside class="job-apply" aria-labelledby="aplicar">
       <section id="apply-content" class="tab-panel is-active" role="tabpanel" aria-labelledby="tab-apply">

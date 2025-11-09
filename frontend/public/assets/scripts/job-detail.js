@@ -31,6 +31,17 @@ const applyDocumentsEmpty = document.getElementById('apply-documents-empty');
 const applyJobIdElement = document.getElementById('apply-job-id');
 const vagaIdInput = document.getElementById('vaga-id');
 const applyFeedbackElement = document.getElementById('apply-feedback');
+const jobFilterCargo = document.getElementById('job-filter-cargo');
+const jobFilterInterest = document.getElementById('job-filter-interest');
+const jobFilterInterestWrapper = document.getElementById('job-filter-interest-wrapper');
+const jobListWrapper = document.querySelector('.job-list-container');
+
+const jobFilters = {
+  cargoKey: '',
+  onlyInterest: false
+};
+
+let usuarioInteresseSet = new Set();
 
 if (applyJobIdElement) {
   applyJobIdElement.hidden = true;
@@ -58,6 +69,114 @@ function mapDocumentoApi(doc) {
     status: doc.status || 'enviado',
     is_principal: Boolean(doc.is_principal)
   };
+}
+
+function normalizeNumericId(value) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function getVagaDepartamentoId(vaga) {
+  if (!vaga) return null;
+  const possibilities = [vaga.departamento_id, vaga.departamentoId, vaga.departamento?.id, vaga.departamentoRef?.id_departamento, vaga.departamentoRef?.id];
+  for (const candidate of possibilities) {
+    const normalized = normalizeNumericId(candidate);
+    if (normalized !== null) return normalized;
+  }
+  return null;
+}
+
+function getVagaCargoId(vaga) {
+  if (!vaga) return null;
+  const possibilities = [vaga.setor_id, vaga.setorId, vaga.setor?.id, vaga.setorRef?.id_cargo, vaga.setorRef?.id];
+  for (const candidate of possibilities) {
+    const normalized = normalizeNumericId(candidate);
+    if (normalized !== null) {
+      return normalized;
+    }
+  }
+  return null;
+}
+
+function getVagaCargoKey(vaga) {
+  if (!vaga) return null;
+  const id = getVagaCargoId(vaga);
+  if (id !== null) return `id:${id}`;
+  const nome = getVagaCargoLabel(vaga);
+  if (!nome) return null;
+  return `nome:${nome.toLowerCase()}`;
+}
+
+function getVagaCargoLabel(vaga) {
+  if (!vaga) return '';
+  return vaga.setorRef?.nome || vaga.setor?.nome || vaga.setor || vaga.titulo || 'Cargo';
+}
+
+function isVagaNosInteresses(vaga) {
+  if (!usuarioInteresseSet.size) return false;
+  const cargoId = getVagaCargoId(vaga);
+  if (cargoId === null) return false;
+  return usuarioInteresseSet.has(cargoId);
+}
+
+function renderCargoFilterOptions() {
+  if (!jobFilterCargo) return;
+  const currentValue = jobFilters.cargoKey;
+  const map = new Map();
+  vagasDisponiveis.forEach((vaga) => {
+    const key = getVagaCargoKey(vaga);
+    if (!key || map.has(key)) return;
+    map.set(key, getVagaCargoLabel(vaga));
+  });
+
+  jobFilterCargo.innerHTML = '<option value="">Todos os cargos</option>';
+  const entries = Array.from(map.entries()).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+  entries.forEach(([value, label]) => {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = label;
+    jobFilterCargo.appendChild(option);
+  });
+
+  if (currentValue && map.has(currentValue)) {
+    jobFilterCargo.value = currentValue;
+    jobFilters.cargoKey = currentValue;
+  } else {
+    jobFilterCargo.value = '';
+    jobFilters.cargoKey = '';
+  }
+}
+
+function getFilteredVagas() {
+  return vagasDisponiveis.filter((vaga) => {
+    if (jobFilters.onlyInterest && !isVagaNosInteresses(vaga)) {
+      return false;
+    }
+    if (jobFilters.cargoKey) {
+      return getVagaCargoKey(vaga) === jobFilters.cargoKey;
+    }
+    return true;
+  });
+}
+
+function updateUsuarioInteresses() {
+  const lista = Array.isArray(usuario?.funcionario?.interessesDepartamentos)
+    ? usuario.funcionario.interessesDepartamentos
+      .map((id) => Number(id))
+      .filter((id) => Number.isInteger(id) && id > 0)
+    : [];
+  usuarioInteresseSet = new Set(lista);
+  if (jobFilterInterest) {
+    const hasInterests = usuarioInteresseSet.size > 0;
+    jobFilterInterest.disabled = !hasInterests;
+    if (!hasInterests) {
+      jobFilterInterest.checked = false;
+      jobFilters.onlyInterest = false;
+    }
+  }
+  if (jobFilterInterestWrapper) {
+    jobFilterInterestWrapper.classList.toggle('is-disabled', Boolean(jobFilterInterest?.disabled));
+  }
 }
 
 function normalizeDetailContent(value) {
@@ -402,9 +521,11 @@ async function carregarUsuario() {
     if (!resp.ok) return;
     const data = await resp.json();
     usuario = data.usuario;
+    updateUsuarioInteresses();
     preencherFormUsuario();
   } catch (err) {
     console.error('Erro ao obter usuario:', err);
+    updateUsuarioInteresses();
   }
 }
 
@@ -552,28 +673,99 @@ function highlightJobItem(id) {
   });
 }
 
-function renderJobList(selectedId) {
-  if (!jobListElement) return;
+function deselectJobSelection() {
+  if (!vagaAtual && !jobListElement?.querySelector('.job-item.is-active')) return;
+  highlightJobItem(null);
+  limparDetalhesVagaUI();
+  setApplyFormEnabled(false);
+}
+
+function renderJobList(preferredId) {
+  if (!jobListElement) return null;
   jobListElement.innerHTML = '';
 
-  vagasDisponiveis.forEach((vaga) => {
+  if (!vagasDisponiveis.length) {
+    jobListElement.hidden = true;
+    if (jobListEmpty) {
+      jobListEmpty.textContent = 'Nenhuma vaga disponível no momento.';
+      jobListEmpty.hidden = false;
+    }
+    highlightJobItem(null);
+    return null;
+  }
+
+  const filtered = getFilteredVagas();
+
+  if (!filtered.length) {
+    jobListElement.hidden = true;
+    if (jobListEmpty) {
+      jobListEmpty.textContent = jobFilters.onlyInterest
+        ? 'Nenhuma vaga disponível nos seus setores de interesse.'
+        : 'Nenhuma vaga encontrada para os filtros selecionados.';
+      jobListEmpty.hidden = false;
+    }
+    highlightJobItem(null);
+    return null;
+  }
+
+  jobListElement.hidden = false;
+  if (jobListEmpty) jobListEmpty.hidden = true;
+
+  let finalSelectedId = null;
+  const preferredExists = filtered.some((vaga) => String(vaga.id_vaga) === String(preferredId));
+  if (preferredId && preferredExists) {
+    finalSelectedId = preferredId;
+  } else {
+    finalSelectedId = filtered[0]?.id_vaga ?? null;
+  }
+
+  filtered.forEach((vaga) => {
     const li = document.createElement('li');
     li.className = 'job-item';
     li.dataset.id = vaga.id_vaga;
-    if (String(vaga.id_vaga) === String(selectedId)) {
+    const isSelected = finalSelectedId && String(vaga.id_vaga) === String(finalSelectedId);
+    if (isSelected) {
       li.classList.add('is-active');
     }
+    const isInterest = isVagaNosInteresses(vaga);
+    if (isInterest) {
+      li.classList.add('job-item--interest');
+    }
+
+    const header = document.createElement('div');
+    header.className = 'job-item-header';
 
     const title = document.createElement('strong');
-    title.textContent = vaga.titulo || 'Vaga interna';
+    title.className = 'job-item-title';
+    title.textContent = vaga.titulo || getVagaCargoLabel(vaga) || 'Vaga interna';
+    header.appendChild(title);
 
-    const department = document.createElement('span');
-    department.textContent = vaga.departamento || '';
+    const metaWrapper = document.createElement('div');
+    metaWrapper.className = 'job-item-meta-wrapper';
+    const departamento = document.createElement('span');
+    departamento.className = 'job-item-meta';
+    departamento.textContent = `Departamento: ${vaga.departamento || vaga.departamentoRef?.nome || 'Não informado'}`;
+    const cargo = document.createElement('span');
+    cargo.className = 'job-item-meta';
+    cargo.textContent = `Cargo: ${getVagaCargoLabel(vaga) || 'Não informado'}`;
 
-    li.appendChild(title);
-    li.appendChild(department);
+    metaWrapper.appendChild(departamento);
+    metaWrapper.appendChild(cargo);
+
+    li.appendChild(header);
+    li.appendChild(metaWrapper);
+
+    if (isInterest) {
+      const badge = document.createElement('span');
+      badge.className = 'job-item-badge';
+      badge.textContent = 'No seu interesse';
+      header.appendChild(badge);
+    }
+
     jobListElement.appendChild(li);
   });
+
+  return finalSelectedId ? String(finalSelectedId) : null;
 }
 
 async function loadJobList(preferredId) {
@@ -598,24 +790,21 @@ async function loadJobList(preferredId) {
     const appliedIds = new Set(minhasCandidaturas.map((cand) => String(cand.vagaId)));
     vagasDisponiveis = todas.filter((vaga) => !appliedIds.has(String(vaga.id_vaga)));
 
+    renderCargoFilterOptions();
+
     if (!vagasDisponiveis.length) {
-      // Nenhuma vaga disponível (todas já aplicadas ou inexistentes): esconde a lista
       jobListElement.innerHTML = '';
       jobListElement.hidden = true;
-      if (jobListEmpty) jobListEmpty.hidden = false;
-      // Importante: não retornar a vaga preferida (que pode ser a já aplicada).
-      // Retornamos null para permitir que a UI limpe os detalhes e desabilite o formulário.
+      if (jobListEmpty) {
+        jobListEmpty.textContent = 'Nenhuma vaga disponível no momento.';
+        jobListEmpty.hidden = false;
+      }
       return null;
     }
 
-    jobListElement.hidden = false;
-    if (jobListEmpty) jobListEmpty.hidden = true;
-
     const preferred = preferredId ? vagasDisponiveis.find((vaga) => String(vaga.id_vaga) === String(preferredId)) : null;
-    const selected = preferred || vagasDisponiveis[0];
-    renderJobList(selected?.id_vaga);
-    if (selected?.id_vaga) return String(selected.id_vaga);
-    return preferredId ? String(preferredId) : null;
+    const finalId = renderJobList(preferred?.id_vaga ?? null);
+    return finalId ? String(finalId) : null;
   } catch (error) {
     console.error('Erro ao carregar lista de vagas:', error);
     mensagem('erro', 'Erro ao carregar vagas disponíveis.');
@@ -918,6 +1107,47 @@ if (jobListElement) {
     }
     await selectVaga(id, true, true);
   });
+}
+
+if (jobFilterCargo) {
+  jobFilterCargo.addEventListener('change', () => {
+    jobFilters.cargoKey = jobFilterCargo.value;
+    handleJobFiltersChanged();
+  });
+}
+
+if (jobFilterInterest) {
+  jobFilterInterest.addEventListener('change', () => {
+    if (jobFilterInterest.disabled) return;
+    jobFilters.onlyInterest = jobFilterInterest.checked;
+    handleJobFiltersChanged();
+  });
+}
+
+if (jobListWrapper) {
+  document.addEventListener('click', (event) => {
+    if (jobListWrapper.contains(event.target)) return;
+    if (jobDetailModal && !jobDetailModal.hasAttribute('hidden') && jobDetailModal.contains(event.target)) return;
+    if (applicationModal && !applicationModal.hasAttribute('hidden') && applicationModal.contains(event.target)) return;
+    deselectJobSelection();
+  });
+}
+
+async function handleJobFiltersChanged() {
+  if (!vagasDisponiveis.length) return;
+  const previousId = vagaAtual?.id_vaga;
+  const finalId = renderJobList(previousId);
+  if (finalId) {
+    if (!previousId || String(previousId) !== String(finalId)) {
+      await selectVaga(finalId, false, false);
+    } else {
+      highlightJobItem(finalId);
+      atualizarFormularioDisponibilidade(finalId);
+    }
+  } else {
+    setApplyFormEnabled(false);
+    limparDetalhesVagaUI();
+  }
 }
 
 if (applicationsList) {

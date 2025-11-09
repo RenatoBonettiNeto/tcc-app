@@ -9,7 +9,10 @@ const NAV_LINKS = {
     { href: './skills.html', label: 'Skills' },
     { href: './funcionarios.html', label: 'Cadastro de funcionarios' }
   ],
-  C: [{ href: './profile.html', label: 'Perfil e meus documentos' }]
+  C: [
+    { href: './profile.html', label: 'Perfil e meus documentos' },
+    { href: './mapa-carreiras.html', label: 'Mapa de carreiras' }
+  ]
 };
 
 const ACTION_BUTTONS = {

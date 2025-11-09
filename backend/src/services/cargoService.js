@@ -64,11 +64,13 @@ function sanitizeCargoPayload(payload) {
   if (sanitized.jornada) sanitized.jornada = sanitized.jornada.trim();
   if (sanitized.requisitos_minimos) sanitized.requisitos_minimos = sanitized.requisitos_minimos.trim();
   if (sanitized.requisitos_desejaveis) sanitized.requisitos_desejaveis = sanitized.requisitos_desejaveis.trim();
+  if (sanitized.objetivos) sanitized.objetivos = sanitized.objetivos.trim();
   if (sanitized.escolaridade_minima) sanitized.escolaridade_minima = sanitized.escolaridade_minima.trim();
   if (!sanitized.descricao) sanitized.descricao = null;
   if (!sanitized.jornada) sanitized.jornada = null;
   if (!sanitized.requisitos_minimos) sanitized.requisitos_minimos = null;
   if (!sanitized.requisitos_desejaveis) sanitized.requisitos_desejaveis = null;
+  if (!sanitized.objetivos) sanitized.objetivos = null;
   if (!sanitized.escolaridade_minima) sanitized.escolaridade_minima = null;
   if (sanitized.departamento_id !== undefined) {
     sanitized.departamento_id = sanitized.departamento_id ? Number(sanitized.departamento_id) : null;
@@ -97,6 +99,9 @@ function mapCargoOutput(cargoPlain) {
   }
   if (out.requisitos_desejaveis && typeof out.requisitos_desejaveis === 'string') {
     out.requisitos_desejaveis = out.requisitos_desejaveis.trim();
+  }
+  if (out.objetivos && typeof out.objetivos === 'string') {
+    out.objetivos = out.objetivos.trim();
   }
   if (out.jornada && typeof out.jornada === 'string') {
     out.jornada = out.jornada.trim();
@@ -275,6 +280,7 @@ async function listarCargos(params = {}) {
   const pageSize = parsePositiveInt(params.perPage || params.per_page, 10);
   const offset = (page - 1) * pageSize;
   const includeDeleted = normalizeBoolean(params.includeDeleted);
+  const includeSkills = normalizeBoolean(params.includeSkills);
 
   const where = {};
 
@@ -300,12 +306,22 @@ async function listarCargos(params = {}) {
 
   aplicarBusca(where, params.q);
 
+  const include = [
+    { model: Departamentos, as: 'departamento', attributes: ['id_departamento', 'nome', 'sigla', 'status'] }
+  ];
+
+  if (includeSkills) {
+    include.push({
+      model: CargoSkills,
+      as: 'skills',
+      include: [{ model: Skills, as: 'catalogo', attributes: ['id_skill', 'nome', 'descricao', 'status'] }]
+    });
+  }
+
   const { rows, count } = await Cargos.findAndCountAll({
     where,
     paranoid: !includeDeleted,
-    include: [
-      { model: Departamentos, as: 'departamento', attributes: ['id_departamento', 'nome', 'sigla', 'status'] }
-    ],
+    include,
     distinct: true,
     order: [['nome', 'ASC']],
     offset,

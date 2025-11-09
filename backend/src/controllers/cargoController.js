@@ -32,7 +32,8 @@ module.exports = {
         status: req.query.status,
         departamento_id: req.query.departamento_id,
         modelo_trabalho: req.query.modelo_trabalho,
-        includeDeleted
+        includeDeleted,
+        includeSkills: req.query.includeSkills
       });
       res.json(resultado);
     } catch (error) {

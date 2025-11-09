@@ -58,6 +58,7 @@ const elements = {
   experienciaInput: document.getElementById('input-experiencia'),
   requisitosMinText: document.getElementById('textarea-requisitos-min'),
   requisitosDesText: document.getElementById('textarea-requisitos-desejaveis'),
+  objetivosText: document.getElementById('textarea-objetivos'),
   statusFormSelect: document.getElementById('select-status'),
   skillSelect: document.getElementById('role-skill-select'),
   skillAddBtn: document.getElementById('role-skill-add'),
@@ -221,6 +222,12 @@ function formatDate(value) {
   }
 }
 
+function truncateText(value, maxLength = 80) {
+  if (!value) return '';
+  if (value.length <= maxLength) return value;
+  return `${value.slice(0, maxLength - 1)}…`;
+}
+
 function normalizeCargo(raw) {
   if (!raw) return null;
   const departamento = raw.departamento || raw.department || null;
@@ -237,6 +244,7 @@ function normalizeCargo(raw) {
     tempoExperiencia: raw.tempo_experiencia_meses ?? raw.tempo_experiencia ?? raw.tempoExperiencia ?? null,
     requisitosMinimos: raw.requisitos_minimos ?? raw.requisitosMinimos ?? '',
     requisitosDesejaveis: raw.requisitos_desejaveis ?? raw.requisitosDesejaveis ?? '',
+    objetivos: raw.objetivos ?? raw.objetivosDescricao ?? '',
     status: raw.status ?? 'Ativo',
     updatedAt: raw.updated_at ?? raw.updatedAt ?? null,
     createdAt: raw.created_at ?? raw.createdAt ?? null,
@@ -263,6 +271,9 @@ function resetForm() {
   renderSkillSelect();
   if (elements.skillSelect) {
     elements.skillSelect.value = '';
+  }
+  if (elements.objetivosText) {
+    elements.objetivosText.value = '';
   }
   if (elements.formDelete) {
     elements.formDelete.setAttribute('hidden', '');
@@ -306,6 +317,9 @@ function populateForm(cargo) {
   elements.experienciaInput.value = data.tempoExperiencia ?? '';
   elements.requisitosMinText.value = data.requisitosMinimos ?? '';
   elements.requisitosDesText.value = data.requisitosDesejaveis ?? '';
+  if (elements.objetivosText) {
+    elements.objetivosText.value = data.objetivos ?? '';
+  }
   elements.statusFormSelect.value = data.status ?? 'Ativo';
 
   const seenSkills = new Set();
@@ -517,6 +531,9 @@ function renderTable(items = []) {
   items.map(normalizeCargo).filter(Boolean).forEach((cargo) => {
     const row = document.createElement('tr');
     row.dataset.id = cargo.id;
+    const objetivosFull = cargo.objetivos ? String(cargo.objetivos) : '';
+    const objetivosDisplay = objetivosFull ? truncateText(objetivosFull, 60) : '-';
+    const objetivosTitle = objetivosFull ? objetivosFull.replace(/"/g, '&quot;') : '';
     row.innerHTML = `
       <td>
         <div class="table-cell-title">${cargo.nome || '-'}</div>
@@ -525,6 +542,7 @@ function renderTable(items = []) {
       <td>${cargo.departamentoNome || '-'}</td>
       <td>${cargo.modeloTrabalho || '-'}</td>
       <td>${cargo.regimeContratual || '-'}</td>
+      <td title="${objetivosTitle}">${objetivosDisplay}</td>
       <td></td>
       <td>${formatDate(cargo.updatedAt)}</td>
       <td>
@@ -537,7 +555,7 @@ function renderTable(items = []) {
         </div>
       </td>
     `;
-    row.children[4].appendChild(renderStatusChip(cargo.status));
+    row.children[5].appendChild(renderStatusChip(cargo.status));
     elements.tableBody.appendChild(row);
   });
 }
@@ -614,6 +632,7 @@ function collectFormData() {
     tempo_experiencia_meses: elements.experienciaInput.value ? Number(elements.experienciaInput.value) : null,
     requisitos_minimos: elements.requisitosMinText.value.trim() || null,
     requisitos_desejaveis: elements.requisitosDesText.value.trim() || null,
+    objetivos: elements.objetivosText.value.trim() || null,
     status: elements.statusFormSelect.value,
     skills: state.selectedSkills
       .map((skill) => ({ skill_id: Number(skill.skillId) }))

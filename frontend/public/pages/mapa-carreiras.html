@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mapa de Cargos e Departamentos</title>
+  <link rel="stylesheet" href="../assets/styles/padrao.css">
+  <link rel="stylesheet" href="../assets/styles/header.css">
+  <link rel="stylesheet" href="../assets/styles/mapa-carreiras.css">
+</head>
+<body>
+  <div id="mensagem" style="display:none;"></div>
+  <main class="careers-page">
+    <section class="careers-hero">
+      <div>
+        <p class="careers-hero-eyebrow">Planeje sua próxima jornada</p>
+        <h1>Mapa de oportunidades internas</h1>
+        <p>Explore todos os departamentos e cargos ativos, conheça as missões e os objetivos de cada área e descubra quais skills e requisitos são essenciais para se candidatar.</p>
+      </div>
+    </section>
+
+    <section class="careers-section" aria-labelledby="careers-cargos-title">
+      <header class="careers-section-header">
+        <div>
+          <h2 id="careers-cargos-title">Cargos ativos</h2>
+          <p>Requisitos, objetivos e skills essenciais para cada função disponível.</p>
+        </div>
+        <div id="careers-cargos-counter" class="careers-counter" aria-live="polite"></div>
+      </header>
+      <div id="careers-cargos-grid" class="careers-grid" aria-live="polite"></div>
+    </section>
+
+    <section class="careers-section" aria-labelledby="careers-dept-title">
+      <header class="careers-section-header">
+        <div>
+          <h2 id="careers-dept-title">Departamentos ativos</h2>
+          <p>Entenda as missões e objetivos estratégicos de cada área da empresa.</p>
+        </div>
+        <div id="careers-dept-counter" class="careers-counter" aria-live="polite"></div>
+      </header>
+      <div id="careers-dept-grid" class="careers-grid" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <script type="module" src="../assets/scripts/header.js"></script>
+  <script type="module" src="../assets/scripts/mapa-carreiras.js"></script>
+</body>
+</html>

@@ -10,9 +10,14 @@
 }
 
 body {
-  background: linear-gradient(160deg, #eef2ff 0%, var(--careers-bg) 60%, #ffffff 100%);
+  margin: 0;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(37, 99, 235, 0.18), transparent 55%),
+    radial-gradient(circle at 80% 0%, rgba(129, 140, 248, 0.15), transparent 60%),
+    linear-gradient(165deg, #eef1ff 0%, #f7fbff 55%, #ffffff 100%);
   color: var(--careers-text);
   font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  min-height: 100vh;
 }
 
 .careers-page {

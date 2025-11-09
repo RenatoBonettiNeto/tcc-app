@@ -372,7 +372,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function loadSkills() {
     state.skillsLoaded = false;
     try {
-      const response = await apiFetch('/skills');
+      const params = new URLSearchParams({
+        status: 'Ativo',
+        per_page: 200,
+        page: 1
+      });
+      const response = await apiFetch(`/skills?${params.toString()}`);
       if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
       if (!response.ok) {
         throw new Error('Falha ao carregar skills.');

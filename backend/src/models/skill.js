@@ -13,6 +13,11 @@ module.exports = (sequelize, DataTypes) => {
     descricao: {
       type: DataTypes.TEXT,
       allowNull: true
+    },
+    status: {
+      type: DataTypes.ENUM('Ativo', 'Inativo'),
+      allowNull: false,
+      defaultValue: 'Ativo'
     }
   }, {
     tableName: 'skills',

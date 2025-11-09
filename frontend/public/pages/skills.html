@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gerenciar Skills</title>
+  <link rel="stylesheet" href="../assets/styles/padrao.css">
+  <link rel="stylesheet" href="../assets/styles/header.css">
+  <link rel="stylesheet" href="../assets/styles/skills.css">
+</head>
+<body>
+  <div id="mensagem" style="display:none;"></div>
+  <main class="skills-page">
+    <section class="skills-toolbar">
+      <header>
+        <div>
+          <h1>Skills</h1>
+          <p>Cadastre, edite e organize o catálogo de skills utilizadas em cargos e vagas.</p>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn btn-primary" id="btn-new-skill">Nova skill</button>
+        </div>
+      </header>
+      <div class="filters">
+        <div>
+          <label for="filter-search">Busca</label>
+          <input type="search" id="filter-search" placeholder="Nome ou descrição da skill">
+        </div>
+        <div>
+          <label for="filter-status">Status</label>
+          <select id="filter-status">
+            <option value="">Todos</option>
+            <option value="Ativo">Ativas</option>
+            <option value="Inativo">Inativas</option>
+          </select>
+        </div>
+        <div class="filter-actions">
+          <button type="button" class="btn btn-outline" id="btn-clear-filters">Limpar filtros</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="skills-info">
+      <div>
+        <h3>Escala de níveis (1 a 5)</h3>
+        <ul class="level-list">
+          <li><strong>1 - Iniciante:</strong> Compreende conceitos básicos e necessita de orientação constante.</li>
+          <li><strong>2 - Fundamental:</strong> Realiza tarefas simples com alguma supervisão.</li>
+          <li><strong>3 - Intermediário:</strong> Atua com autonomia em atividades rotineiras.</li>
+          <li><strong>4 - Avançado:</strong> Referência técnica para o time em situações complexas.</li>
+          <li><strong>5 - Sênior:</strong> Lidera decisões estratégicas e define padrões de excelência.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="skills-table-section">
+      <table>
+        <thead>
+          <tr>
+            <th>Skill</th>
+            <th>Descrição</th>
+            <th>Status</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="skills-table-body"></tbody>
+      </table>
+      <p id="skills-empty-state" class="empty-state" hidden>Nenhuma skill encontrada.</p>
+      <div class="pagination">
+        <span id="skills-pagination-info"></span>
+        <button type="button" id="skills-prev-page">Anterior</button>
+        <button type="button" id="skills-next-page">Próxima</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal" id="skill-modal">
+    <div class="modal-content">
+      <header>
+        <h2 id="skill-modal-title">Nova skill</h2>
+        <button type="button" class="btn btn-outline" id="skill-modal-close">Fechar</button>
+      </header>
+      <form id="skill-form">
+        <input type="hidden" id="skill-id">
+        <label for="skill-name">Nome *</label>
+        <input type="text" id="skill-name" maxlength="150" required>
+
+        <label for="skill-description">Descrição</label>
+        <textarea id="skill-description" rows="4" maxlength="600" placeholder="Descreva brevemente quando esta skill é utilizada"></textarea>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" id="skill-form-cancel">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal confirm-modal" id="skill-confirm-modal">
+    <div class="modal-content confirm-modal__content">
+      <header>
+        <h2 id="skill-confirm-title">Confirmação</h2>
+        <button type="button" class="btn btn-outline" id="skill-confirm-close">Fechar</button>
+      </header>
+      <p id="skill-confirm-message" class="confirm-message"></p>
+      <div class="modal-actions confirm-actions">
+        <button type="button" class="btn btn-outline" id="skill-confirm-cancel">Cancelar</button>
+        <button type="button" class="btn btn-danger" id="skill-confirm-confirm">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="../assets/scripts/header.js"></script>
+  <script type="module" src="../assets/scripts/skills.js"></script>
+</body>
+</html>

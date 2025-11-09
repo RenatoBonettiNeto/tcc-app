@@ -6,6 +6,7 @@ const NAV_LINKS = {
   R: [
     { href: './departamentos.html', label: 'Departamentos' },
     { href: './cargos.html', label: 'Cargos' },
+    { href: './skills.html', label: 'Skills' },
     { href: './funcionarios.html', label: 'Cadastro de funcionarios' }
   ],
   C: [{ href: './profile.html', label: 'Perfil e meus documentos' }]
@@ -99,4 +100,3 @@ async function loadHeader() {
 }
 
 loadHeader();
-

@@ -226,10 +226,13 @@
               <div class="skills-editor" id="employee-skills-editor" data-field="skills_principais">
                 <div id="employee-skills-list" class="skills-editor-list"></div>
                 <div class="skills-editor-add">
-                  <input type="text" id="employee-skill-name" placeholder="Nome da skill" list="skills-catalog-options" autocomplete="off">
+                  <select id="employee-skill-select">
+                    <option value="">Selecione uma skill</option>
+                  </select>
                   <button type="button" id="employee-skill-add" class="btn-outline btn-small">Adicionar skill</button>
+                  <a href="./skills.html" class="btn-link btn-small" target="_blank" rel="noopener noreferrer">Gerenciar catálogo</a>
                 </div>
-                <p class="field-hint">Defina o nível (1 a 5) e uma breve descrição para cada skill cadastrada.</p>
+                <p class="field-hint">Selecione uma skill cadastrada ou abra a tela de skills para criar uma nova.</p>
               </div>
               <datalist id="skills-catalog-options"></datalist>
             </div>

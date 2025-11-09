@@ -991,6 +991,7 @@ tbody tr:hover {
   flex-wrap: wrap;
 }
 
+.skills-editor-add select,
 .skills-editor-add input {
   flex: 1 1 240px;
   border: 1px solid var(--emp-border);
@@ -999,6 +1000,37 @@ tbody tr:hover {
   font-size: 0.9rem;
   color: var(--emp-text);
   background: #fff;
+  position: relative;
+  z-index: 1;
+}
+
+.skills-editor-add select {
+  min-width: 220px;
+  cursor: pointer;
+}
+
+.skills-editor-add {
+  position: relative;
+}
+
+.skills-editor-add input:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 30px #fff inset;
+}
+
+.skills-editor-add input::-webkit-calendar-picker-indicator,
+.skills-editor-add input::-webkit-outer-spin-button,
+.skills-editor-add input::-webkit-inner-spin-button {
+  z-index: 2;
+}
+
+.skills-editor-add .btn-link {
+  border: none;
+  background: transparent;
+  color: var(--emp-accent);
+  cursor: pointer;
+  font-weight: 600;
+  text-decoration: underline;
+  padding: 0 4px;
 }
 
 .skills-editor-add .btn-small {

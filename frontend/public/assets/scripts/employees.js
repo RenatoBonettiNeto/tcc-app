@@ -246,7 +246,7 @@ const elements = {
   nivelCarreiraInput: document.getElementById('input-nivel-carreira'),
   skillsEditor: document.getElementById('employee-skills-editor'),
   skillsList: document.getElementById('employee-skills-list'),
-  skillNameInput: document.getElementById('employee-skill-name'),
+  skillSelect: document.getElementById('employee-skill-select'),
   skillAddButton: document.getElementById('employee-skill-add'),
   skillsCatalog: document.getElementById('skills-catalog-options'),
   areasInteresseInput: document.getElementById('input-areas-interesse'),
@@ -339,7 +339,8 @@ const employeeStatusModalState = {
 };
 
 const skillCatalogElements = {
-  datalist: elements.skillsCatalog
+  datalist: elements.skillsCatalog,
+  select: elements.skillSelect
 };
 
 const skillCatalogState = {
@@ -387,16 +388,33 @@ function updateSkillCatalogState(items) {
 }
 
 function renderSkillCatalogOptions() {
-  if (!skillCatalogElements.datalist) return;
-  skillCatalogElements.datalist.innerHTML = '';
-  skillCatalogState.items.forEach((item) => {
-    const option = document.createElement('option');
-    option.value = item.nome;
-    if (item.descricao) {
-      option.label = item.descricao;
+  if (skillCatalogElements.datalist) {
+    skillCatalogElements.datalist.innerHTML = '';
+    skillCatalogState.items.forEach((item) => {
+      const option = document.createElement('option');
+      option.value = item.nome;
+      if (item.descricao) {
+        option.label = item.descricao;
+      }
+      skillCatalogElements.datalist.appendChild(option);
+    });
+  }
+
+  if (skillCatalogElements.select) {
+    const currentValue = skillCatalogElements.select.value;
+    skillCatalogElements.select.innerHTML = '<option value=\"\">Selecione uma skill</option>';
+    skillCatalogState.items.forEach((item) => {
+      const option = document.createElement('option');
+      option.value = item.nome;
+      option.textContent = item.nome;
+      skillCatalogElements.select.appendChild(option);
+    });
+    if (currentValue && skillCatalogState.map.has(currentValue.toLowerCase())) {
+      skillCatalogElements.select.value = currentValue;
+    } else {
+      skillCatalogElements.select.value = '';
     }
-    skillCatalogElements.datalist.appendChild(option);
-  });
+  }
 }
 
 async function loadSkillCatalog({ force = false } = {}) {
@@ -1253,9 +1271,9 @@ function addEmployeeSkill(rawValue) {
   skill.status = SKILL_STATUS.APROVADA;
   state.employeeSkills.push(skill);
   renderEmployeeSkills();
-  if (elements.skillNameInput) {
-    elements.skillNameInput.value = '';
-    elements.skillNameInput.focus();
+  if (elements.skillSelect) {
+    elements.skillSelect.value = '';
+    elements.skillSelect.focus();
   }
 }
 
@@ -2437,24 +2455,15 @@ function setupEvents() {
 
   if (elements.skillAddButton) {
     elements.skillAddButton.addEventListener('click', () => {
-      addEmployeeSkill(elements.skillNameInput?.value || '');
+      addEmployeeSkill(elements.skillSelect?.value || '');
     });
   }
 
-  if (elements.skillNameInput) {
-    elements.skillNameInput.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        addEmployeeSkill(event.target.value);
-      }
-    });
-
-    elements.skillNameInput.addEventListener('change', (event) => {
+  if (elements.skillSelect) {
+    elements.skillSelect.addEventListener('change', (event) => {
       const value = event.target.value;
       if (!value) return;
-      if (getCatalogSkillByName(value)) {
-        addEmployeeSkill(value);
-      }
+      addEmployeeSkill(value);
     });
   }
 

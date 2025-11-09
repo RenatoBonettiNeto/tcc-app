@@ -34,7 +34,6 @@ const applyFeedbackElement = document.getElementById('apply-feedback');
 const jobFilterCargo = document.getElementById('job-filter-cargo');
 const jobFilterInterest = document.getElementById('job-filter-interest');
 const jobFilterInterestWrapper = document.getElementById('job-filter-interest-wrapper');
-const jobListWrapper = document.querySelector('.job-list-container');
 
 const jobFilters = {
   cargoKey: '',
@@ -42,6 +41,8 @@ const jobFilters = {
 };
 
 let usuarioInteresseSet = new Set();
+let ultimaNotificacaoCliqueDuplo = 0;
+const AVISO_CLIQUE_DUPLO_INTERVALO = 6000;
 
 if (applyJobIdElement) {
   applyJobIdElement.hidden = true;
@@ -1105,7 +1106,12 @@ if (jobListElement) {
       openJobDetailModal();
       return;
     }
-    await selectVaga(id, true, true);
+    await selectVaga(id, true, false);
+    const agora = Date.now();
+    if (agora - ultimaNotificacaoCliqueDuplo > AVISO_CLIQUE_DUPLO_INTERVALO) {
+      mensagem('alerta', 'Clique novamente para abrir os detalhes completos da vaga.');
+      ultimaNotificacaoCliqueDuplo = agora;
+    }
   });
 }
 
@@ -1124,11 +1130,17 @@ if (jobFilterInterest) {
   });
 }
 
-if (jobListWrapper) {
+if (jobContainer) {
   document.addEventListener('click', (event) => {
-    if (jobListWrapper.contains(event.target)) return;
-    if (jobDetailModal && !jobDetailModal.hasAttribute('hidden') && jobDetailModal.contains(event.target)) return;
-    if (applicationModal && !applicationModal.hasAttribute('hidden') && applicationModal.contains(event.target)) return;
+    const clickedInsideJobContainer = jobContainer.contains(event.target);
+    const clickedInsideJobDetailModal =
+      jobDetailModal && !jobDetailModal.hasAttribute('hidden') && jobDetailModal.contains(event.target);
+    const clickedInsideApplicationModal =
+      applicationModal && !applicationModal.hasAttribute('hidden') && applicationModal.contains(event.target);
+
+    if (clickedInsideJobContainer || clickedInsideJobDetailModal || clickedInsideApplicationModal) {
+      return;
+    }
     deselectJobSelection();
   });
 }

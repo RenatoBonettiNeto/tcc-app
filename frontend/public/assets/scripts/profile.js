@@ -208,6 +208,10 @@ const engagementElements = {
   save: document.getElementById('engagement-save'),
   actions: document.getElementById('engagement-actions'),
   departments: document.getElementById('engagement-departments'),
+  deptList: document.getElementById('engagement-departments-list'),
+  deptChips: document.getElementById('engagement-selected-chips'),
+  deptSearch: document.getElementById('engagement-departments-search'),
+  deptClear: document.getElementById('engagement-departments-clear'),
   deptSummary: document.getElementById('engagement-departments-summary'),
   deptNotes: document.getElementById('engagement-dept-notes'),
   development: document.getElementById('engagement-development'),
@@ -222,7 +226,8 @@ const engagementElements = {
 const engagementState = {
   editing: false,
   departamentos: [],
-  departamentosLoaded: false
+  departamentosLoaded: false,
+  departamentoSearch: ''
 };
 
 const skillCatalogElements = {
@@ -963,6 +968,130 @@ function renderEngagementDepartamentos(selectedIds = []) {
     }
     engagementElements.departments.appendChild(option);
   });
+
+  refreshEngagementDepartmentsUI();
+}
+
+function getSelectedEngagementDepartamentos() {
+  if (!engagementElements.departments) return [];
+  return Array.from(engagementElements.departments.options || [])
+    .filter((option) => option.selected)
+    .map((option) => Number.parseInt(option.value, 10))
+    .filter((id) => Number.isInteger(id) && id > 0);
+}
+
+function setSelectedEngagementDepartamentos(ids = []) {
+  if (!engagementElements.departments) return;
+  const allowed = new Set((Array.isArray(ids) ? ids : []).map((id) => Number(id)));
+  Array.from(engagementElements.departments.options || []).forEach((option) => {
+    const optionId = Number.parseInt(option.value, 10);
+    option.selected = allowed.has(optionId);
+  });
+  refreshEngagementDepartmentsUI();
+}
+
+function toggleEngagementDepartamento(id) {
+  if (!Number.isInteger(Number(id))) return;
+  const current = new Set(getSelectedEngagementDepartamentos());
+  const numericId = Number(id);
+  if (current.has(numericId)) {
+    current.delete(numericId);
+  } else {
+    current.add(numericId);
+  }
+  setSelectedEngagementDepartamentos(Array.from(current));
+}
+
+function renderEngagementDepartmentsList(selectedIds = getSelectedEngagementDepartamentos()) {
+  if (!engagementElements.deptList) return;
+  engagementElements.deptList.innerHTML = '';
+  if (!engagementState.departamentos.length) {
+    const empty = document.createElement('p');
+    empty.className = 'engagement-multiselect-empty';
+    empty.textContent = 'Nenhum departamento disponível.';
+    engagementElements.deptList.appendChild(empty);
+    return;
+  }
+
+  const term = (engagementState.departamentoSearch || '').trim().toLowerCase();
+  const filtered = engagementState.departamentos.filter((dept) =>
+    dept.nome.toLowerCase().includes(term)
+  );
+
+  if (!filtered.length) {
+    const empty = document.createElement('p');
+    empty.className = 'engagement-multiselect-empty';
+    empty.textContent = 'Nenhum departamento encontrado para o termo digitado.';
+    engagementElements.deptList.appendChild(empty);
+    return;
+  }
+
+  const selectedSet = new Set(selectedIds.map((id) => Number(id)));
+  filtered.forEach((dept) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'engagement-multiselect-option';
+    if (selectedSet.has(dept.id)) {
+      button.classList.add('is-selected');
+    }
+    button.setAttribute('role', 'option');
+    button.setAttribute('aria-selected', selectedSet.has(dept.id) ? 'true' : 'false');
+    button.disabled = !engagementState.editing;
+    button.textContent = dept.nome;
+    button.dataset.id = dept.id;
+    button.addEventListener('click', () => {
+      if (button.disabled) return;
+      toggleEngagementDepartamento(dept.id);
+    });
+    engagementElements.deptList.appendChild(button);
+  });
+}
+
+function renderEngagementDepartmentChips(selectedIds = getSelectedEngagementDepartamentos()) {
+  if (!engagementElements.deptChips) return;
+  engagementElements.deptChips.innerHTML = '';
+  if (!selectedIds.length) return;
+
+  selectedIds.forEach((id) => {
+    const dept = engagementState.departamentos.find((item) => Number(item.id) === Number(id));
+    const chip = document.createElement('span');
+    chip.className = 'engagement-chip';
+    chip.textContent = dept?.nome || `Depto ${id}`;
+
+    if (engagementState.editing) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'engagement-chip-remove';
+      remove.setAttribute('aria-label', `Remover ${dept?.nome || 'departamento'}`);
+      remove.textContent = '×';
+      remove.disabled = !engagementState.editing;
+      remove.addEventListener('click', () => {
+        if (remove.disabled) return;
+        toggleEngagementDepartamento(id);
+      });
+      chip.appendChild(remove);
+    }
+
+    engagementElements.deptChips.appendChild(chip);
+  });
+}
+
+function refreshEngagementDepartmentsUI() {
+  const selectedIds = getSelectedEngagementDepartamentos();
+  updateEngagementDepartmentsSummary(selectedIds);
+  renderEngagementDepartmentChips(selectedIds);
+  renderEngagementDepartmentsList(selectedIds);
+
+  const wrapper = engagementElements.deptList?.closest('.engagement-multiselect');
+  if (wrapper) {
+    wrapper.classList.toggle('is-disabled', !engagementState.editing);
+  }
+  if (engagementElements.deptSearch) {
+    engagementElements.deptSearch.disabled = !engagementState.editing;
+  }
+  if (engagementElements.deptClear) {
+    engagementElements.deptClear.disabled = !engagementState.editing || !selectedIds.length;
+  }
 }
 
 function formatEngagementDepartmentsSummary(selectedIds = []) {
@@ -985,8 +1114,11 @@ function fillEngagementFormFromUsuario() {
   if (!engagementElements.form) return;
   const funcionario = usuario?.funcionario;
   const selected = funcionario?.interessesDepartamentos || [];
+  engagementState.departamentoSearch = '';
+  if (engagementElements.deptSearch) {
+    engagementElements.deptSearch.value = '';
+  }
   renderEngagementDepartamentos(selected);
-  updateEngagementDepartmentsSummary(selected);
   engagementElements.deptNotes.value = funcionario?.interessesDepartamentosObservacao || '';
   engagementElements.development.value = funcionario?.interesseDesenvolvimento || '';
   engagementElements.transfer.value = funcionario?.interesseMudancaDepartamento || '';
@@ -1018,6 +1150,8 @@ function toggleEngagementEditing(enable) {
       engagementElements.edit.removeAttribute('hidden');
     }
   }
+
+  refreshEngagementDepartmentsUI();
 }
 
 function handleEngagementEscape(event) {
@@ -1047,9 +1181,7 @@ function closeEngagementModal() {
 }
 
 function collectEngagementPayload() {
-  const selected = Array.from(engagementElements.departments?.selectedOptions || [])
-    .map((option) => Number.parseInt(option.value, 10))
-    .filter((id) => Number.isInteger(id) && id > 0);
+  const selected = getSelectedEngagementDepartamentos();
   return {
     interessesDepartamentos: selected,
     interessesDepartamentosObservacao: normalizeEngagementText(engagementElements.deptNotes?.value || ''),
@@ -1123,10 +1255,15 @@ function initEngagementModal() {
   });
   engagementElements.form?.addEventListener('submit', handleEngagementSubmit);
   engagementElements.departments?.addEventListener('change', () => {
-    const selected = Array.from(engagementElements.departments.selectedOptions || [])
-      .map((option) => Number.parseInt(option.value, 10))
-      .filter((id) => Number.isInteger(id) && id > 0);
-    updateEngagementDepartmentsSummary(selected);
+    refreshEngagementDepartmentsUI();
+  });
+  engagementElements.deptSearch?.addEventListener('input', (event) => {
+    engagementState.departamentoSearch = event.target.value || '';
+    renderEngagementDepartmentsList();
+  });
+  engagementElements.deptClear?.addEventListener('click', () => {
+    if (!engagementState.editing) return;
+    setSelectedEngagementDepartamentos([]);
   });
   const backdrop = engagementElements.modal.querySelector('.modal-backdrop');
   backdrop?.addEventListener('click', () => closeEngagementModal());

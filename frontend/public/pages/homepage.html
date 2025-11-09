@@ -35,8 +35,16 @@
                     <section class="onboarding-section" aria-labelledby="onboarding-interesses">
                         <h3 id="onboarding-interesses">🎯 Interesses e objetivos</h3>
                         <div class="field-group">
-                            <label>Quais áreas dentro da empresa despertam seu interesse em atuar ou aprender mais?</label>
-                            <div id="onboarding-departments" class="onboarding-dept-grid" role="group" aria-label="Departamentos disponíveis"></div>
+                            <label for="onboarding-departments-search">Quais áreas dentro da empresa despertam seu interesse em atuar ou aprender mais?</label>
+                            <div class="engagement-multiselect">
+                                <div class="engagement-multiselect-header">
+                                    <input type="search" id="onboarding-departments-search" placeholder="Busque por departamentos" aria-label="Buscar departamento de interesse">
+                                    <button type="button" id="onboarding-departments-clear" class="btn-link btn-small">Limpar seleção</button>
+                                </div>
+                                <div id="onboarding-departments-list" class="engagement-multiselect-list" role="listbox" aria-multiselectable="true"></div>
+                                <div id="onboarding-selected-chips" class="engagement-selected-chips"></div>
+                            </div>
+                            <select id="onboarding-departments" multiple hidden></select>
                             <p class="field-hint">Selecione um ou mais setores e complemente abaixo se desejar.</p>
                         </div>
                         <div class="field-group">

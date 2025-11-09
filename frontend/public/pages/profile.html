@@ -178,8 +178,16 @@
         <section class="engagement-section" aria-labelledby="engagement-topics">
           <h4 id="engagement-topics">🎯 Interesses e objetivos</h4>
           <div class="field-group">
-            <label for="engagement-departments">Quais áreas despertam seu interesse?</label>
-            <select id="engagement-departments" multiple size="6"></select>
+            <label for="engagement-departments-search">Quais áreas despertam seu interesse?</label>
+            <div class="engagement-multiselect" aria-live="polite">
+              <div class="engagement-multiselect-header">
+                <input type="search" id="engagement-departments-search" placeholder="Busque por departamento" aria-label="Buscar departamento de interesse">
+                <button type="button" id="engagement-departments-clear" class="btn-link btn-small">Limpar seleção</button>
+              </div>
+              <div id="engagement-departments-list" class="engagement-multiselect-list" role="listbox" aria-multiselectable="true"></div>
+              <div id="engagement-selected-chips" class="engagement-selected-chips"></div>
+            </div>
+            <select id="engagement-departments" multiple hidden></select>
             <p class="field-hint">Selecione todos os departamentos que você tem curiosidade em conhecer ou atuar.</p>
             <p id="engagement-departments-summary" class="engagement-summary"></p>
           </div>

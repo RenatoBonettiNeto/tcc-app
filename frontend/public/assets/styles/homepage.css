@@ -293,25 +293,109 @@ body {
   color: #64748b;
 }
 
-.onboarding-dept-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+.btn-link {
+  border: none;
+  background: transparent;
+  color: #2563eb;
+  cursor: pointer;
+  font-weight: 600;
+  text-decoration: underline;
+  padding: 0 6px;
+}
+
+.btn-small {
+  font-size: 0.85rem;
+}
+
+.engagement-multiselect {
+  border: 1px solid #d9dfe8;
+  border-radius: 12px;
+  padding: 12px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 
-.onboarding-checkbox {
+.engagement-multiselect-header {
   display: flex;
+  gap: 12px;
   align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid #d9dfe8;
-  border-radius: 12px;
-  background: #f8fafc;
 }
 
-.onboarding-checkbox input {
-  width: 16px;
-  height: 16px;
+#onboarding-departments-search {
+  flex: 1;
+  border: 1px solid #d9dfe8;
+  border-radius: 999px;
+  padding: 10px 16px;
+  font-size: 0.95rem;
+  font-family: inherit;
+}
+
+.engagement-multiselect-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.engagement-multiselect-empty {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 0.9rem;
+  grid-column: 1 / -1;
+}
+
+.engagement-multiselect-option {
+  border: 1px solid #d9dfe8;
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: #f8fafc;
+  cursor: pointer;
+  font-size: 0.9rem;
+  text-align: center;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.engagement-multiselect-option.is-selected {
+  background: rgba(79, 70, 229, 0.1);
+  border-color: rgba(79, 70, 229, 0.6);
+  color: #4338ca;
+  box-shadow: inset 0 0 0 1px rgba(79, 70, 229, 0.15);
+}
+
+.engagement-selected-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.engagement-selected-chips:empty::before {
+  content: 'Nenhum setor selecionado.';
+  color: #94a3b8;
+  font-size: 0.9rem;
+}
+
+.engagement-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: rgba(14, 165, 233, 0.12);
+  color: #0369a1;
+  border: 1px solid rgba(14, 165, 233, 0.4);
+}
+
+.engagement-chip-remove {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.95rem;
+  line-height: 1;
 }
 
 .btn-primary,
@@ -364,7 +448,7 @@ body {
     flex-direction: column;
   }
 
-  .onboarding-dept-grid {
+  .engagement-multiselect-list {
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   }
 

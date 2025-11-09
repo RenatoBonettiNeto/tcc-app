@@ -111,7 +111,11 @@ const onboardingElements = {
   form: document.getElementById('onboarding-form'),
   close: document.getElementById('onboarding-close'),
   cancel: document.getElementById('onboarding-cancel'),
-  deptList: document.getElementById('onboarding-departments'),
+  deptSelect: document.getElementById('onboarding-departments'),
+  deptList: document.getElementById('onboarding-departments-list'),
+  deptChips: document.getElementById('onboarding-selected-chips'),
+  deptSearch: document.getElementById('onboarding-departments-search'),
+  deptClear: document.getElementById('onboarding-departments-clear'),
   deptNotes: document.getElementById('onboarding-dept-notes'),
   development: document.getElementById('onboarding-development'),
   transfer: document.getElementById('onboarding-transfer-interest'),
@@ -130,7 +134,8 @@ const onboardingState = {
   departamentosLoaded: false,
   dismissed: false,
   modalOpen: false,
-  loading: false
+  loading: false,
+  departamentoSearch: ''
 };
 
 function formatNumber(value) {
@@ -171,10 +176,7 @@ function normalizeTextValue(value) {
 }
 
 function collectSelectedDepartamentos() {
-  if (!onboardingElements.deptList) return [];
-  return Array.from(onboardingElements.deptList.querySelectorAll('input[type="checkbox"]:checked'))
-    .map((input) => Number.parseInt(input.value, 10))
-    .filter((id) => Number.isInteger(id) && id > 0);
+  return getOnboardingSelectedDepartamentos();
 }
 
 function collectOnboardingPayload() {
@@ -222,32 +224,127 @@ async function ensureDepartamentosLoaded() {
   return onboardingState.departamentos;
 }
 
-function renderDepartamentoCheckboxes(selectedIds = []) {
-  if (!onboardingElements.deptList) return;
+function getOnboardingSelectedDepartamentos() {
+  if (!onboardingElements.deptSelect) return [];
+  return Array.from(onboardingElements.deptSelect.options || [])
+    .filter((option) => option.selected)
+    .map((option) => Number.parseInt(option.value, 10))
+    .filter((id) => Number.isInteger(id) && id > 0);
+}
+
+function setOnboardingSelectedDepartamentos(ids = []) {
+  if (!onboardingElements.deptSelect) return;
+  const allowed = new Set((Array.isArray(ids) ? ids : []).map((id) => Number(id)));
+  Array.from(onboardingElements.deptSelect.options || []).forEach((option) => {
+    const optionId = Number.parseInt(option.value, 10);
+    option.selected = allowed.has(optionId);
+  });
+  refreshOnboardingDepartmentsUI();
+}
+
+function toggleOnboardingDepartamento(id) {
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId)) return;
+  const selected = new Set(getOnboardingSelectedDepartamentos());
+  if (selected.has(numericId)) {
+    selected.delete(numericId);
+  } else {
+    selected.add(numericId);
+  }
+  setOnboardingSelectedDepartamentos(Array.from(selected));
+}
+
+function renderOnboardingDepartments(selectedIds = []) {
+  if (!onboardingElements.deptSelect) return;
   const selectedSet = new Set((Array.isArray(selectedIds) ? selectedIds : []).map((id) => Number(id)));
+  onboardingElements.deptSelect.innerHTML = '';
+  onboardingState.departamentos.forEach((dept) => {
+    const option = document.createElement('option');
+    option.value = String(dept.id);
+    option.selected = selectedSet.has(dept.id);
+    onboardingElements.deptSelect.appendChild(option);
+  });
+  refreshOnboardingDepartmentsUI();
+}
+
+function renderOnboardingDepartmentsList(selectedIds = getOnboardingSelectedDepartamentos()) {
+  if (!onboardingElements.deptList) return;
   onboardingElements.deptList.innerHTML = '';
   if (!onboardingState.departamentos.length) {
-    onboardingElements.deptList.innerHTML = '<p class="field-hint">Nenhum departamento disponível no momento.</p>';
+    onboardingElements.deptList.innerHTML = '<p class="engagement-multiselect-empty">Nenhum departamento disponível.</p>';
     return;
   }
-  onboardingState.departamentos.forEach((dept) => {
-    const label = document.createElement('label');
-    label.className = 'onboarding-checkbox';
-    const checkbox = document.createElement('input');
-    checkbox.type = 'checkbox';
-    checkbox.value = dept.id;
-    checkbox.checked = selectedSet.has(dept.id);
-    const span = document.createElement('span');
-    span.textContent = dept.nome;
-    label.appendChild(checkbox);
-    label.appendChild(span);
-    onboardingElements.deptList.appendChild(label);
+
+  const term = (onboardingState.departamentoSearch || '').trim().toLowerCase();
+  const filtered = onboardingState.departamentos.filter((dept) =>
+    dept.nome.toLowerCase().includes(term)
+  );
+
+  if (!filtered.length) {
+    onboardingElements.deptList.innerHTML = '<p class="engagement-multiselect-empty">Nenhum departamento encontrado para o termo digitado.</p>';
+    return;
+  }
+
+  const selectedSet = new Set(selectedIds.map((id) => Number(id)));
+  filtered.forEach((dept) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'engagement-multiselect-option';
+    if (selectedSet.has(dept.id)) {
+      button.classList.add('is-selected');
+      button.setAttribute('aria-selected', 'true');
+    } else {
+      button.setAttribute('aria-selected', 'false');
+    }
+    button.setAttribute('role', 'option');
+    button.textContent = dept.nome;
+    button.dataset.id = dept.id;
+    button.addEventListener('click', () => toggleOnboardingDepartamento(dept.id));
+    onboardingElements.deptList.appendChild(button);
   });
+}
+
+function renderOnboardingDepartmentChips(selectedIds = getOnboardingSelectedDepartamentos()) {
+  if (!onboardingElements.deptChips) return;
+  onboardingElements.deptChips.innerHTML = '';
+  if (!selectedIds.length) return;
+
+  selectedIds.forEach((id) => {
+    const dept = onboardingState.departamentos.find((item) => Number(item.id) === Number(id));
+    const chip = document.createElement('span');
+    chip.className = 'engagement-chip';
+    const label = document.createElement('span');
+    label.textContent = dept?.nome || `Departamento ${id}`;
+    chip.appendChild(label);
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'engagement-chip-remove';
+    remove.setAttribute('aria-label', `Remover ${dept?.nome || 'departamento'}`);
+    remove.textContent = 'x';
+    remove.addEventListener('click', () => toggleOnboardingDepartamento(id));
+    chip.appendChild(remove);
+
+    onboardingElements.deptChips.appendChild(chip);
+  });
+}
+
+function refreshOnboardingDepartmentsUI() {
+  const selectedIds = getOnboardingSelectedDepartamentos();
+  renderOnboardingDepartmentChips(selectedIds);
+  renderOnboardingDepartmentsList(selectedIds);
+  if (onboardingElements.deptClear) {
+    onboardingElements.deptClear.disabled = !selectedIds.length;
+  }
 }
 
 function fillOnboardingFields(funcionario) {
   const prefs = Array.isArray(funcionario?.interessesDepartamentos) ? funcionario.interessesDepartamentos : [];
-  renderDepartamentoCheckboxes(prefs);
+  onboardingState.departamentoSearch = '';
+  if (onboardingElements.deptSearch) {
+    onboardingElements.deptSearch.value = '';
+  }
+  renderOnboardingDepartments(prefs);
   if (onboardingElements.deptNotes) {
     onboardingElements.deptNotes.value = funcionario?.interessesDepartamentosObservacao || '';
   }
@@ -379,6 +476,14 @@ function initOnboardingModal() {
   onboardingElements.close?.addEventListener('click', () => closeOnboardingModal({ dismissed: true }));
   onboardingElements.cancel?.addEventListener('click', () => closeOnboardingModal({ dismissed: true }));
   onboardingElements.backdrop?.addEventListener('click', () => closeOnboardingModal({ dismissed: true }));
+  onboardingElements.deptSearch?.addEventListener('input', (event) => {
+    onboardingState.departamentoSearch = event.target.value || '';
+    renderOnboardingDepartmentsList();
+  });
+  onboardingElements.deptClear?.addEventListener('click', () => {
+    if (onboardingElements.deptClear.disabled) return;
+    setOnboardingSelectedDepartamentos([]);
+  });
 }
 
 async function carregarResumo(tipo) {

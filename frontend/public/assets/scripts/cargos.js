@@ -20,12 +20,13 @@ const state = {
     per_page: 10
   },
   options: {
-    departamentos: []
+    departamentos: [],
+    skills: []
   },
   pendingDepartamento: null,
-  formSkills: [],
-  originalSkills: [],
-  currentDetail: null
+  currentDetail: null,
+  skillsLoaded: false,
+  selectedSkills: []
 };
 
 const elements = {
@@ -58,8 +59,10 @@ const elements = {
   requisitosMinText: document.getElementById('textarea-requisitos-min'),
   requisitosDesText: document.getElementById('textarea-requisitos-desejaveis'),
   statusFormSelect: document.getElementById('select-status'),
-  skillsTable: document.getElementById('skills-table'),
-  addSkillBtn: document.getElementById('btn-add-skill'),
+  skillSelect: document.getElementById('role-skill-select'),
+  skillAddBtn: document.getElementById('role-skill-add'),
+  skillList: document.getElementById('role-skills-list'),
+  skillManageLink: document.getElementById('role-skill-manage'),
   detailDrawer: document.getElementById('role-detail-modal'),
   detailClose: document.getElementById('detail-close'),
   detailName: document.getElementById('detail-name'),
@@ -74,7 +77,6 @@ const elements = {
   confirmConfirm: document.getElementById('role-confirm-confirm')
 };
 
-const skillTemplate = document.getElementById('skill-row-template');
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
   day: '2-digit',
   month: '2-digit',
@@ -86,6 +88,72 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
 const confirmationState = {
   resolve: null
 };
+
+async function loadDepartmentsOptions() {
+  try {
+    const params = new URLSearchParams({
+      status: 'Ativo',
+      per_page: 200,
+      page: 1,
+      sortBy: 'nome',
+      sortDir: 'asc'
+    });
+    const response = await apiFetch(`/departamentos?${params.toString()}`);
+    if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
+    if (!response.ok) {
+      throw new Error('Falha ao carregar departamentos.');
+    }
+    const data = await response.json();
+    const items = data.items ?? data.data ?? [];
+    state.options.departamentos = items
+      .map((item) => ({
+        id: String(item.id_departamento ?? item.id ?? item.departamento_id ?? ''),
+        nome: item.nome ?? ''
+      }))
+      .filter((item) => item.id && item.nome);
+  } catch (error) {
+    console.error(error);
+    mensagem('alerta', 'Não foi possível carregar os departamentos.');
+    state.options.departamentos = [];
+  } finally {
+    renderDepartmentFilters();
+  }
+}
+
+async function loadSkillsOptions() {
+  state.skillsLoaded = false;
+  try {
+    const params = new URLSearchParams({
+      status: 'Ativo',
+      per_page: 200,
+      page: 1,
+      sortBy: 'nome',
+      sortDir: 'asc'
+    });
+    const response = await apiFetch(`/skills?${params.toString()}`);
+    if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
+    if (!response.ok) {
+      throw new Error('Falha ao carregar skills.');
+    }
+    const data = await response.json();
+    const items = data.items ?? data.data ?? [];
+    state.options.skills = items
+      .map((item) => ({
+        id: String(item.id ?? item.id_skill ?? ''),
+        nome: item.nome ?? '',
+        descricao: item.descricao ?? ''
+      }))
+      .filter((skill) => skill.id && skill.nome)
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  } catch (error) {
+    console.error(error);
+    mensagem('alerta', 'Não foi possível carregar as skills.');
+    state.options.skills = [];
+  } finally {
+    state.skillsLoaded = true;
+    renderSkillSelect();
+  }
+}
 
 function isConfirmationOpen() {
   return elements.confirmModal && !elements.confirmModal.hasAttribute('hidden');
@@ -156,7 +224,6 @@ function formatDate(value) {
 function normalizeCargo(raw) {
   if (!raw) return null;
   const departamento = raw.departamento || raw.department || null;
-  const skills = raw.skills || raw.competencias || [];
   return {
     id: raw.id_cargo ?? raw.id ?? raw.cargo_id ?? null,
     nome: raw.nome ?? raw.name ?? '',
@@ -173,31 +240,30 @@ function normalizeCargo(raw) {
     status: raw.status ?? 'Ativo',
     updatedAt: raw.updated_at ?? raw.updatedAt ?? null,
     createdAt: raw.created_at ?? raw.createdAt ?? null,
-    skillsCount: raw.skills_count ?? skills.length ?? 0,
-    requiredCount: raw.required_skills_count ?? 0,
-    skills: Array.isArray(skills) ? skills : []
-  };
-}
-
-function normalizeSkill(raw) {
-  if (!raw) return null;
-  return {
-    id: raw.id_cargo_skill ?? raw.id ?? raw.skill_id ?? null,
-    skill: raw.skill ?? raw.nome ?? '',
-    nivel_requerido: Number(raw.nivel_requerido ?? raw.nivel ?? 0) || 0,
-    peso: Number(raw.peso ?? 0) || 0,
-    obrigatorio: Boolean(raw.obrigatorio),
-    observacao: raw.observacao ?? '',
-    uid: String(raw.uid ?? `${raw.id ?? Math.random()}`)
+    skills: Array.isArray(raw.skills)
+      ? raw.skills
+        .map((skill) => ({
+          id: skill.id ?? skill.id_cargo_skill ?? null,
+          skillId: skill.skill_id ?? skill.skillId ?? skill.catalogo?.id_skill ?? skill.catalogo_id ?? null,
+          nome: skill.skill_nome ?? skill.nome ?? skill.catalogo?.nome ?? '',
+          descricao: skill.skill_descricao ?? skill.descricao ?? skill.catalogo?.descricao ?? '',
+          nivelMinimo: skill.nivel_minimo ?? skill.nivelMinimo ?? null,
+          observacao: skill.observacao ?? null
+        }))
+        .filter((skill) => skill.skillId)
+      : []
   };
 }
 
 function resetForm() {
   elements.form.reset();
   elements.hiddenId.value = '';
-  state.formSkills = [];
-  state.originalSkills = [];
-  renderSkills();
+  state.selectedSkills = [];
+  renderSelectedSkills();
+  renderSkillSelect();
+  if (elements.skillSelect) {
+    elements.skillSelect.value = '';
+  }
   if (elements.formDelete) {
     elements.formDelete.setAttribute('hidden', '');
   }
@@ -241,110 +307,30 @@ function populateForm(cargo) {
   elements.requisitosMinText.value = data.requisitosMinimos ?? '';
   elements.requisitosDesText.value = data.requisitosDesejaveis ?? '';
   elements.statusFormSelect.value = data.status ?? 'Ativo';
+
+  const seenSkills = new Set();
+  state.selectedSkills = (data.skills || [])
+    .map((skill) => {
+      const resolvedId = skill.skillId ?? skill.id ?? null;
+      return {
+        skillId: resolvedId !== null && resolvedId !== undefined ? String(resolvedId) : null,
+        nome: skill.nome || 'Skill',
+        descricao: skill.descricao || ''
+      };
+    })
+    .filter((skill) => {
+      if (!skill.skillId) return false;
+      if (seenSkills.has(skill.skillId)) return false;
+      seenSkills.add(skill.skillId);
+      return true;
+    });
+  renderSelectedSkills();
+  renderSkillSelect();
 }
 
 function setSelectValue(selectEl, value) {
   if (!selectEl) return;
   selectEl.value = value ?? '';
-}
-
-function uniqueId() {
-  return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
-function renderSkills() {
-  elements.skillsTable.innerHTML = '';
-  if (!state.formSkills.length) {
-    const placeholder = document.createElement('p');
-    placeholder.className = 'empty-state';
-    placeholder.textContent = 'Nenhuma competência adicionada.';
-    elements.skillsTable.appendChild(placeholder);
-    return;
-  }
-
-  state.formSkills.forEach((item) => {
-    const skill = { ...item };
-    const fragment = skillTemplate.content.cloneNode(true);
-    const row = fragment.querySelector('.skill-row');
-    row.dataset.uid = skill.uid;
-    const inputs = row.querySelectorAll('[data-field]');
-    inputs.forEach((input) => {
-      const field = input.dataset.field;
-      if (field === 'obrigatorio') {
-        input.checked = Boolean(skill.obrigatorio);
-      } else if (field === 'peso' || field === 'nivel_requerido') {
-        input.value = skill[field] ?? 0;
-      } else {
-        input.value = skill[field] ?? '';
-      }
-    });
-    elements.skillsTable.appendChild(fragment);
-  });
-}
-
-function addSkill(initial = null) {
-  const skill = initial
-    ? { ...initial, uid: initial.uid ?? uniqueId() }
-    : {
-        id: null,
-        skill: '',
-        nivel_requerido: 3,
-        peso: 0,
-        obrigatorio: false,
-        observacao: '',
-        uid: uniqueId()
-      };
-  state.formSkills.push(skill);
-  renderSkills();
-}
-
-function removeSkill(uid) {
-  state.formSkills = state.formSkills.filter((skill) => skill.uid !== uid);
-  renderSkills();
-}
-
-function updateSkill(uid, field, value) {
-  const index = state.formSkills.findIndex((skill) => skill.uid === uid);
-  if (index === -1) return;
-  const updated = { ...state.formSkills[index] };
-  if (field === 'obrigatorio') {
-    updated[field] = Boolean(value);
-  } else if (field === 'peso' || field === 'nivel_requerido') {
-    updated[field] = Number(value);
-  } else {
-    updated[field] = value;
-  }
-  state.formSkills[index] = updated;
-}
-
-async function loadDepartmentsOptions() {
-  try {
-    const params = new URLSearchParams({
-      status: 'Ativo',
-      per_page: 200,
-      page: 1,
-      sortBy: 'nome',
-      sortDir: 'asc'
-    });
-    const response = await apiFetch(`/departamentos?${params.toString()}`);
-    if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
-    if (!response.ok) {
-      throw new Error('Falha ao carregar departamentos.');
-    }
-    const data = await response.json();
-    const items = data.items ?? data.data ?? [];
-    state.options.departamentos = items
-      .map((item) => ({
-        id: String(item.id_departamento ?? item.id ?? item.departamento_id ?? ''),
-        nome: item.nome ?? ''
-      }))
-      .filter((item) => item.id && item.nome);
-  } catch (error) {
-    console.error(error);
-    mensagem('alerta', 'Não foi possível carregar os departamentos.');
-  } finally {
-    renderDepartmentFilters();
-  }
 }
 
 function renderDepartmentFilters() {
@@ -376,6 +362,143 @@ function renderDepartmentFilters() {
   }
 }
 
+function renderSkillSelect() {
+  const select = elements.skillSelect;
+  const addBtn = elements.skillAddBtn;
+  if (!select) return;
+
+  select.innerHTML = '';
+
+  if (!state.skillsLoaded) {
+    const option = document.createElement('option');
+    option.value = '';
+    option.textContent = 'Carregando skills...';
+    select.appendChild(option);
+    select.disabled = true;
+    if (addBtn) addBtn.disabled = true;
+    return;
+  }
+
+  if (!state.options.skills.length) {
+    const option = document.createElement('option');
+    option.value = '';
+    option.textContent = 'Nenhuma skill disponível';
+    select.appendChild(option);
+    select.disabled = true;
+    if (addBtn) addBtn.disabled = true;
+    return;
+  }
+
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = 'Selecione uma skill';
+  select.appendChild(placeholder);
+
+  const selectedIds = new Set(state.selectedSkills.map((skill) => String(skill.skillId)));
+
+  state.options.skills.forEach((skill) => {
+    const option = document.createElement('option');
+    option.value = skill.id;
+    option.textContent = skill.nome;
+    option.disabled = selectedIds.has(String(skill.id));
+    select.appendChild(option);
+  });
+
+  select.disabled = false;
+  if (addBtn) addBtn.disabled = false;
+  select.value = '';
+}
+
+function renderSelectedSkills() {
+  if (!elements.skillList) return;
+  elements.skillList.innerHTML = '';
+
+  if (!state.selectedSkills.length) {
+    const empty = document.createElement('p');
+    empty.className = 'skills-empty';
+    empty.textContent = 'Nenhuma skill adicionada até o momento.';
+    elements.skillList.appendChild(empty);
+    return;
+  }
+
+  const sorted = [...state.selectedSkills].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+
+  sorted.forEach((skill) => {
+    const row = document.createElement('div');
+    row.className = 'role-skill-chip';
+    row.dataset.skillId = skill.skillId;
+
+    const info = document.createElement('div');
+    info.className = 'role-skill-chip-info';
+
+    const title = document.createElement('strong');
+    title.textContent = skill.nome;
+    info.appendChild(title);
+
+    if (skill.descricao) {
+      const desc = document.createElement('span');
+      desc.textContent = skill.descricao;
+      info.appendChild(desc);
+    }
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'role-skill-chip-remove';
+    removeBtn.dataset.removeSkill = skill.skillId;
+    removeBtn.setAttribute('aria-label', `Remover skill ${skill.nome}`);
+    removeBtn.textContent = 'x';
+
+    row.appendChild(info);
+    row.appendChild(removeBtn);
+
+    elements.skillList.appendChild(row);
+  });
+}
+
+function addSkillToSelection(skillId) {
+  if (!skillId) {
+    mensagem('alerta', 'Selecione uma skill para adicionar.');
+    return;
+  }
+
+  const normalizedId = String(skillId);
+  if (state.selectedSkills.some((skill) => String(skill.skillId) === normalizedId)) {
+    mensagem('alerta', 'Esta skill já foi adicionada ao cargo.');
+    return;
+  }
+
+  const catalogSkill = state.options.skills.find((skill) => String(skill.id) === normalizedId);
+  if (!catalogSkill) {
+    mensagem('alerta', 'Skill selecionada não encontrada no catálogo.');
+    return;
+  }
+
+  state.selectedSkills = [
+    ...state.selectedSkills,
+    {
+      skillId: normalizedId,
+      nome: catalogSkill.nome,
+      descricao: catalogSkill.descricao || ''
+    }
+  ];
+
+  renderSelectedSkills();
+  renderSkillSelect();
+  if (elements.skillSelect) {
+    elements.skillSelect.value = '';
+  }
+}
+
+function removeSkillFromSelection(skillId) {
+  if (!skillId) return;
+  const normalizedId = String(skillId);
+  const next = state.selectedSkills.filter((skill) => String(skill.skillId) !== normalizedId);
+  if (next.length === state.selectedSkills.length) return;
+  state.selectedSkills = next;
+  renderSelectedSkills();
+  renderSkillSelect();
+}
+
 function renderStatusChip(status) {
   const span = document.createElement('span');
   span.className = `status-chip ${status === 'Ativo' ? 'is-active' : 'is-inactive'}`;
@@ -397,7 +520,7 @@ function renderTable(items = []) {
     row.innerHTML = `
       <td>
         <div class="table-cell-title">${cargo.nome || '-'}</div>
-        ${cargo.skillsCount ? `<small class="table-cell-sub">${cargo.skillsCount} competências</small>` : ''}
+        
       </td>
       <td>${cargo.departamentoNome || '-'}</td>
       <td>${cargo.modeloTrabalho || '-'}</td>
@@ -491,94 +614,26 @@ function collectFormData() {
     tempo_experiencia_meses: elements.experienciaInput.value ? Number(elements.experienciaInput.value) : null,
     requisitos_minimos: elements.requisitosMinText.value.trim() || null,
     requisitos_desejaveis: elements.requisitosDesText.value.trim() || null,
-    status: elements.statusFormSelect.value
+    status: elements.statusFormSelect.value,
+    skills: state.selectedSkills
+      .map((skill) => ({ skill_id: Number(skill.skillId) }))
+      .filter((skill) => !Number.isNaN(skill.skill_id) && skill.skill_id > 0)
   };
+  const pendingSkill = elements.skillSelect?.value;
+  if (pendingSkill && !state.selectedSkills.some((skill) => String(skill.skillId) === String(pendingSkill))) {
+    throw new Error('Clique em "Adicionar skill" para incluir a skill selecionada.');
+  }
   if (!payload.nome) {
     throw new Error('O nome do cargo é obrigatório.');
   }
   return payload;
 }
 
-function validateSkills() {
-  for (const skill of state.formSkills) {
-    if (!skill.skill || !skill.skill.trim()) {
-      throw new Error('Informe o nome de todas as competências.');
-    }
-    if (skill.peso < 0 || skill.peso > 100) {
-      throw new Error('O peso deve estar entre 0 e 100.');
-    }
-    if (skill.nivel_requerido < 1 || skill.nivel_requerido > 5) {
-      throw new Error('O nível requerido deve estar entre 1 e 5.');
-    }
-  }
-}
-
-function buildSkillPayload(skill) {
-  return {
-    skill: skill.skill.trim(),
-    nivel_requerido: Number(skill.nivel_requerido),
-    peso: Number(skill.peso),
-    obrigatorio: Boolean(skill.obrigatorio),
-    observacao: skill.observacao?.trim() || null
-  };
-}
-
-async function syncSkills(cargoId) {
-  const current = state.formSkills;
-  const original = state.originalSkills;
-  const originalMap = new Map(original.filter((item) => item.id).map((item) => [String(item.id), item]));
-  const currentMap = new Map(current.filter((item) => item.id).map((item) => [String(item.id), item]));
-
-  const toCreate = current.filter((item) => !item.id);
-  const toUpdate = [];
-  currentMap.forEach((value, key) => {
-    const originalSkill = originalMap.get(key);
-    if (!originalSkill) return;
-    const payloadOriginal = JSON.stringify(buildSkillPayload(originalSkill));
-    const payloadCurrent = JSON.stringify(buildSkillPayload(value));
-    if (payloadOriginal !== payloadCurrent) {
-      toUpdate.push(value);
-    }
-  });
-  const toDelete = [];
-  originalMap.forEach((value, key) => {
-    if (!currentMap.has(key)) {
-      toDelete.push(value);
-    }
-  });
-
-  try {
-    for (const skill of toCreate) {
-      const response = await apiFetch(`/cargos/${cargoId}/skills`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(buildSkillPayload(skill))
-      });
-      if (!response.ok) throw new Error('Falha ao adicionar competência.');
-    }
-    for (const skill of toUpdate) {
-      const response = await apiFetch(`/cargos/${cargoId}/skills/${skill.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(buildSkillPayload(skill))
-      });
-      if (!response.ok) throw new Error('Falha ao atualizar competência.');
-    }
-    for (const skill of toDelete) {
-      const response = await apiFetch(`/cargos/${cargoId}/skills/${skill.id}`, { method: 'DELETE' });
-      if (!response.ok) throw new Error('Falha ao remover competência.');
-    }
-  } catch (error) {
-    console.error(error);
-    mensagem('alerta', error.message || 'Não foi possível sincronizar as competências.');
-  }
-}
 
 async function submitForm(event) {
   event.preventDefault();
   try {
     const payload = collectFormData();
-    validateSkills();
     const id = elements.hiddenId.value;
     const method = id ? 'PUT' : 'POST';
     const url = id ? `/cargos/${id}` : '/cargos';
@@ -601,9 +656,6 @@ async function submitForm(event) {
     const body = await response.json().catch(() => ({}));
     const cargoData = body.data ?? body.cargo ?? body;
     const cargoId = cargoData?.id_cargo ?? cargoData?.id ?? id;
-    if (cargoId && state.formSkills.length) {
-      await syncSkills(cargoId);
-    }
     mensagem('sucesso', id ? 'Cargo atualizado com sucesso.' : 'Cargo criado com sucesso.');
     closeModal();
     await loadRoles();
@@ -614,12 +666,8 @@ async function submitForm(event) {
 
 async function fetchRole(id) {
   try {
-    const [cargoRes, skillsRes] = await Promise.all([
-      apiFetch(`/cargos/${id}`),
-      apiFetch(`/cargos/${id}/skills`)
-    ]);
+    const cargoRes = await apiFetch(`/cargos/${id}`);
     if (await handleAuthError(cargoRes, { fallbackMessage: PERMISSION_MESSAGE })) return null;
-    if (await handleAuthError(skillsRes, { fallbackMessage: PERMISSION_MESSAGE })) return null;
     if (cargoRes.status === 404) {
       mensagem('alerta', 'Cargo não encontrado.');
       return null;
@@ -628,19 +676,7 @@ async function fetchRole(id) {
       throw new Error('Falha ao carregar cargo.');
     }
     const cargoData = await cargoRes.json();
-    const cargo = normalizeCargo(cargoData.data ?? cargoData.cargo ?? cargoData);
-
-    let skills = [];
-    if (skillsRes.ok) {
-      const skillsBody = await skillsRes.json();
-      const items = skillsBody.items ?? skillsBody.data ?? [];
-      skills = items.map(normalizeSkill).filter(Boolean);
-    }
-
-    state.formSkills = skills.map((skill) => ({ ...skill, uid: uniqueId() }));
-    state.originalSkills = skills.map((skill) => ({ ...skill }));
-    renderSkills();
-    return cargo;
+    return normalizeCargo(cargoData.data ?? cargoData.cargo ?? cargoData);
   } catch (error) {
     mensagem('erro', error.message || DEFAULT_ERROR_MESSAGE);
     return null;
@@ -697,7 +733,7 @@ async function deleteRole(id) {
   }
 }
 
-function renderDetail(cargo, skills = []) {
+function renderDetail(cargo) {
   const buildGrid = (entries = []) => `
     <dl class="detail-grid">
       ${entries.map((entry) => `
@@ -709,7 +745,7 @@ function renderDetail(cargo, skills = []) {
     </dl>
   `;
 
-  state.currentDetail = { cargo, skills };
+  state.currentDetail = { cargo };
   elements.detailName.textContent = cargo.nome || 'Cargo';
   const statusBadge = `<span class="badge">${cargo.status}</span>`;
   const overviewSection = `
@@ -746,20 +782,30 @@ function renderDetail(cargo, skills = []) {
     </section>
   `;
 
-  const skillsContent = skills.length
-    ? `<div class="skills-summary">${skills.map((skill) => `
-        <span class="skill-chip ${skill.obrigatorio ? 'is-required' : ''}">
-          ${skill.skill} • Nível ${skill.nivel_requerido} • Peso ${skill.peso}
-        </span>
-      `).join('')}</div>`
-    : '<p class="detail-item">Nenhuma competência cadastrada.</p>';
-
-  const skillsSection = `
-    <section class="detail-section">
-      <h3>Competências (${skills.length})</h3>
-      ${skillsContent}
-    </section>
-  `;
+  const skillsSection = (() => {
+    if (!Array.isArray(cargo.skills) || !cargo.skills.length) {
+      return `
+        <section class="detail-section">
+          <h3>Skills mínimas</h3>
+          <p class="detail-empty">Nenhuma skill vinculada.</p>
+        </section>
+      `;
+    }
+    const items = cargo.skills
+      .map((skill) => `
+        <li>
+          <span class="detail-skill-name">${skill.nome || 'Skill'}</span>
+          ${skill.descricao ? `<span class="detail-skill-description">${skill.descricao}</span>` : ''}
+        </li>
+      `)
+      .join('');
+    return `
+      <section class="detail-section">
+        <h3>Skills mínimas</h3>
+        <ul class="detail-skills">${items}</ul>
+      </section>
+    `;
+  })();
 
   const auditoriaSection = `
     <section class="detail-section">
@@ -809,7 +855,7 @@ async function handleTableAction(event) {
   if (action === 'view') {
     const cargo = await fetchRole(id);
     if (cargo) {
-      renderDetail(cargo, state.formSkills.map((skill) => ({ ...skill })));
+      renderDetail(cargo);
     }
     return;
   }
@@ -847,7 +893,7 @@ async function handleDetailAction(event) {
     if (success) {
       const cargo = await fetchRole(id);
       if (cargo) {
-        renderDetail(cargo, state.formSkills.map((skill) => ({ ...skill })));
+        renderDetail(cargo);
       } else {
         elements.detailDrawer.setAttribute('hidden', '');
       }
@@ -859,7 +905,7 @@ async function handleDetailAction(event) {
     if (success) {
       const cargo = await fetchRole(id);
       if (cargo) {
-        renderDetail(cargo, state.formSkills.map((skill) => ({ ...skill })));
+        renderDetail(cargo);
       } else {
         elements.detailDrawer.setAttribute('hidden', '');
       }
@@ -900,6 +946,14 @@ function setupEvents() {
 
   elements.modalClose.addEventListener('click', closeModal);
   elements.formCancel.addEventListener('click', closeModal);
+  elements.skillAddBtn?.addEventListener('click', () => {
+    addSkillToSelection(elements.skillSelect?.value || '');
+  });
+  elements.skillList?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-remove-skill]');
+    if (!button) return;
+    removeSkillFromSelection(button.dataset.removeSkill);
+  });
   elements.formDelete?.addEventListener('click', async () => {
     const id = elements.hiddenId.value;
     if (!id) return;
@@ -933,38 +987,6 @@ function setupEvents() {
     if (state.pagination.page >= state.pagination.total_pages) return;
     state.filters.page = state.pagination.page + 1;
     loadRoles();
-  });
-
-  elements.addSkillBtn.addEventListener('click', () => addSkill());
-
-  elements.skillsTable.addEventListener('input', (event) => {
-    const target = event.target;
-    if (!target.dataset.field) return;
-    const row = target.closest('.skill-row');
-    if (!row) return;
-    const uid = row.dataset.uid;
-    const field = target.dataset.field;
-    const value = field === 'obrigatorio' ? target.checked : target.value;
-    updateSkill(uid, field, value);
-  });
-
-  elements.skillsTable.addEventListener('change', (event) => {
-    const target = event.target;
-    if (!target.dataset.field) return;
-    const row = target.closest('.skill-row');
-    if (!row) return;
-    const uid = row.dataset.uid;
-    const field = target.dataset.field;
-    const value = field === 'obrigatorio' ? target.checked : target.value;
-    updateSkill(uid, field, value);
-  });
-
-  elements.skillsTable.addEventListener('click', (event) => {
-    const button = event.target.closest('button[data-action="remove"]');
-    if (!button) return;
-    const row = button.closest('.skill-row');
-    if (!row) return;
-    removeSkill(row.dataset.uid);
   });
 
   elements.detailClose.addEventListener('click', () => {
@@ -1021,7 +1043,9 @@ function setupEvents() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
-  await loadDepartmentsOptions();
+  renderSelectedSkills();
+  renderSkillSelect();
+  await Promise.all([loadDepartmentsOptions(), loadSkillsOptions()]);
   await loadRoles();
   setupConfirmationModal();
   setupEvents();

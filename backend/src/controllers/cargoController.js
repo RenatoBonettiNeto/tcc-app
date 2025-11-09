@@ -93,41 +93,5 @@ module.exports = {
     } catch (error) {
       handleError(res, error, 'Falha ao restaurar cargo.');
     }
-  },
-
-  async listSkills(req, res) {
-    try {
-      const resultado = await cargoService.listarSkills(req.params.cargoId);
-      res.json(resultado);
-    } catch (error) {
-      handleError(res, error, 'Falha ao listar competências do cargo.');
-    }
-  },
-
-  async addSkill(req, res) {
-    try {
-      const skill = await cargoService.adicionarSkill(req.params.cargoId, req.body);
-      res.status(201).json({ data: skill });
-    } catch (error) {
-      handleError(res, error, 'Falha ao adicionar competência ao cargo.');
-    }
-  },
-
-  async updateSkill(req, res) {
-    try {
-      const skill = await cargoService.atualizarSkill(req.params.cargoId, req.params.skillId, req.body);
-      res.json({ data: skill });
-    } catch (error) {
-      handleError(res, error, 'Falha ao atualizar competência do cargo.');
-    }
-  },
-
-  async removeSkill(req, res) {
-    try {
-      const resultado = await cargoService.removerSkill(req.params.cargoId, req.params.skillId);
-      res.json(resultado);
-    } catch (error) {
-      handleError(res, error, 'Falha ao remover competência do cargo.');
-    }
   }
 };

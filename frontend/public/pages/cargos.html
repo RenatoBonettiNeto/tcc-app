@@ -15,7 +15,7 @@
       <div class="toolbar-primary">
         <div>
           <h1>Cargos</h1>
-          <p class="toolbar-subtitle">Cadastre cargos e suas competências requeridas.</p>
+          <p class="toolbar-subtitle">Cadastre cargos e suas skills requeridas.</p>
         </div>
         <button type="button" id="btn-new-role" class="btn-primary">Novo cargo</button>
       </div>
@@ -162,14 +162,24 @@
         </div>
 
         <div class="form-section">
-          <div class="skills-header">
-            <h3>Competências do cargo</h3>
-            <div class="skills-actions">
-              <button type="button" id="btn-add-skill" class="btn-outline">Adicionar competência</button>
+          <h3>Skills mínimas</h3>
+          <p class="section-hint">As skills disponíveis são gerenciadas no catálogo central.</p>
+          <div class="skills-form">
+            <div class="field-group full-width">
+              <label for="role-skill-select">Adicionar skill cadastrada</label>
+              <div class="skills-picker-controls">
+                <select id="role-skill-select" aria-label="Selecione uma skill">
+                  <option value="">Carregando skills...</option>
+                </select>
+                <button type="button" id="role-skill-add" class="btn-outline btn-small">Adicionar skill</button>
+                <a href="./skills.html" id="role-skill-manage" class="btn-link" target="_blank" rel="noopener noreferrer">Gerenciar catálogo</a>
+              </div>
+              <p class="field-hint">Precisa de uma nova skill? Abra a tela de skills em uma nova aba para criá-la.</p>
+            </div>
+            <div class="skills-selected" id="role-skills-list">
+              <p class="skills-empty">Nenhuma skill adicionada até o momento.</p>
             </div>
           </div>
-          <p class="skills-hint">Peso entre 0 e 100. Informe nível requerido de 1 a 5. Marque como obrigatória quando essencial.</p>
-          <div id="skills-table" class="skills-table"></div>
         </div>
 
         <footer class="modal-footer">
@@ -214,40 +224,6 @@
       </footer>
     </div>
   </div>
-
-  <template id="skill-row-template">
-    <div class="skill-row">
-      <div class="skill-field">
-        <label>Competência *</label>
-        <input type="text" data-field="skill" required maxlength="160" placeholder="Ex.: Comunicação, SQL, Liderança">
-      </div>
-      <div class="skill-field">
-        <label>Nível requerido *</label>
-        <select data-field="nivel_requerido">
-          <option value="1">1 - Básico</option>
-          <option value="2">2 - Fundamental</option>
-          <option value="3">3 - Intermediário</option>
-          <option value="4">4 - Avançado</option>
-          <option value="5">5 - Especialista</option>
-        </select>
-      </div>
-      <div class="skill-field">
-        <label>Peso *</label>
-        <input type="number" data-field="peso" min="0" max="100" step="1">
-      </div>
-      <div class="skill-field checkbox-field">
-        <label>
-          <input type="checkbox" data-field="obrigatorio">
-          Obrigatória
-        </label>
-      </div>
-      <div class="skill-field full-width">
-        <label>Observação</label>
-        <textarea data-field="observacao" rows="2" maxlength="400" placeholder="Detalhes ou exemplos"></textarea>
-      </div>
-      <button type="button" class="skill-remove" data-action="remove">Remover</button>
-    </div>
-  </template>
 
   <script type="module" src="../assets/scripts/header.js"></script>
   <script type="module" src="../assets/scripts/cargos.js"></script>

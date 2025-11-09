@@ -9,26 +9,13 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.INTEGER,
       allowNull: false
     },
-    skill: {
-      type: DataTypes.STRING(150),
+    skill_id: {
+      type: DataTypes.INTEGER,
       allowNull: false
     },
-    nivel_requerido: {
-      type: DataTypes.STRING(30),
-      allowNull: true
-    },
-    peso: {
+    nivel_minimo: {
       type: DataTypes.INTEGER,
-      allowNull: true,
-      validate: {
-        min: 0,
-        max: 100
-      }
-    },
-    obrigatorio: {
-      type: DataTypes.BOOLEAN,
-      allowNull: false,
-      defaultValue: false
+      allowNull: true
     },
     observacao: {
       type: DataTypes.TEXT,
@@ -43,7 +30,7 @@ module.exports = (sequelize, DataTypes) => {
     indexes: [
       {
         unique: true,
-        fields: ['cargo_id', 'skill']
+        fields: ['cargo_id', 'skill_id']
       }
     ]
   });

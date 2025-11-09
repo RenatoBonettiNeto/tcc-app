@@ -3,6 +3,7 @@ const {
   Cargos,
   Departamentos,
   CargoSkills,
+  Skills,
   Funcionarios,
   db
 } = require('../config/database');
@@ -105,7 +106,25 @@ function mapCargoOutput(cargoPlain) {
     const n = Number(out.tempo_experiencia_meses);
     out.tempo_experiencia_meses = Number.isNaN(n) ? null : n;
   }
+  if (Array.isArray(out.skills)) {
+    out.skills = out.skills.map(mapCargoSkillOutput);
+    out.skills_count = out.skills.length;
+  }
   return out;
+}
+
+function mapCargoSkillOutput(record) {
+  if (!record) return null;
+  const plain = record.get ? record.get({ plain: true }) : record;
+  return {
+    id: plain.id_cargo_skill ?? plain.id,
+    cargo_id: plain.cargo_id,
+    skill_id: plain.skill_id,
+    nivel_minimo: plain.nivel_minimo ? Number(plain.nivel_minimo) : null,
+    observacao: plain.observacao || null,
+    skill_nome: plain.catalogo?.nome || null,
+    skill_descricao: plain.catalogo?.descricao || null
+  };
 }
 
 async function validarDepartamentoAtivo(departamentoId, transaction) {
@@ -184,16 +203,18 @@ async function getCargoById(id, transaction = null, { includeDeleted = false } =
     paranoid: !includeDeleted,
     include: [
       { model: Departamentos, as: 'departamento', attributes: ['id_departamento', 'nome', 'sigla', 'status'] },
-      { model: CargoSkills, as: 'skills', attributes: ['id_cargo_skill', 'skill', 'nivel_requerido', 'peso', 'obrigatorio', 'observacao'] }
-    ],
-    order: [[{ model: CargoSkills, as: 'skills' }, 'peso', 'DESC']]
+      {
+        model: CargoSkills,
+        as: 'skills',
+        include: [
+          { model: Skills, as: 'catalogo', attributes: ['id_skill', 'nome', 'descricao', 'status'] }
+        ]
+      }
+    ]
   });
 
   if (!cargo) return null;
-  const plain = mapCargoOutput(cargo.get({ plain: true }));
-  plain.skills_count = plain.skills?.length || 0;
-  plain.required_skills_count = plain.skills?.filter((skill) => skill.obrigatorio).length || 0;
-  return plain;
+  return mapCargoOutput(cargo.get({ plain: true }));
 }
 
 async function garantirCargoElegivelParaInativacao(id, transaction) {
@@ -243,6 +264,8 @@ async function criarCargo(payload, userContext) {
       created_by_user_id: userContext?.id || null
     }, { transaction });
 
+    await syncCargoSkills(cargo.id_cargo, payload.skills, transaction);
+
     return getCargoById(cargo.id_cargo, transaction);
   });
 }
@@ -281,13 +304,7 @@ async function listarCargos(params = {}) {
     where,
     paranoid: !includeDeleted,
     include: [
-      { model: Departamentos, as: 'departamento', attributes: ['id_departamento', 'nome', 'sigla', 'status'] },
-      {
-        model: CargoSkills,
-        as: 'skills',
-        attributes: ['id_cargo_skill'],
-        required: false
-      }
+      { model: Departamentos, as: 'departamento', attributes: ['id_departamento', 'nome', 'sigla', 'status'] }
     ],
     distinct: true,
     order: [['nome', 'ASC']],
@@ -295,15 +312,8 @@ async function listarCargos(params = {}) {
     limit: pageSize
   });
 
-  const enriched = rows.map((row) => {
-    const plain = mapCargoOutput(row.get({ plain: true }));
-    plain.skills_count = plain.skills?.length || 0;
-    delete plain.skills;
-    return plain;
-  });
-
   return {
-    items: enriched,
+    items: rows.map((row) => mapCargoOutput(row.get({ plain: true }))),
     total: count,
     page,
     pageSize
@@ -336,6 +346,10 @@ async function atualizarCargo(id, payload) {
     }
 
     await cargo.update(updates, { transaction });
+
+    if (payload.skills !== undefined) {
+      await syncCargoSkills(id, payload.skills, transaction);
+    }
     return getCargoById(id, transaction);
   });
 }
@@ -395,172 +409,6 @@ async function restaurarCargo(id) {
   });
 }
 
-function validarSkillPayload(payload) {
-  const errors = {};
-  if (!payload.skill || !payload.skill.trim()) {
-    errors.skill = 'Nome da competência é obrigatório.';
-  }
-  if (payload.peso === undefined || payload.peso === null || payload.peso === '') {
-    errors.peso = 'Peso é obrigatório.';
-  } else {
-    const peso = Number(payload.peso);
-    if (Number.isNaN(peso) || peso < 0 || peso > 100) {
-      errors.peso = 'Peso deve estar entre 0 e 100.';
-    } else {
-      payload.peso = peso;
-    }
-  }
-
-  if (payload.nivel_requerido !== undefined && payload.nivel_requerido !== null && payload.nivel_requerido !== '') {
-    const nivel = Number(payload.nivel_requerido);
-    if (!Number.isNaN(nivel)) {
-      if (nivel < 1 || nivel > 5) {
-        errors.nivel_requerido = 'Nível requerido deve estar entre 1 e 5.';
-      } else {
-        payload.nivel_requerido = String(nivel);
-      }
-    } else if (typeof payload.nivel_requerido === 'string') {
-      payload.nivel_requerido = payload.nivel_requerido.trim();
-    }
-  } else {
-    payload.nivel_requerido = null;
-  }
-
-  if (payload.obrigatorio === undefined || payload.obrigatorio === null) {
-    payload.obrigatorio = false;
-  } else if (typeof payload.obrigatorio !== 'boolean') {
-    payload.obrigatorio = normalizeBoolean(payload.obrigatorio);
-  }
-
-  if (payload.observacao) {
-    payload.observacao = payload.observacao.trim() || null;
-  } else {
-    payload.observacao = null;
-  }
-
-  if (Object.keys(errors).length) {
-    const error = new Error('Falha na validação dos dados da competência.');
-    error.status = 400;
-    error.errors = errors;
-    throw error;
-  }
-
-  payload.skill = payload.skill.trim();
-  return payload;
-}
-
-async function listarSkills(cargoId) {
-  const cargo = await Cargos.findByPk(cargoId);
-  if (!cargo) {
-    const error = new Error('Cargo não encontrado.');
-    error.status = 404;
-    throw error;
-  }
-
-  const skills = await CargoSkills.findAll({
-    where: { cargo_id: cargoId },
-    order: [['peso', 'DESC'], ['skill', 'ASC']]
-  });
-
-  return {
-    items: skills.map((skill) => skill.get({ plain: true })),
-    total: skills.length
-  };
-}
-
-async function adicionarSkill(cargoId, payload) {
-  return db.transaction(async (transaction) => {
-    const cargo = await Cargos.findByPk(cargoId, { transaction });
-    if (!cargo) {
-      const error = new Error('Cargo não encontrado.');
-      error.status = 404;
-      throw error;
-    }
-
-    const dados = validarSkillPayload({ ...payload });
-
-    const existente = await CargoSkills.findOne({
-      where: {
-        cargo_id: cargoId,
-        skill: dados.skill
-      },
-      transaction
-    });
-
-    if (existente) {
-      const error = new Error('Esta competência já está cadastrada para o cargo.');
-      error.status = 409;
-      throw error;
-    }
-
-    const skill = await CargoSkills.create({
-      cargo_id: cargoId,
-      ...dados
-    }, { transaction });
-
-    return skill.get({ plain: true });
-  });
-}
-
-async function atualizarSkill(cargoId, skillId, payload) {
-  return db.transaction(async (transaction) => {
-    const skill = await CargoSkills.findOne({
-      where: {
-        id_cargo_skill: skillId,
-        cargo_id: cargoId
-      },
-      transaction
-    });
-
-    if (!skill) {
-      const error = new Error('Competência não encontrada para o cargo informado.');
-      error.status = 404;
-      throw error;
-    }
-
-    const dados = validarSkillPayload({ ...payload });
-
-    const duplicada = await CargoSkills.findOne({
-      where: {
-        cargo_id: cargoId,
-        skill: dados.skill,
-        id_cargo_skill: { [Op.ne]: skillId }
-      },
-      transaction
-    });
-
-    if (duplicada) {
-      const error = new Error('Já existe outra competência com este nome para o cargo.');
-      error.status = 409;
-      throw error;
-    }
-
-    await skill.update(dados, { transaction });
-    return skill.get({ plain: true });
-  });
-}
-
-async function removerSkill(cargoId, skillId) {
-  return db.transaction(async (transaction) => {
-    const skill = await CargoSkills.findOne({
-      where: {
-        id_cargo_skill: skillId,
-        cargo_id: cargoId
-      },
-      transaction
-    });
-
-    if (!skill) {
-      const error = new Error('Competência não encontrada para o cargo informado.');
-      error.status = 404;
-      throw error;
-    }
-
-    await skill.destroy({ transaction });
-    return { message: 'Competência removida com sucesso.' };
-  });
-}
-
 module.exports = {
   criarCargo,
   listarCargos,
@@ -568,9 +416,135 @@ module.exports = {
   atualizarCargo,
   removerCargo,
   excluirCargo,
-  restaurarCargo,
-  listarSkills,
-  adicionarSkill,
-  atualizarSkill,
-  removerSkill
+  restaurarCargo
 };
+
+function normalizeCargoSkillsInput(rawSkills) {
+  if (rawSkills === undefined || rawSkills === null) return [];
+  if (!Array.isArray(rawSkills)) {
+    const error = new Error('Formato de skills inválido. Informe uma lista de skills.');
+    error.status = 400;
+    throw error;
+  }
+  return rawSkills
+    .map((entry) => {
+      if (entry === null || entry === undefined) return null;
+      if (typeof entry === 'number' || (typeof entry === 'string' && entry.trim())) {
+        return { skill_id: entry };
+      }
+      if (typeof entry === 'object' && !Array.isArray(entry)) {
+        return {
+          skill_id: entry.skill_id ?? entry.skillId ?? entry.id ?? entry.catalogId ?? entry.catalogo_id ?? null,
+          nivel_minimo: entry.nivel_minimo ?? entry.nivelMinimo ?? entry.nivel ?? null,
+          observacao: entry.observacao ?? entry.note ?? entry.descricao ?? null
+        };
+      }
+      return null;
+    })
+    .filter(Boolean);
+}
+
+async function syncCargoSkills(cargoId, rawSkills, transaction) {
+  const normalizedInputs = normalizeCargoSkillsInput(rawSkills);
+  const sanitizedInputs = [];
+  const seen = new Set();
+
+  for (const input of normalizedInputs) {
+    const sanitized = sanitizeCargoSkillPayload(input);
+    if (seen.has(sanitized.skill_id)) continue;
+    await validarSkillCatalogo(sanitized.skill_id, transaction);
+    sanitizedInputs.push(sanitized);
+    seen.add(sanitized.skill_id);
+  }
+
+  const existingRecords = await CargoSkills.findAll({
+    where: { cargo_id: cargoId },
+    transaction
+  });
+
+  const existingBySkill = new Map(existingRecords.map((record) => [record.skill_id, record]));
+  const operations = [];
+
+  sanitizedInputs.forEach((entry) => {
+    const record = existingBySkill.get(entry.skill_id);
+    if (record) {
+      const updates = {};
+      if ((record.nivel_minimo || null) !== (entry.nivel_minimo || null)) {
+        updates.nivel_minimo = entry.nivel_minimo;
+      }
+      if ((record.observacao || null) !== (entry.observacao || null)) {
+        updates.observacao = entry.observacao;
+      }
+      if (Object.keys(updates).length) {
+        operations.push(record.update(updates, { transaction }));
+      }
+      existingBySkill.delete(entry.skill_id);
+    } else {
+      operations.push(CargoSkills.create({
+        cargo_id: cargoId,
+        ...entry
+      }, { transaction }));
+    }
+  });
+
+  existingBySkill.forEach((record) => {
+    operations.push(record.destroy({ transaction }));
+  });
+
+  if (operations.length) {
+    await Promise.all(operations);
+  }
+}
+async function validarSkillCatalogo(skillId, transaction) {
+  const id = Number(skillId);
+  if (!id || Number.isNaN(id)) {
+    const error = new Error('Skill informada é inválida.');
+    error.status = 400;
+    throw error;
+  }
+  const skill = await Skills.findByPk(id, { transaction });
+  if (!skill) {
+    const error = new Error('Skill informada não foi encontrada.');
+    error.status = 404;
+    throw error;
+  }
+  return skill;
+}
+
+function sanitizeCargoSkillPayload(payload = {}) {
+  const errors = {};
+  const sanitized = {};
+
+  if (!payload.skill_id) {
+    errors.skill_id = 'Skill é obrigatória.';
+  } else {
+    const id = Number(payload.skill_id);
+    if (Number.isNaN(id) || id <= 0) {
+      errors.skill_id = 'Skill é inválida.';
+    } else {
+      sanitized.skill_id = id;
+    }
+  }
+
+  if (payload.nivel_minimo !== undefined && payload.nivel_minimo !== null && payload.nivel_minimo !== '') {
+    const nivel = Number(payload.nivel_minimo);
+    if (Number.isNaN(nivel) || nivel < 1 || nivel > 5) {
+      errors.nivel_minimo = 'Nível mínimo deve estar entre 1 e 5.';
+    } else {
+      sanitized.nivel_minimo = nivel;
+    }
+  } else {
+    sanitized.nivel_minimo = null;
+  }
+
+  sanitized.observacao = payload.observacao ? payload.observacao.trim() : null;
+
+  if (Object.keys(errors).length) {
+    const error = new Error('Falha na validação dos dados da skill do cargo.');
+    error.status = 400;
+    error.errors = errors;
+    throw error;
+  }
+
+  return sanitized;
+}

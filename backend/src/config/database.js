@@ -8,8 +8,8 @@ const VagaModel = require('../models/vaga');
 const CandidaturaModel = require('../models/candidatura');
 const DepartamentoModel = require('../models/departamento');
 const CargoModel = require('../models/cargo');
-const CargoSkillModel = require('../models/cargoSkill');
 const SkillModel = require('../models/skill');
+const CargoSkillModel = require('../models/cargoSkill');
 const FuncionarioModel = require('../models/funcionario');
 const CandidaturaArquivoModel = require('../models/candidaturaArquivo');
 
@@ -39,8 +39,8 @@ const Vaga = VagaModel(db, Sequelize);
 const Candidaturas = CandidaturaModel(db, Sequelize);
 const Departamentos = DepartamentoModel(db, Sequelize);
 const Cargos = CargoModel(db, Sequelize);
-const CargoSkills = CargoSkillModel(db, Sequelize);
 const Skills = SkillModel(db, Sequelize);
+const CargoSkills = CargoSkillModel(db, Sequelize);
 const Funcionarios = FuncionarioModel(db, Sequelize);
 const CandidaturaArquivos = CandidaturaArquivoModel(db, Sequelize);
 
@@ -91,6 +91,8 @@ Cargos.hasMany(Funcionarios, { foreignKey: 'cargo_id', as: 'funcionarios' });
 Cargos.hasMany(CargoSkills, { foreignKey: 'cargo_id', as: 'skills' });
 
 CargoSkills.belongsTo(Cargos, { foreignKey: 'cargo_id', as: 'cargo' });
+CargoSkills.belongsTo(Skills, { foreignKey: 'skill_id', as: 'catalogo' });
+Skills.hasMany(CargoSkills, { foreignKey: 'skill_id', as: 'cargosComSkill' });
 
 Funcionarios.belongsTo(Departamentos, { foreignKey: 'departamento_id', as: 'departamento' });
 Funcionarios.belongsTo(Cargos, { foreignKey: 'cargo_id', as: 'cargo' });

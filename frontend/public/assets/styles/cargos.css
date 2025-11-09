@@ -348,6 +348,12 @@ tbody tr:hover {
   gap: 8px;
 }
 
+.section-hint {
+  margin: -4px 0 4px;
+  font-size: 0.9rem;
+  color: var(--role-muted);
+}
+
 .field-group label {
   font-weight: 600;
   font-size: 0.92rem;
@@ -374,23 +380,27 @@ tbody tr:hover {
   grid-column: 1 / -1;
 }
 
-.skills-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
+.btn-small {
+  padding: 10px 16px;
+  font-size: 0.85rem;
 }
 
-.skills-actions {
-  display: flex;
-  gap: 12px;
+.btn-link {
+  background: transparent;
+  border: none;
+  color: var(--role-accent);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 0 8px;
 }
 
-.skills-hint {
-  margin: 0;
+.field-hint {
   font-size: 0.85rem;
   color: var(--role-muted);
+  margin: 6px 0 0;
 }
+
 
 .skills-table {
   display: flex;
@@ -541,6 +551,40 @@ tbody tr:hover {
   color: var(--role-muted);
 }
 
+.detail-skills {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detail-skills li {
+  border: 1px solid rgba(124, 58, 237, 0.2);
+  border-radius: 12px;
+  padding: 10px 14px;
+  background: rgba(124, 58, 237, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.detail-skill-name {
+  font-weight: 600;
+}
+
+.detail-skill-description {
+  font-size: 0.85rem;
+  color: var(--role-muted);
+}
+
+.detail-empty {
+  margin: 0;
+  color: var(--role-muted);
+  font-style: italic;
+}
+
 .detail-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -625,4 +669,82 @@ tbody tr:hover {
   .skill-row {
     grid-template-columns: 1fr;
   }
+}
+.skills-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.skills-picker-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.skills-picker-controls select {
+  flex: 1;
+  min-width: 200px;
+}
+
+.skills-selected {
+  border: 1px dashed rgba(124, 58, 237, 0.4);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: rgba(124, 58, 237, 0.04);
+}
+
+.skills-empty {
+  margin: 0;
+  color: var(--role-muted);
+  font-size: 0.9rem;
+  font-style: italic;
+}
+
+.role-skill-chip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 999px;
+  padding: 8px 16px;
+  background: #fff;
+  border: 1px solid rgba(124, 58, 237, 0.3);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+}
+
+.role-skill-chip-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.role-skill-chip-info strong {
+  font-size: 0.92rem;
+}
+
+.role-skill-chip-info span {
+  font-size: 0.8rem;
+  color: var(--role-muted);
+}
+
+.role-skill-chip-remove {
+  border: none;
+  background: rgba(220, 38, 38, 0.12);
+  color: #b91c1c;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+  font-weight: 700;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.role-skill-chip-remove:hover {
+  background: rgba(220, 38, 38, 0.2);
 }

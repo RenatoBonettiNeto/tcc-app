@@ -37,13 +37,28 @@ body {
   gap: 32px;
 }
 
-.profile-intro h1 {
-  margin: 0 0 8px;
-  font-size: 2.2rem;
-  font-weight: 600;
+.profile-hero {
+  background: var(--profile-surface);
+  border: 1px solid var(--profile-border);
+  border-radius: 24px;
+  padding: 32px 36px;
+  box-shadow: 0 28px 60px -32px rgba(15, 23, 42, 0.35);
 }
 
-.profile-intro p {
+.profile-hero-eyebrow {
+  margin: 0 0 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.9rem;
+  color: var(--profile-muted);
+}
+
+.profile-hero h1 {
+  margin: 0 0 8px;
+  font-size: 2rem;
+}
+
+.profile-hero p {
   margin: 0;
   max-width: 720px;
   color: var(--profile-muted);

@@ -22,6 +22,24 @@ const DASHBOARD_CONFIG = {
       label: 'Quantidade de Funcionarios',
       description: 'Colegas ativos na organizacao',
       color: 'is-teal'
+    },
+    {
+      key: 'cargosAtivos',
+      label: 'Cargos ativos',
+      description: 'Funções disponíveis atualmente na empresa',
+      color: 'is-emerald'
+    },
+    {
+      key: 'departamentosAtivos',
+      label: 'Departamentos ativos',
+      description: 'Áreas em operação',
+      color: 'is-orange'
+    },
+    {
+      key: 'cargosInteresseComVagas',
+      label: 'Vagas nos seus setores',
+      description: 'Cargos com vagas abertas nos setores do seu interesse',
+      color: 'is-rose'
     }
   ],
   R: [

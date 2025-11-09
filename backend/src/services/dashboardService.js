@@ -15,16 +15,51 @@ async function resumoColaborador({ userId }) {
     throw err;
   }
 
-  const [vagasDisponiveis, vagasCandidatadas, totalFuncionarios] = await Promise.all([
+  const funcionario = await Funcionarios.findOne({
+    where: { user_id: userId },
+    attributes: ['id_funcionario', 'interesses_departamentos']
+  });
+
+  const interessesDepartamentos = Array.isArray(funcionario?.interesses_departamentos)
+    ? funcionario.interesses_departamentos
+      .map((id) => Number(id))
+      .filter((id) => Number.isInteger(id) && id > 0)
+    : [];
+
+  const cargosInteressePromise = interessesDepartamentos.length
+    ? Vaga.count({
+        where: {
+          situacao: true,
+          departamento_id: { [Op.in]: interessesDepartamentos }
+        },
+        distinct: true,
+        col: 'setor_id'
+      })
+    : Promise.resolve(0);
+
+  const [
+    vagasDisponiveis,
+    vagasCandidatadas,
+    totalFuncionarios,
+    cargosAtivos,
+    departamentosAtivos,
+    cargosInteresseComVagas
+  ] = await Promise.all([
     Vaga.count({ where: { situacao: true } }),
     Candidaturas.count({ where: { id_usuario: userId } }),
-    Funcionarios.count()
+    Funcionarios.count(),
+    Cargos.count({ where: { status: 'Ativo' } }),
+    Departamentos.count({ where: { status: 'Ativo' } }),
+    cargosInteressePromise
   ]);
 
   return {
     vagasDisponiveis,
     vagasCandidatadas,
-    totalFuncionarios
+    totalFuncionarios,
+    cargosAtivos,
+    departamentosAtivos,
+    cargosInteresseComVagas
   };
 }
 

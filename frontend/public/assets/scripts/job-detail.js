@@ -1247,7 +1247,7 @@ tabButtons.forEach((button) => {
     });
     const showApplications = tab === 'applications';
     if (jobSummarySection) jobSummarySection.classList.toggle('is-hidden', showApplications);
-    if (jobContainer) jobContainer.classList.toggle('single-column', showApplications);
+    if (jobContainer) jobContainer.classList.toggle('applications-view', showApplications);
     if (showApplications) {
       await carregarMinhasCandidaturas({ silent: true });
     }

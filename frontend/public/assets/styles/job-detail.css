@@ -74,6 +74,7 @@ body::after {
   display: grid;
   grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
   grid-template-areas:
+    "hero hero"
     "tabs tabs"
     "summary apply";
   column-gap: 32px;
@@ -81,21 +82,76 @@ body::after {
   align-items: stretch;
 }
 
+.job-container.applications-view .job-summary {
+  display: none;
+}
+
+.job-container.applications-view .job-apply {
+  grid-column: 1 / -1;
+  max-width: none;
+  justify-self: stretch;
+  position: static;
+  min-height: auto;
+}
+
+.job-hero {
+  grid-area: hero;
+  grid-column: 1 / -1;
+  background: var(--job-surface-strong);
+  border: 1px solid var(--job-border);
+  border-radius: var(--job-radius);
+  padding: 32px 36px;
+  box-shadow: var(--job-shadow-md);
+  justify-self: stretch;
+  width: 100%;
+  text-align: left;
+  margin: 0;
+}
+
+.job-hero-eyebrow {
+  margin: 0 0 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.9rem;
+  color: var(--job-muted);
+}
+
+.job-hero h1 {
+  margin: 0 0 8px;
+  font-size: 2rem;
+  color: var(--job-text);
+}
+
+.job-hero p {
+  margin: 0;
+  color: var(--job-muted);
+  max-width: 720px;
+  line-height: 1.5;
+}
+
 .tab-switcher {
   grid-area: tabs;
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px 14px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.78);
   border: 1px solid var(--job-border);
   box-shadow: var(--job-shadow-sm);
   backdrop-filter: blur(var(--job-blur));
+  width: calc(100% + 32px);
+  margin-left: 0;
+  margin-right: -32px;
+  align-self: stretch;
+  justify-self: stretch;
 }
 
 .tab-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
   border: none;
   background: transparent;
   padding: 10px 22px;
@@ -105,6 +161,9 @@ body::after {
   color: var(--job-muted);
   cursor: pointer;
   transition: color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  text-align: center;
+  min-width: 0;
+  width: 100%;
 }
 
 .tab-button:is(:hover, :focus-visible) {
@@ -155,6 +214,10 @@ body::after {
   top: 120px;
   align-self: start;
   overflow-y: auto;
+  border-top-right-radius: var(--job-radius-lg);
+  border-bottom-right-radius: var(--job-radius-lg);
+  border-top-left-radius: var(--job-radius);
+  border-bottom-left-radius: var(--job-radius);
 }
 
 .job-list-container {
@@ -745,6 +808,7 @@ body::after {
 .job-container.single-column {
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
+    "hero"
     "tabs"
     "apply"
     "summary";
@@ -753,14 +817,16 @@ body::after {
 
 .job-container.single-column .tab-switcher {
   justify-content: center;
-  width: min(640px, 100%);
-  margin: 0 auto 18px;
+  width: 100%;
+  margin: 0 0 18px;
+  align-self: stretch;
 }
 
 .job-container.single-column .job-apply {
   max-width: none;
   position: static;
   justify-self: stretch;
+  border-radius: var(--job-radius-lg);
 }
 
 .job-modal[hidden] {
@@ -1059,6 +1125,7 @@ body::after {
   .job-container {
     grid-template-columns: 1fr;
     grid-template-areas:
+      "hero"
       "tabs"
       "apply"
       "summary";
@@ -1094,8 +1161,9 @@ body::after {
   }
 
   .tab-switcher {
-    justify-content: flex-start;
-    width: 100%;
+    width: calc(100% + 24px);
+    margin-left: 0;
+    margin-right: -24px;
   }
 }
 
@@ -1106,7 +1174,10 @@ body::after {
   }
 
   .tab-switcher {
-    flex-wrap: wrap;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    width: calc(100% + 18px);
+    margin-left: 0;
+    margin-right: -18px;
     gap: 8px;
     padding: 8px;
   }
@@ -1121,9 +1192,10 @@ body::after {
 }
 
 @media (max-width: 480px) {
-  .tab-button {
-    flex: 1 1 100%;
-    text-align: center;
+  .tab-switcher {
+    grid-template-columns: 1fr;
+    width: 100%;
+    margin-right: 0;
   }
 
   .job-summary,

@@ -4,14 +4,14 @@ import { voltarLogin, handleAuthError } from './padrao.js';
 const NAV_LINKS = {
   common: [{ href: './homepage.html', label: 'Inicio' }],
   R: [
-    { href: './departamentos.html', label: 'Departamentos' },
-    { href: './cargos.html', label: 'Cargos' },
+    { href: './departments.html', label: 'Departamentos' },
+    { href: './roles.html', label: 'Cargos' },
     { href: './skills.html', label: 'Skills' },
-    { href: './funcionarios.html', label: 'Cadastro de funcionarios' }
+    { href: './employees.html', label: 'Cadastro de funcionarios' }
   ],
   C: [
     { href: './profile.html', label: 'Perfil e meus documentos' },
-    { href: './mapa-carreiras.html', label: 'Mapa de carreiras' }
+    { href: './career-map.html', label: 'Mapa de carreiras' }
   ]
 };
 

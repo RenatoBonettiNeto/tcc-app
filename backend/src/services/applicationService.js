@@ -10,7 +10,7 @@ const {
   CandidaturaArquivos,
   db
 } = require('../config/database');
-const { DOCUMENT_TYPE_CONFIG, DOCUMENT_STATUS } = require('../constants/documentos');
+const { DOCUMENT_TYPE_CONFIG, DOCUMENT_STATUS } = require('../constants/documents');
 
 const STATUS_FLUXO = ['recebido', 'em_triagem', 'entrevista', 'aprovado', 'nao_selecionado'];
 

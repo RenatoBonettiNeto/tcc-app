@@ -1,79 +1,79 @@
 const express = require('express');
 const router = express.Router();
-const validaFields = require('../middleware/validaFields');
+const validateFields = require('../middleware/validateFields');
 const authMiddleware = require('../middleware/authMiddleware');
 const requireRecruiter = require('../middleware/requireRecruiter');
-const vagaController = require('../controllers/vagaController');
-const candidaturaController = require('../controllers/candidaturaController');
+const vacancyController = require('../controllers/vacancyController');
+const applicationController = require('../controllers/applicationController');
 
 router.post(
   '/register',
   authMiddleware,
-  validaFields(['titulo', 'descricao', 'departamento_id', 'setor_id']),
-  vagaController.register
+  validateFields(['titulo', 'descricao', 'departamento_id', 'setor_id']),
+  vacancyController.register
 );
 
 router.get(
   '/',
    authMiddleware, 
-   vagaController.list
+   vacancyController.list
 );
 
 router.get(
   '/:id',
   authMiddleware, 
-  vagaController.show);
+  vacancyController.show);
 
 router.put(
   '/:id', 
   authMiddleware, 
-  vagaController.update);
+  vacancyController.update);
 
 router.delete(
   '/:id', 
   authMiddleware, 
-  vagaController.remove);
+  vacancyController.remove);
 
 router.post(
   '/:id/reabrir',
   authMiddleware,
   requireRecruiter,
-  vagaController.reopen
+  vacancyController.reopen
 );
 
 router.get(
   '/:id/candidaturas',
   authMiddleware,
   requireRecruiter,
-  candidaturaController.listarPorVaga
+  applicationController.listarPorVaga
 );
 
 router.patch(
   '/:id/candidaturas/:candidaturaId',
   authMiddleware,
   requireRecruiter,
-  candidaturaController.atualizarCandidatura
+  applicationController.atualizarCandidatura
 );
 
 router.post(
   '/:id/candidaturas/:candidaturaId/desconsiderar',
   authMiddleware,
   requireRecruiter,
-  candidaturaController.desconsiderar
+  applicationController.desconsiderar
 );
 
 router.post(
   '/:id/candidaturas/:candidaturaId/aceitar',
   authMiddleware,
   requireRecruiter,
-  candidaturaController.aceitar
+  applicationController.aceitar
 );
 
 router.get(
   '/:id/candidaturas/:candidaturaId/documentos/:arquivoId/download',
   authMiddleware,
   requireRecruiter,
-  candidaturaController.downloadDocumento
+  applicationController.downloadDocumento
 );
 
 module.exports = router;

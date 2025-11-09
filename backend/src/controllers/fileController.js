@@ -1,9 +1,9 @@
 ﻿const fs = require('fs/promises');
-const arquivoService = require('../services/arquivoService');
+const fileService = require('../services/fileService');
 const {
   MAX_FILES_PER_USER,
   sanitizeTipo
-} = require('../constants/documentos');
+} = require('../constants/documents');
 const { sanitizeSkillsCollection } = require('../utils/validators');
 
 async function safeRemoveUploadedFile(file) {
@@ -34,13 +34,13 @@ module.exports = {
         return res.status(400).json({ error: 'Nome de arquivo muito longo.' });
       }
 
-      const total = await arquivoService.countByUser(userId);
+      const total = await fileService.countByUser(userId);
       if (total >= MAX_FILES_PER_USER) {
         await safeRemoveUploadedFile(req.file);
         return res.status(400).json({ error: 'Limite de arquivos atingido (20).' });
       }
 
-      const duplicado = await arquivoService.findByName({
+      const duplicado = await fileService.findByName({
         userId,
         nome_original: originalName,
         tipo
@@ -50,7 +50,7 @@ module.exports = {
         return res.status(409).json({ error: 'Arquivo com mesmo nome ja enviado para este tipo.' });
       }
 
-      const registro = await arquivoService.upload({
+      const registro = await fileService.upload({
         userId,
         file: req.file,
         tipo,
@@ -89,10 +89,10 @@ module.exports = {
   async listMine(req, res) {
     try {
       const userId = req.user.id;
-      const itens = await arquivoService.listByUser(userId);
+      const itens = await fileService.listByUser(userId);
       const payload = itens.map((arquivo) => {
         const plain = arquivo.get({ plain: true });
-        const vinculos = arquivoService.buildVinculosFromPlain(plain);
+        const vinculos = fileService.buildVinculosFromPlain(plain);
         return {
           id: plain.id_arquivo,
           nome_original: plain.nome_original,
@@ -123,7 +123,7 @@ module.exports = {
       const userId = req.user.id;
       const id = Number(req.params.id);
       const { descricao = null, skills = [] } = req.body || {};
-      const atualizado = await arquivoService.updateMetadata({
+      const atualizado = await fileService.updateMetadata({
         id_arquivo: id,
         userId,
         descricao,
@@ -157,7 +157,7 @@ module.exports = {
     try {
       const userId = req.user.id;
       const id = Number(req.params.id);
-      const item = await arquivoService.getByIdOwned(id, userId);
+      const item = await fileService.getByIdOwned(id, userId);
       if (!item) return res.status(404).json({ error: 'Arquivo nao encontrado.' });
       return res.download(item.caminho, item.nome_original);
     } catch (err) {
@@ -170,7 +170,7 @@ module.exports = {
     try {
       const userId = req.user.id;
       const id = Number(req.params.id);
-      const atualizado = await arquivoService.setPrincipal({ id_arquivo: id, userId });
+      const atualizado = await fileService.setPrincipal({ id_arquivo: id, userId });
       if (!atualizado) {
         return res.status(404).json({ error: 'Arquivo nao encontrado.' });
       }
@@ -201,12 +201,12 @@ module.exports = {
         return res.status(400).json({ error: 'Nome muito longo. Limite de 255 caracteres.' });
       }
 
-      const arquivoAtual = await arquivoService.getByIdOwned(id, userId);
+      const arquivoAtual = await fileService.getByIdOwned(id, userId);
       if (!arquivoAtual) {
         return res.status(404).json({ error: 'Arquivo nao encontrado.' });
       }
 
-      const duplicado = await arquivoService.findByName({
+      const duplicado = await fileService.findByName({
         userId,
         nome_original: nome,
         tipo: arquivoAtual.tipo
@@ -215,7 +215,7 @@ module.exports = {
         return res.status(409).json({ error: 'Ja existe arquivo com este nome para o mesmo tipo.' });
       }
 
-      const atualizado = await arquivoService.rename({ id_arquivo: id, userId, novoNome: nome });
+      const atualizado = await fileService.rename({ id_arquivo: id, userId, novoNome: nome });
       return res.json({
         mensagem: 'Arquivo renomeado com sucesso.',
         arquivo: {
@@ -233,7 +233,7 @@ module.exports = {
     try {
       const userId = req.user.id;
       const id = Number(req.params.id);
-      const removido = await arquivoService.remove({ id_arquivo: id, userId });
+      const removido = await fileService.remove({ id_arquivo: id, userId });
       if (!removido) {
         return res.status(404).json({ error: 'Arquivo nao encontrado.' });
       }

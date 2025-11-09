@@ -1,6 +1,6 @@
-const funcionarioService = require('../services/funcionarioService');
-const arquivoService = require('../services/arquivoService');
-const { DOCUMENT_STATUS } = require('../constants/documentos');
+const employeeService = require('../services/employeeService');
+const fileService = require('../services/fileService');
+const { DOCUMENT_STATUS } = require('../constants/documents');
 const { sendProblem } = require('../utils/problemDetails');
 const { sanitizeSkillsCollection } = require('../utils/validators');
 
@@ -18,7 +18,7 @@ function handleError(res, error, defaultDetail) {
 module.exports = {
   async create(req, res) {
     try {
-      const funcionario = await funcionarioService.criarFuncionario(req.body, req.user);
+      const funcionario = await employeeService.criarFuncionario(req.body, req.user);
       res.status(201).json({ data: funcionario });
     } catch (error) {
       handleError(res, error, 'Falha ao cadastrar funcionário.');
@@ -27,7 +27,7 @@ module.exports = {
 
   async list(req, res) {
     try {
-      const resultado = await funcionarioService.listarFuncionarios({
+      const resultado = await employeeService.listarFuncionarios({
         page: req.query.page,
         perPage: req.query.per_page,
         q: req.query.q,
@@ -44,7 +44,7 @@ module.exports = {
 
   async show(req, res) {
     try {
-      const funcionario = await funcionarioService.getFuncionarioById(req.params.id);
+      const funcionario = await employeeService.getFuncionarioById(req.params.id);
       if (!funcionario) {
         return sendProblem(res, {
           status: 404,
@@ -60,7 +60,7 @@ module.exports = {
 
   async update(req, res) {
     try {
-      const funcionario = await funcionarioService.atualizarFuncionario(req.params.id, req.body);
+      const funcionario = await employeeService.atualizarFuncionario(req.params.id, req.body);
       res.json({ data: funcionario });
     } catch (error) {
       handleError(res, error, 'Falha ao atualizar funcionário.');
@@ -69,7 +69,7 @@ module.exports = {
 
   async remove(req, res) {
     try {
-      const resultado = await funcionarioService.removerFuncionario(req.params.id);
+      const resultado = await employeeService.removerFuncionario(req.params.id);
       res.json(resultado);
     } catch (error) {
       handleError(res, error, 'Falha ao excluir funcionário.');
@@ -78,7 +78,7 @@ module.exports = {
 
   async restore(req, res) {
     try {
-      const funcionario = await funcionarioService.restaurarFuncionario(req.params.id);
+      const funcionario = await employeeService.restaurarFuncionario(req.params.id);
       res.json({ data: funcionario });
     } catch (error) {
       handleError(res, error, 'Falha ao restaurar funcionário.');
@@ -88,7 +88,7 @@ module.exports = {
 
   async listAvailableUsers(req, res) {
     try {
-      const resultado = await funcionarioService.listarUsuariosColaboradoresDisponiveis({
+      const resultado = await employeeService.listarUsuariosColaboradoresDisponiveis({
         page: req.query.page,
         perPage: req.query.per_page,
         q: req.query.q,
@@ -102,7 +102,7 @@ module.exports = {
 
   async listLinkedUsers(req, res) {
     try {
-      const resultado = await funcionarioService.listarUsuariosColaboradoresVinculados({
+      const resultado = await employeeService.listarUsuariosColaboradoresVinculados({
         page: req.query.page,
         perPage: req.query.per_page,
         q: req.query.q,
@@ -117,11 +117,11 @@ module.exports = {
   async listDocuments(req, res) {
     try {
       const funcionarioId = Number(req.params.id);
-      const { funcionario, documentos } = await arquivoService.listByFuncionario(funcionarioId);
+      const { funcionario, documentos } = await fileService.listByFuncionario(funcionarioId);
       const baseDownloadUrl = `${req.protocol}://${req.get('host')}/api/funcionarios/${funcionarioId}/documentos`;
       const payload = documentos.map((documento) => {
         const plain = documento.get({ plain: true });
-        const vinculos = arquivoService.buildVinculosFromPlain(plain);
+        const vinculos = fileService.buildVinculosFromPlain(plain);
         return {
           id: plain.id_arquivo,
           nome_original: plain.nome_original,
@@ -158,7 +158,7 @@ module.exports = {
     try {
       const funcionarioId = Number(req.params.id);
       const documentoId = Number(req.params.documentoId);
-      const { documentos } = await arquivoService.listByFuncionario(funcionarioId);
+      const { documentos } = await fileService.listByFuncionario(funcionarioId);
       const documento = documentos.find((doc) => Number(doc.id_arquivo) === Number(documentoId));
       if (!documento) {
         return sendProblem(res, {
@@ -200,7 +200,7 @@ module.exports = {
     const { descricao = null, skills = [] } = req.body || {};
 
     try {
-      const atualizado = await arquivoService.updateForFuncionario({
+      const atualizado = await fileService.updateForFuncionario({
         funcionarioId,
         arquivoId: documentoId,
         descricao,
@@ -263,7 +263,7 @@ module.exports = {
     const observacaoFormatada = observacaoTexto.slice(0, 2000);
 
     try {
-      const resultado = await arquivoService.reviewDocument({
+      const resultado = await fileService.reviewDocument({
         arquivoId: documentoId,
         funcionarioId,
         status: normalizedStatus,
@@ -288,11 +288,10 @@ module.exports = {
 
   async options(req, res) {
     try {
-      const opcoes = await funcionarioService.listarOpcoes();
+      const opcoes = await employeeService.listarOpcoes();
       res.json(opcoes);
     } catch (error) {
       handleError(res, error, 'Falha ao carregar opções.');
     }
   }
 };
-

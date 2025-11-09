@@ -1,4 +1,4 @@
-﻿const candidaturaService = require('../services/candidaturaService');
+﻿const applicationService = require('../services/applicationService');
 
 module.exports = {
   async aplicar(req, res) {
@@ -22,7 +22,7 @@ module.exports = {
         return res.status(400).json({ error: 'Preencha nome, e-mail e telefone.' });
       }
 
-      const candidatura = await candidaturaService.aplicar({
+      const candidatura = await applicationService.aplicar({
         idUsuario,
         idVaga: vagaId,
         idArquivoCurriculo: curriculoId,
@@ -51,7 +51,7 @@ module.exports = {
   async listarMinhas(req, res) {
     try {
       const idUsuario = req.user.id;
-      const candidaturas = await candidaturaService.listarPorUsuario(idUsuario);
+      const candidaturas = await applicationService.listarPorUsuario(idUsuario);
       const resposta = candidaturas.map((c) => ({
         id: c.id_candidatura,
         vagaId: c.id_vaga,
@@ -75,7 +75,7 @@ module.exports = {
     try {
       const idUsuario = req.user.id;
       const { id } = req.params;
-      await candidaturaService.cancelar({ idUsuario, idCandidatura: id });
+      await applicationService.cancelar({ idUsuario, idCandidatura: id });
       res.status(204).send();
     } catch (err) {
       console.error('Erro ao cancelar candidatura:', err);
@@ -86,7 +86,7 @@ module.exports = {
   async listarPorVaga(req, res) {
     try {
       const { id } = req.params;
-      const resultado = await candidaturaService.listarPorVaga(id);
+      const resultado = await applicationService.listarPorVaga(id);
       res.json(resultado);
     } catch (err) {
       console.error('Erro ao listar candidatos da vaga:', err);
@@ -98,7 +98,7 @@ module.exports = {
     try {
       const { id, candidaturaId } = req.params;
       const { observacao, aceite_proposta } = req.body || {};
-      const candidatura = await candidaturaService.atualizarCandidatura({
+      const candidatura = await applicationService.atualizarCandidatura({
         vagaId: id,
         candidaturaId,
         observacao,
@@ -114,7 +114,7 @@ module.exports = {
   async desconsiderar(req, res) {
     try {
       const { id, candidaturaId } = req.params;
-      const candidatura = await candidaturaService.desconsiderarCandidato({ vagaId: id, candidaturaId });
+      const candidatura = await applicationService.desconsiderarCandidato({ vagaId: id, candidaturaId });
       res.json({ mensagem: 'Candidato desconsiderado.', candidatura });
     } catch (err) {
       console.error('Erro ao desconsiderar candidato:', err);
@@ -125,7 +125,7 @@ module.exports = {
   async aceitar(req, res) {
     try {
       const { id, candidaturaId } = req.params;
-      const candidatura = await candidaturaService.aceitarCandidato({ vagaId: id, candidaturaId });
+      const candidatura = await applicationService.aceitarCandidato({ vagaId: id, candidaturaId });
       res.json({ mensagem: 'Funcionário vinculado à vaga.', candidatura });
     } catch (err) {
       console.error('Erro ao aceitar candidato:', err);
@@ -136,7 +136,7 @@ module.exports = {
   async downloadDocumento(req, res) {
     try {
       const { id, candidaturaId, arquivoId } = req.params;
-      const arquivo = await candidaturaService.downloadDocumento({
+      const arquivo = await applicationService.downloadDocumento({
         vagaId: id,
         candidaturaId,
         arquivoId

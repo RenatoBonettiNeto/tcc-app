@@ -1,11 +1,11 @@
 ﻿const { syncDatabase } = require('./src/config/database');
-const usuarioRoutes = require('./src/routes/usuarioRoute');
-const arquivoRoutes = require('./src/routes/arquivoRoute');
-const vagaRoutes = require('./src/routes/vagaRoute');
-const candidaturaRoutes = require('./src/routes/candidaturaRoute');
-const funcionarioRoutes = require('./src/routes/funcionarioRoute');
-const departamentoRoutes = require('./src/routes/departamentoRoute');
-const cargoRoutes = require('./src/routes/cargoRoute');
+const userRoutes = require('./src/routes/userRoute');
+const fileRoutes = require('./src/routes/fileRoute');
+const vacancyRoutes = require('./src/routes/vacancyRoute');
+const applicationRoutes = require('./src/routes/applicationRoute');
+const employeeRoutes = require('./src/routes/employeeRoute');
+const departmentRoutes = require('./src/routes/departmentRoute');
+const roleRoutes = require('./src/routes/roleRoute');
 const dashboardRoutes = require('./src/routes/dashboardRoute');
 const skillRoutes = require('./src/routes/skillRoute');
 const express = require('express');
@@ -25,13 +25,13 @@ app.use(cors({
   credentials: true
 }));
 
-app.use('/api/usuarios', usuarioRoutes);
-app.use('/api/arquivos', arquivoRoutes);
-app.use('/api/vagas', vagaRoutes);
-app.use('/api/candidaturas', candidaturaRoutes);
-app.use('/api/funcionarios', funcionarioRoutes);
-app.use('/api/departamentos', departamentoRoutes);
-app.use('/api/cargos', cargoRoutes);
+app.use('/api/usuarios', userRoutes);
+app.use('/api/arquivos', fileRoutes);
+app.use('/api/vagas', vacancyRoutes);
+app.use('/api/candidaturas', applicationRoutes);
+app.use('/api/funcionarios', employeeRoutes);
+app.use('/api/departamentos', departmentRoutes);
+app.use('/api/cargos', roleRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/skills', skillRoutes);
 

@@ -1,4 +1,4 @@
-const cargoService = require('../services/cargoService');
+const roleService = require('../services/roleService');
 const { sendProblem } = require('../utils/problemDetails');
 
 function handleError(res, error, defaultDetail) {
@@ -15,7 +15,7 @@ function handleError(res, error, defaultDetail) {
 module.exports = {
   async create(req, res) {
     try {
-      const cargo = await cargoService.criarCargo(req.body, req.user);
+      const cargo = await roleService.criarCargo(req.body, req.user);
       res.status(201).json({ data: cargo });
     } catch (error) {
       handleError(res, error, 'Falha ao criar cargo.');
@@ -25,7 +25,7 @@ module.exports = {
   async list(req, res) {
     try {
       const includeDeleted = req.user?.tipo === 'R' ? req.query.includeDeleted : false;
-      const resultado = await cargoService.listarCargos({
+      const resultado = await roleService.listarCargos({
         page: req.query.page,
         perPage: req.query.per_page || req.query.pageSize,
         q: req.query.q,
@@ -44,7 +44,7 @@ module.exports = {
   async show(req, res) {
     try {
       const includeDeleted = req.user?.tipo === 'R' ? req.query.includeDeleted : false;
-      const cargo = await cargoService.getCargoById(req.params.id, null, {
+      const cargo = await roleService.getCargoById(req.params.id, null, {
         includeDeleted
       });
       if (!cargo) {
@@ -62,7 +62,7 @@ module.exports = {
 
   async update(req, res) {
     try {
-      const cargo = await cargoService.atualizarCargo(req.params.id, req.body);
+      const cargo = await roleService.atualizarCargo(req.params.id, req.body);
       res.json({ data: cargo });
     } catch (error) {
       handleError(res, error, 'Falha ao atualizar cargo.');
@@ -71,7 +71,7 @@ module.exports = {
 
   async remove(req, res) {
     try {
-      const resultado = await cargoService.removerCargo(req.params.id);
+      const resultado = await roleService.removerCargo(req.params.id);
       res.json(resultado);
     } catch (error) {
       handleError(res, error, 'Falha ao excluir cargo.');
@@ -80,7 +80,7 @@ module.exports = {
 
   async destroy(req, res) {
     try {
-      const resultado = await cargoService.excluirCargo(req.params.id);
+      const resultado = await roleService.excluirCargo(req.params.id);
       res.json(resultado);
     } catch (error) {
       handleError(res, error, 'Falha ao excluir cargo.');
@@ -89,7 +89,7 @@ module.exports = {
 
   async restore(req, res) {
     try {
-      const cargo = await cargoService.restaurarCargo(req.params.id);
+      const cargo = await roleService.restaurarCargo(req.params.id);
       res.json({ data: cargo });
     } catch (error) {
       handleError(res, error, 'Falha ao restaurar cargo.');

@@ -7,7 +7,7 @@ const {
   isMimeTypeAllowed,
   MAX_FILE_SIZE_BYTES,
   formatFileName
-} = require('../constants/documentos');
+} = require('../constants/documents');
 
 const baseDir = process.env.UPLOADS_DIR || path.resolve(__dirname, '../../../uploads');
 

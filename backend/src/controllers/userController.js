@@ -1,10 +1,10 @@
-﻿const usuarioService = require('../services/usuarioService');
-const funcionarioService = require('../services/funcionarioService');
+﻿const userService = require('../services/userService');
+const employeeService = require('../services/employeeService');
 
 module.exports = {
   async register(req, res) {
     try {
-      const usuario = await usuarioService.register(req.body);
+      const usuario = await userService.register(req.body);
       const mensagemSucesso = usuario?.tipo === 'C'
         ? 'Usuario cadastrado, aguarde liberacao do recrutador.'
         : 'Usuario cadastrado com sucesso.';
@@ -30,7 +30,7 @@ module.exports = {
         return res.status(400).json({ error: 'Tipo de usuario invalido.' });
       }
 
-      const { usuario, token } = await usuarioService.login({ login, senha, tipo: tipoNormalizado });
+      const { usuario, token } = await userService.login({ login, senha, tipo: tipoNormalizado });
       res.cookie('token', token, { httpOnly: true, secure: false });
       res.json({ usuario });
     } catch (error) {
@@ -44,7 +44,7 @@ module.exports = {
       const { nome, nomeCompleto, email, senha, telefone } = req.body;
       const id_usuario = req.user.id;
 
-      const usuarioAtualizado = await usuarioService.alterUser({
+      const usuarioAtualizado = await userService.alterUser({
         id_usuario,
         nome,
         nomeCompleto,
@@ -71,7 +71,7 @@ module.exports = {
         return res.status(400).json({ error: 'Informe senha atual e nova senha.' });
       }
 
-      const resultado = await usuarioService.changePassword({ id_usuario, senhaAtual, novaSenha });
+      const resultado = await userService.changePassword({ id_usuario, senhaAtual, novaSenha });
       res.status(200).json(resultado);
     } catch (error) {
       console.error('Erro ao alterar senha:', error);
@@ -87,7 +87,7 @@ module.exports = {
       if (!id) {
         return res.status(401).json({ message: 'Nao autenticado.' });
       }
-      const usuario = await usuarioService.getById(id);
+      const usuario = await userService.getById(id);
       if (!usuario) {
         return res.status(404).json({ message: 'Usuario nao encontrado.' });
       }
@@ -106,7 +106,7 @@ module.exports = {
   async updateSituacao(req, res) {
     try {
       const { situacao } = req.body;
-      const usuario = await usuarioService.updateSituacao(req.params.id, situacao);
+      const usuario = await userService.updateSituacao(req.params.id, situacao);
       res.json({ usuario });
     } catch (error) {
       console.error('Erro ao atualizar situacao do usuario:', error);
@@ -142,8 +142,8 @@ module.exports = {
       mapField('sugestaoProjeto', 'sugestao_projeto');
       mapField('formularioEngajamentoPreenchido', 'formulario_engajamento_preenchido');
 
-      const funcionario = await funcionarioService.atualizarFormularioEngajamentoPorUsuario(userId, payload);
-      const usuario = await usuarioService.getById(userId);
+      const funcionario = await employeeService.atualizarFormularioEngajamentoPorUsuario(userId, payload);
+      const usuario = await userService.getById(userId);
 
       res.json({
         mensagem: 'Preferencias atualizadas com sucesso.',

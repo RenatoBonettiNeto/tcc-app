@@ -7,7 +7,7 @@ const {
   sanitizeTipo,
   DEFAULT_STATUS,
   DOCUMENT_STATUS
-} = require('../constants/documentos');
+} = require('../constants/documents');
 const { sanitizeSkillsCollection } = require('../utils/validators');
 
 const MAX_SKILLS_PER_DOCUMENT = 20;

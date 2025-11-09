@@ -1,10 +1,10 @@
-const vagaService = require('../services/vagaService');
+const vacancyService = require('../services/vacancyService');
 
 module.exports = {
   async list(req, res) {
     try {
       const includeClosed = req.user?.tipo === 'R';
-      const vagas = await vagaService.list({ includeClosed });
+      const vagas = await vacancyService.list({ includeClosed });
       return res.status(200).json({ vagas });
     } catch (err) {
       console.error('Erro ao listar vagas:', err);
@@ -14,7 +14,7 @@ module.exports = {
   async show(req, res) {
     try {
       const { id } = req.params;
-      const vaga = await vagaService.getById(id);
+      const vaga = await vacancyService.getById(id);
       if (!vaga) return res.status(404).json({ message: 'Vaga não encontrada.' });
       return res.status(200).json({ vaga });
     } catch (err) {
@@ -24,7 +24,7 @@ module.exports = {
   },
   async register(req, res) {
     try {
-      const created = await vagaService.register(req.body);
+      const created = await vacancyService.register(req.body);
       return res.status(201).json({
         mensagem: 'Vaga criada com sucesso.',
         vaga: created,
@@ -40,7 +40,7 @@ module.exports = {
   async update(req, res) {
     try {
       const { id } = req.params;
-      const updated = await vagaService.update(id, req.body);
+      const updated = await vacancyService.update(id, req.body);
       return res.status(200).json({ mensagem: 'Vaga atualizada com sucesso.', vaga: updated });
     } catch (err) {
       console.error('Erro ao atualizar vaga:', err);
@@ -51,7 +51,7 @@ module.exports = {
   async remove(req, res) {
     try {
       const { id } = req.params;
-      await vagaService.remove(id);
+      await vacancyService.remove(id);
       return res.status(204).send();
     } catch (err) {
       console.error('Erro ao remover vaga:', err);
@@ -63,7 +63,7 @@ module.exports = {
   async reopen(req, res) {
     try {
       const { id } = req.params;
-      const vaga = await vagaService.reopen(id);
+      const vaga = await vacancyService.reopen(id);
       return res.status(200).json({ mensagem: 'Vaga reaberta com sucesso.', vaga });
     } catch (err) {
       console.error('Erro ao reabrir vaga:', err);

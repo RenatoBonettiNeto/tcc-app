@@ -1,4 +1,4 @@
-const departamentoService = require('../services/departamentoService');
+const departmentService = require('../services/departmentService');
 const { sendProblem } = require('../utils/problemDetails');
 
 function handleError(res, error, defaultDetail) {
@@ -15,7 +15,7 @@ function handleError(res, error, defaultDetail) {
 module.exports = {
   async create(req, res) {
     try {
-      const departamento = await departamentoService.criarDepartamento(req.body, req.user);
+      const departamento = await departmentService.criarDepartamento(req.body, req.user);
       res.status(201).json({ data: departamento });
     } catch (error) {
       handleError(res, error, 'Falha ao criar departamento.');
@@ -25,7 +25,7 @@ module.exports = {
   async list(req, res) {
     try {
       const includeDeleted = req.user?.tipo === 'R' ? req.query.includeDeleted : false;
-      const resultado = await departamentoService.listarDepartamentos({
+      const resultado = await departmentService.listarDepartamentos({
         page: req.query.page,
         perPage: req.query.per_page || req.query.pageSize,
         q: req.query.q,
@@ -42,7 +42,7 @@ module.exports = {
   async show(req, res) {
     try {
       const includeDeleted = req.user?.tipo === 'R' ? req.query.includeDeleted : false;
-      const departamento = await departamentoService.getDepartamentoDetalhado(req.params.id, null, {
+      const departamento = await departmentService.getDepartamentoDetalhado(req.params.id, null, {
         includeDeleted
       });
       if (!departamento) {
@@ -60,7 +60,7 @@ module.exports = {
 
   async update(req, res) {
     try {
-      const departamento = await departamentoService.atualizarDepartamento(req.params.id, req.body);
+      const departamento = await departmentService.atualizarDepartamento(req.params.id, req.body);
       res.json({ data: departamento });
     } catch (error) {
       handleError(res, error, 'Falha ao atualizar departamento.');
@@ -69,7 +69,7 @@ module.exports = {
 
   async remove(req, res) {
     try {
-      const resultado = await departamentoService.removerDepartamento(req.params.id);
+      const resultado = await departmentService.removerDepartamento(req.params.id);
       res.json(resultado);
     } catch (error) {
       handleError(res, error, 'Falha ao excluir departamento.');
@@ -78,7 +78,7 @@ module.exports = {
 
   async destroy(req, res) {
     try {
-      const resultado = await departamentoService.excluirDepartamento(req.params.id);
+      const resultado = await departmentService.excluirDepartamento(req.params.id);
       res.json(resultado);
     } catch (error) {
       handleError(res, error, 'Falha ao excluir departamento.');
@@ -87,7 +87,7 @@ module.exports = {
 
   async restore(req, res) {
     try {
-      const departamento = await departamentoService.restaurarDepartamento(req.params.id);
+      const departamento = await departmentService.restaurarDepartamento(req.params.id);
       res.json({ data: departamento });
     } catch (error) {
       handleError(res, error, 'Falha ao restaurar departamento.');

@@ -2,16 +2,16 @@
 require('dotenv').config({ path: path.resolve(__dirname, '../../../.env') });
 
 const { Sequelize } = require('sequelize');
-const UsuarioModel = require('../models/usuario');
-const ArquivoModel = require('../models/arquivo');
-const VagaModel = require('../models/vaga');
-const CandidaturaModel = require('../models/candidatura');
-const DepartamentoModel = require('../models/departamento');
-const CargoModel = require('../models/cargo');
+const UsuarioModel = require('../models/user');
+const ArquivoModel = require('../models/file');
+const VagaModel = require('../models/vacancy');
+const CandidaturaModel = require('../models/application');
+const DepartamentoModel = require('../models/department');
+const CargoModel = require('../models/role');
 const SkillModel = require('../models/skill');
-const CargoSkillModel = require('../models/cargoSkill');
-const FuncionarioModel = require('../models/funcionario');
-const CandidaturaArquivoModel = require('../models/candidaturaArquivo');
+const CargoSkillModel = require('../models/roleSkill');
+const FuncionarioModel = require('../models/employee');
+const CandidaturaArquivoModel = require('../models/applicationFile');
 
 const db = new Sequelize(
   process.env.DB_NAME,

@@ -71,4 +71,17 @@ module.exports = {
       return res.status(500).json({ message: 'Erro interno ao reabrir vaga.' });
     }
   },
+
+  async conclude(req, res) {
+    try {
+      const { id } = req.params;
+      const { atualizar_funcionario } = req.body || {};
+      const vaga = await vacancyService.conclude(id, { atualizarFuncionario: Boolean(atualizar_funcionario) });
+      return res.status(200).json({ mensagem: 'Vaga concluída.', vaga });
+    } catch (err) {
+      console.error('Erro ao concluir vaga:', err);
+      if (err.status) return res.status(err.status).json({ message: err.message });
+      return res.status(500).json({ message: 'Erro interno ao concluir vaga.' });
+    }
+  },
 };

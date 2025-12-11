@@ -1065,6 +1065,35 @@ tbody tr:hover {
   margin-bottom: 12px;
 }
 
+.mobility-history {
+  background: #f8fafc;
+  border: 1px solid var(--emp-border);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mobility-history-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+.mobility-history-item strong {
+  color: var(--emp-text);
+}
+
+.mobility-history-date {
+  color: var(--emp-muted);
+  font-size: 0.9rem;
+}
+
 .pending-row {
   background: #fff7ed;
 }

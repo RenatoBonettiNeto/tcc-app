@@ -290,6 +290,13 @@ async function criarFuncionario(payload, userContext) {
     );
     const formularioCampos = extractFormularioCampos(payload, { includeDefaults: true });
 
+    const historico_mobilidade = [{
+      departamento_id: payload.departamento_id,
+      cargo_id: payload.cargo_id,
+      data_inicio: payload.data_admissao,
+      origem: 'admissao'
+    }];
+
     const novoFuncionario = await Funcionarios.create({
       matricula,
       nome_completo: payload.nome_completo.trim(),
@@ -315,6 +322,7 @@ async function criarFuncionario(payload, userContext) {
       uf: payload.uf || null,
       pais: payload.pais || null,
       observacoes: payload.observacoes || null,
+      historico_mobilidade,
       user_id: payload.user_id || null
     }, { transaction });
 
@@ -539,6 +547,28 @@ async function atualizarFuncionario(id, payload) {
           status: skill.status || 'aprovada'
         }))
       );
+    }
+
+    const historicoAtual = Array.isArray(funcionario.historico_mobilidade) ? [...funcionario.historico_mobilidade] : [];
+    if (!historicoAtual.length) {
+      historicoAtual.push({
+        departamento_id: funcionario.departamento_id,
+        cargo_id: funcionario.cargo_id,
+        data_inicio: funcionario.data_admissao,
+        origem: 'admissao'
+      });
+    }
+
+    const departamentoAlterado = payload.departamento_id && Number(payload.departamento_id) !== Number(funcionario.departamento_id);
+    const cargoAlterado = payload.cargo_id && Number(payload.cargo_id) !== Number(funcionario.cargo_id);
+    if (departamentoAlterado || cargoAlterado) {
+      historicoAtual.push({
+        departamento_id: payload.departamento_id || funcionario.departamento_id,
+        cargo_id: payload.cargo_id || funcionario.cargo_id,
+        data_inicio: new Date().toISOString(),
+        origem: 'movimentacao'
+      });
+      payload.historico_mobilidade = historicoAtual;
     }
 
     if (hasOwnProperty(payload, 'areas_interesse')) {

@@ -489,8 +489,7 @@ module.exports = {
 
       await vaga.update(
         {
-          funcionario_selecionado_id: funcionario.id_funcionario,
-          situacao: false
+          funcionario_selecionado_id: funcionario.id_funcionario
         },
         { transaction }
       );

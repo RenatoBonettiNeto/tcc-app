@@ -154,6 +154,11 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.TEXT,
       allowNull: true
     },
+    historico_mobilidade: {
+      type: DataTypes.JSONB,
+      allowNull: false,
+      defaultValue: []
+    },
     user_id: {
       type: DataTypes.INTEGER,
       allowNull: true,

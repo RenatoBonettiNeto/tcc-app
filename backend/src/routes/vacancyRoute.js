@@ -41,6 +41,13 @@ router.post(
   vacancyController.reopen
 );
 
+router.post(
+  '/:id/concluir',
+  authMiddleware,
+  requireRecruiter,
+  vacancyController.conclude
+);
+
 router.get(
   '/:id/candidaturas',
   authMiddleware,

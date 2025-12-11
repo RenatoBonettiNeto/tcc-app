@@ -11,6 +11,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     currentVagaId: null,
     currentVagaDetails: null,
     viewTab: 'details',
+    confirm: {
+      candidaturaId: null,
+      nome: '',
+      action: null
+    },
     applicants: {
       items: [],
       loading: false,
@@ -39,6 +44,28 @@ document.addEventListener('DOMContentLoaded', async () => {
     applicantsEmpty: document.getElementById('applicants-empty'),
     applicantsSummary: document.getElementById('applicants-summary'),
     reopenVacancyBtn: document.getElementById('btn-reopen-vacancy'),
+    concludeVacancyBtn: document.getElementById('btn-conclude-vacancy'),
+    concludeModal: document.getElementById('vacancy-conclude-modal'),
+    concludeModalText: document.getElementById('conclude-modal-text'),
+    concludeModalConfirm: document.getElementById('conclude-modal-confirm'),
+    concludeModalCancel: document.getElementById('conclude-modal-cancel'),
+    concludeModalClose: document.getElementById('close-conclude-modal'),
+    concludeUpdateEmployee: document.getElementById('conclude-update-employee'),
+    reopenModal: document.getElementById('vacancy-reopen-modal'),
+    reopenModalText: document.getElementById('reopen-modal-text'),
+    reopenModalConfirm: document.getElementById('reopen-modal-confirm'),
+    reopenModalCancel: document.getElementById('reopen-modal-cancel'),
+    reopenModalClose: document.getElementById('close-reopen-modal'),
+    acceptModal: document.getElementById('applicant-accept-modal'),
+    acceptModalText: document.getElementById('accept-modal-text'),
+    acceptModalConfirm: document.getElementById('accept-modal-confirm'),
+    acceptModalCancel: document.getElementById('accept-modal-cancel'),
+    acceptModalClose: document.getElementById('close-accept-modal'),
+    rejectModal: document.getElementById('applicant-reject-modal'),
+    rejectModalText: document.getElementById('reject-modal-text'),
+    rejectModalConfirm: document.getElementById('reject-modal-confirm'),
+    rejectModalCancel: document.getElementById('reject-modal-cancel'),
+    rejectModalClose: document.getElementById('close-reject-modal'),
     formDeptSelect: document.getElementById('departamento'),
     formSetorSelect: document.getElementById('setor'),
     editDeptSelect: document.getElementById('edit-departamento'),
@@ -51,6 +78,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!text) return '';
     return text.length > max ? `${text.slice(0, max - 1)}…` : text;
   };
+
+  const computeRowClass = (vaga) => {
+    if (!vaga) return '';
+    if (vaga.situacao === false) return 'vacancy-row--closed';
+    const prazo = vaga.prazocandidatura ? new Date(vaga.prazocandidatura) : null;
+    if (prazo && !Number.isNaN(prazo.getTime())) {
+      const hoje = new Date();
+      const diffDays = (prazo - hoje) / (1000 * 60 * 60 * 24);
+      if (diffDays < 0) return 'vacancy-row--late';
+      if (diffDays <= 3) return 'vacancy-row--warning';
+    }
+    return '';
+  };
+
+  const getApplicantById = (id) => state.applicants.items.find((item) => String(item.id) === String(id));
 
   const showModal = (modal) => {
     if (!modal) return;
@@ -277,6 +319,54 @@ document.addEventListener('DOMContentLoaded', async () => {
     elements.reopenVacancyBtn.disabled = false;
   }
 
+  function updateConcludeButtonVisibility() {
+    if (!elements.concludeVacancyBtn) return;
+    const isClosed = state.currentVagaDetails?.situacao === false;
+    const hasSelecionado = Boolean(state.currentVagaDetails?.funcionarioSelecionado?.id_funcionario);
+    elements.concludeVacancyBtn.hidden = isClosed || !hasSelecionado;
+    elements.concludeVacancyBtn.disabled = isClosed || !hasSelecionado;
+  }
+
+  const isVagaConcluida = (vaga = state.currentVagaDetails) => vaga?.situacao === false;
+
+  function blockIfConcluded(message = 'Vaga já concluída. Reabra para alterar.') {
+    if (isVagaConcluida()) {
+      mensagem('alerta', message);
+      return true;
+    }
+    return false;
+  }
+
+  function applyConcludedLock() {
+    const concluded = isVagaConcluida();
+    if (!elements.applicantsList) return;
+    const cards = elements.applicantsList.querySelectorAll('.applicant-card');
+    cards.forEach((card) => {
+      card.classList.toggle('applicant-card--locked', concluded);
+      card.querySelectorAll('textarea').forEach((textarea) => {
+        textarea.readOnly = concluded;
+      });
+      card.querySelectorAll('button[data-action]').forEach((btn) => {
+        if (concluded) {
+          btn.dataset.wasDisabled = btn.disabled ? 'true' : 'false';
+          btn.disabled = true;
+        } else if (btn.dataset.wasDisabled === 'false') {
+          btn.disabled = false;
+        }
+        if (!concluded) delete btn.dataset.wasDisabled;
+      });
+      card.querySelectorAll('input[type="checkbox"][data-action]').forEach((checkbox) => {
+        if (concluded) {
+          checkbox.dataset.wasDisabled = checkbox.disabled ? 'true' : 'false';
+          checkbox.disabled = true;
+        } else if (checkbox.dataset.wasDisabled === 'false') {
+          checkbox.disabled = false;
+        }
+        if (!concluded) delete checkbox.dataset.wasDisabled;
+      });
+    });
+  }
+
   function setViewTab(tab) {
     state.viewTab = tab;
     if (elements.viewTabs?.length) {
@@ -300,6 +390,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (tab === 'applicants' && state.currentVagaId) {
       loadApplicants(state.currentVagaId);
     }
+    updateConcludeButtonVisibility();
   }
 
   async function loadDepartamentos() {
@@ -434,15 +525,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         const departamentoNome = vaga?.departamentoRef?.nome ?? vaga.departamento ?? '';
         const setorNome = vaga?.setorRef?.nome ?? '';
         const descricao = truncate(vaga.descricao ?? '', 160);
+        const rowClass = computeRowClass(vaga);
+        const isClosed = vaga.situacao === false;
+        const editAttrs = isClosed ? 'disabled title="Vaga concluída. Reabra para editar."' : '';
         return `
-          <tr class="vacancy-row" data-id="${vaga.id_vaga ?? ''}">
+          <tr class="vacancy-row ${rowClass}" data-id="${vaga.id_vaga ?? ''}">
             <td data-label="ID">${vaga.id_vaga ?? '-'}</td>
             <td data-label="T\u00edtulo">${vaga.titulo ?? ''}</td>
             <td data-label="Departamento">${departamentoNome}</td>
             <td data-label="Setor">${setorNome || '-'}</td>
             <td data-label="Descri\u00e7\u00e3o">${descricao}</td>
             <td data-label="A\u00e7\u00f5es">
-              <button class="action-btn js-edit" data-id="${vaga.id_vaga ?? ''}">Editar</button>
+              <button class="action-btn js-edit" data-id="${vaga.id_vaga ?? ''}" ${editAttrs}>Editar</button>
               <button class="action-btn danger js-delete" data-id="${vaga.id_vaga ?? ''}">Excluir</button>
             </td>
           </tr>`;
@@ -477,6 +571,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       elements.applicantsSummary.textContent = parts.join(' • ');
     }
     elements.applicantsList.innerHTML = items.map(createApplicantCard).join('');
+    applyConcludedLock();
   }
 
   function createApplicantCard(item) {
@@ -579,6 +674,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       state.currentVagaDetails = data?.vaga ?? state.currentVagaDetails;
       state.applicants.items = Array.isArray(data?.candidaturas) ? data.candidaturas : [];
       updateReopenButtonVisibility();
+      updateConcludeButtonVisibility();
       renderApplicants();
     } catch (error) {
       console.error(error);
@@ -612,6 +708,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       elements.applicantsSummary.textContent = parts.join(' • ');
     }
     elements.applicantsList.innerHTML = items.map(createApplicantCard).join('');
+    applyConcludedLock();
   }
 
   function createApplicantCard(item) {
@@ -712,6 +809,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       state.currentVagaDetails = data?.vaga ?? state.currentVagaDetails;
       state.applicants.items = Array.isArray(data?.candidaturas) ? data.candidaturas : [];
       updateReopenButtonVisibility();
+      updateConcludeButtonVisibility();
       renderApplicants();
     } catch (error) {
       console.error(error);
@@ -767,6 +865,8 @@ async function fetchVaga(id) {
     setFieldValue('view-situacao', situacaoLabel);
     updateReopenButtonVisibility();
     loadApplicants(vaga.id_vaga);
+    updateReopenButtonVisibility();
+    updateConcludeButtonVisibility();
   }
 
   function fillEdit(vaga) {
@@ -806,6 +906,7 @@ async function fetchVaga(id) {
 
   async function saveApplicantObservation(id) {
     if (!state.currentVagaId || !id) return;
+    if (blockIfConcluded()) return;
     const textarea = document.querySelector(`textarea[data-candidatura="${id}"]`);
     const button = document.querySelector(`button[data-action="save-note"][data-id="${id}"]`);
     const observacao = textarea?.value?.trim() || '';
@@ -834,6 +935,7 @@ async function fetchVaga(id) {
 
   async function toggleApplicantAgreement(id, aceite) {
     if (!state.currentVagaId || !id) return;
+    if (blockIfConcluded()) return;
     try {
       const response = await apiFetch(`/vagas/${state.currentVagaId}/candidaturas/${id}`, {
         method: 'PATCH',
@@ -853,9 +955,25 @@ async function fetchVaga(id) {
     }
   }
 
+  function openAcceptModal(id) {
+    if (blockIfConcluded()) return;
+    const cand = getApplicantById(id);
+    if (!cand || !elements.acceptModal) return;
+    state.confirm = { candidaturaId: id, nome: cand.funcionario?.nome || cand.nome || 'Funcionário', action: 'accept' };
+    if (elements.acceptModalText) {
+      elements.acceptModalText.textContent = `Confirmar o aceite do funcionário ${state.confirm.nome}? A vaga permanecerá aberta para ajustes de setor e poderá ser concluída posteriormente.`;
+    }
+    showModal(elements.acceptModal);
+  }
+
+  function closeAcceptModal() {
+    hideModal(elements.acceptModal);
+    state.confirm = { candidaturaId: null, nome: '', action: null };
+  }
+
   async function acceptApplicant(id) {
     if (!state.currentVagaId || !id) return;
-    if (!confirm('Deseja aceitar este funcionário para a vaga? A vaga será concluída.')) return;
+    if (blockIfConcluded()) return;
     try {
       const response = await apiFetch(`/vagas/${state.currentVagaId}/candidaturas/${id}/aceitar`, { method: 'POST' });
       if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
@@ -864,7 +982,7 @@ async function fetchVaga(id) {
         mensagem('erro', data?.message || 'Falha ao aceitar o funcionário.');
         return;
       }
-      mensagem('sucesso', 'Funcionário vinculado à vaga.');
+      mensagem('sucesso', 'Funcionário aceito. Conclua a vaga manualmente após definir o setor/mudança.');
       await Promise.all([loadVagas(), loadApplicants(state.currentVagaId)]);
     } catch (error) {
       console.error(error);
@@ -872,9 +990,54 @@ async function fetchVaga(id) {
     }
   }
 
+  function openRejectModal(id) {
+    if (blockIfConcluded()) return;
+    const cand = getApplicantById(id);
+    if (!cand || !elements.rejectModal) return;
+    state.confirm = { candidaturaId: id, nome: cand.funcionario?.nome || cand.nome || 'Funcionário', action: 'reject' };
+    if (elements.rejectModalText) {
+      elements.rejectModalText.textContent = `Deseja desconsiderar ${state.confirm.nome} para esta vaga?`;
+    }
+    showModal(elements.rejectModal);
+  }
+
+  function closeRejectModal() {
+    hideModal(elements.rejectModal);
+    state.confirm = { candidaturaId: null, nome: '', action: null };
+  }
+
+  function openConcludeModal() {
+    if (blockIfConcluded()) return;
+    if (!elements.concludeModal || !state.currentVagaDetails) return;
+    const nome = state.currentVagaDetails.funcionarioSelecionado?.nome_completo || 'funcionário selecionado';
+    if (elements.concludeModalText) {
+      elements.concludeModalText.textContent = `Concluir a vaga e manter ${nome} como selecionado?`;
+    }
+    if (elements.concludeUpdateEmployee) {
+      elements.concludeUpdateEmployee.checked = true;
+    }
+    showModal(elements.concludeModal);
+  }
+
+  function closeConcludeModal() {
+    hideModal(elements.concludeModal);
+  }
+
+  function openReopenModal() {
+    if (!elements.reopenModal || !state.currentVagaId) return;
+    if (elements.reopenModalText) {
+      elements.reopenModalText.textContent = 'Deseja reabrir esta vaga e desvincular o funcionário selecionado?';
+    }
+    showModal(elements.reopenModal);
+  }
+
+  function closeReopenModal() {
+    hideModal(elements.reopenModal);
+  }
+
   async function rejectApplicant(id) {
     if (!state.currentVagaId || !id) return;
-    if (!confirm('Confirma desconsiderar este funcionário para a vaga?')) return;
+    if (blockIfConcluded()) return;
     try {
       const response = await apiFetch(`/vagas/${state.currentVagaId}/candidaturas/${id}/desconsiderar`, { method: 'POST' });
       if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
@@ -891,10 +1054,33 @@ async function fetchVaga(id) {
     }
   }
 
+  async function concludeVacancy({ atualizarFuncionario }) {
+    if (!state.currentVagaId) return;
+    if (blockIfConcluded()) return;
+    try {
+      const response = await apiFetch(`/vagas/${state.currentVagaId}/concluir`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ atualizar_funcionario: atualizarFuncionario })
+      });
+      if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        mensagem('erro', data?.message || 'Falha ao concluir a vaga.');
+        return;
+      }
+      mensagem('sucesso', 'Vaga concluída. Ajuste a mobilidade do funcionário conforme necessário.');
+      await Promise.all([loadVagas(), loadApplicants(state.currentVagaId)]);
+    } catch (error) {
+      console.error(error);
+      mensagem('erro', 'Erro ao concluir a vaga.');
+    }
+  }
+
   async function reopenCurrentVaga() {
     if (!state.currentVagaId || !elements.reopenVacancyBtn) return;
-    if (!confirm('Deseja reabrir esta vaga e desvincular o funcionário selecionado?')) return;
     elements.reopenVacancyBtn.disabled = true;
+    if (elements.reopenModalConfirm) elements.reopenModalConfirm.disabled = true;
     try {
       const response = await apiFetch(`/vagas/${state.currentVagaId}/reabrir`, { method: 'POST' });
       if (await handleAuthError(response, { fallbackMessage: PERMISSION_MESSAGE })) return;
@@ -910,6 +1096,8 @@ async function fetchVaga(id) {
       mensagem('erro', 'Erro ao reabrir a vaga.');
     } finally {
       elements.reopenVacancyBtn.disabled = false;
+      if (elements.reopenModalConfirm) elements.reopenModalConfirm.disabled = false;
+      closeReopenModal();
     }
   }
 
@@ -1070,19 +1258,20 @@ async function fetchVaga(id) {
     }
   }
 
-    function handleApplicantClick(event) {
+  function handleApplicantClick(event) {
     const button = event.target.closest('button[data-action]');
     if (!button || !button.dataset.id) return;
+    if (blockIfConcluded()) return;
     const id = button.dataset.id;
     switch (button.dataset.action) {
       case 'save-note':
         saveApplicantObservation(id);
         break;
       case 'accept':
-        acceptApplicant(id);
+        openAcceptModal(id);
         break;
       case 'reject':
-        rejectApplicant(id);
+        openRejectModal(id);
         break;
       default:
         break;
@@ -1092,6 +1281,12 @@ async function fetchVaga(id) {
   function handleApplicantChange(event) {
     const target = event.target;
     if (!target?.dataset?.action || !target.dataset.id) return;
+    if (blockIfConcluded()) {
+      if (target.type === 'checkbox') {
+        target.checked = !target.checked;
+      }
+      return;
+    }
     if (target.dataset.action === 'toggle-aceite') {
       toggleApplicantAgreement(target.dataset.id, target.checked);
     }
@@ -1102,6 +1297,34 @@ async function fetchVaga(id) {
       elements.applicantsList.addEventListener('click', handleApplicantClick);
       elements.applicantsList.addEventListener('change', handleApplicantChange);
     }
+    if (elements.acceptModalConfirm) {
+      elements.acceptModalConfirm.addEventListener('click', async () => {
+        if (state.confirm.candidaturaId) {
+          elements.acceptModalConfirm.disabled = true;
+          await acceptApplicant(state.confirm.candidaturaId);
+          elements.acceptModalConfirm.disabled = false;
+          closeAcceptModal();
+        }
+      });
+    }
+    if (elements.acceptModalCancel) elements.acceptModalCancel.addEventListener('click', closeAcceptModal);
+    if (elements.acceptModalClose) elements.acceptModalClose.addEventListener('click', closeAcceptModal);
+    if (elements.acceptModal) attachModalDismiss(elements.acceptModal, closeAcceptModal);
+
+    if (elements.rejectModalConfirm) {
+      elements.rejectModalConfirm.addEventListener('click', async () => {
+        if (state.confirm.candidaturaId) {
+          elements.rejectModalConfirm.disabled = true;
+          await rejectApplicant(state.confirm.candidaturaId);
+          elements.rejectModalConfirm.disabled = false;
+          closeRejectModal();
+        }
+      });
+    }
+    if (elements.rejectModalCancel) elements.rejectModalCancel.addEventListener('click', closeRejectModal);
+    if (elements.rejectModalClose) elements.rejectModalClose.addEventListener('click', closeRejectModal);
+    if (elements.rejectModal) attachModalDismiss(elements.rejectModal, closeRejectModal);
+
     if (elements.viewTabs?.length) {
       elements.viewTabs.forEach((button) => {
         button.addEventListener('click', () => {
@@ -1111,8 +1334,31 @@ async function fetchVaga(id) {
       });
     }
     if (elements.reopenVacancyBtn) {
-      elements.reopenVacancyBtn.addEventListener('click', reopenCurrentVaga);
+      elements.reopenVacancyBtn.addEventListener('click', openReopenModal);
     }
+    if (elements.concludeVacancyBtn) {
+      elements.concludeVacancyBtn.addEventListener('click', openConcludeModal);
+    }
+
+    if (elements.reopenModalConfirm) {
+      elements.reopenModalConfirm.addEventListener('click', reopenCurrentVaga);
+    }
+    if (elements.reopenModalCancel) elements.reopenModalCancel.addEventListener('click', closeReopenModal);
+    if (elements.reopenModalClose) elements.reopenModalClose.addEventListener('click', closeReopenModal);
+    if (elements.reopenModal) attachModalDismiss(elements.reopenModal, closeReopenModal);
+
+    if (elements.concludeModalConfirm) {
+      elements.concludeModalConfirm.addEventListener('click', async () => {
+        const atualizar = Boolean(elements.concludeUpdateEmployee?.checked);
+        elements.concludeModalConfirm.disabled = true;
+        await concludeVacancy({ atualizarFuncionario: atualizar });
+        elements.concludeModalConfirm.disabled = false;
+        closeConcludeModal();
+      });
+    }
+    if (elements.concludeModalCancel) elements.concludeModalCancel.addEventListener('click', closeConcludeModal);
+    if (elements.concludeModalClose) elements.concludeModalClose.addEventListener('click', closeConcludeModal);
+    if (elements.concludeModal) attachModalDismiss(elements.concludeModal, closeConcludeModal);
   }
 function attachTableEvents() {
     if (!elements.tableBody) return;
@@ -1127,6 +1373,10 @@ function attachTableEvents() {
         event.stopPropagation();
         try {
           const vaga = await fetchVaga(id);
+          if (vaga.situacao === false) {
+            mensagem('alerta', 'Vaga concluída. Reabra antes de editar.');
+            return;
+          }
           fillEdit(vaga);
           showModal(elements.editModal);
         } catch (error) {

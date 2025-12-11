@@ -170,6 +170,17 @@ main {
   gap: 14px;
 }
 
+.applicant-card.applicant-card--locked {
+  background: #f8fafc;
+  border-style: dashed;
+  opacity: 0.9;
+}
+
+.applicant-card--locked textarea {
+  background: #f1f5f9;
+  cursor: not-allowed;
+}
+
 .applicant-card-header {
   display: flex;
   align-items: flex-start;
@@ -219,10 +230,16 @@ main {
 
 .applicant-info {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
   font-size: 0.9rem;
   color: var(--muted);
+}
+
+.applicant-info > div {
+  min-width: 0;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .applicant-info span {
@@ -235,6 +252,7 @@ main {
   display: block;
   color: var(--text);
   font-size: 0.95rem;
+  line-height: 1.35;
 }
 
 .applicant-docs {
@@ -375,6 +393,24 @@ main {
 .modal-close:hover { background: rgba(0, 0, 0, 0.06); }
 
 body.modal-open { overflow: hidden; }
+
+.modal-actions-inline {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.modal-hint {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.applicants-toolbar-actions {
+  display: flex;
+  gap: 8px;
+}
 
 .vacancy-form-section,
 .vacancy-list-section {
@@ -594,6 +630,18 @@ body.modal-open { overflow: hidden; }
 
 #vacancy-table tbody tr { transition: background .15s ease, box-shadow .15s ease, transform .02s ease, border-left-color .15s ease; cursor: pointer; }
 #vacancy-table tbody tr:hover { background: #f5f9ff; box-shadow: inset 3px 0 0 var(--brand); }
+
+#vacancy-table tbody tr.vacancy-row--closed {
+  background: rgba(34, 197, 94, 0.12);
+}
+
+#vacancy-table tbody tr.vacancy-row--late {
+  background: rgba(239, 68, 68, 0.12);
+}
+
+#vacancy-table tbody tr.vacancy-row--warning {
+  background: rgba(234, 179, 8, 0.12);
+}
 
 #vacancy-table td:last-child {
   white-space: nowrap;

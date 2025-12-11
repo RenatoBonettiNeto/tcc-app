@@ -190,7 +190,10 @@
                                 <h3>Funcionários candidatados</h3>
                                 <p id="applicants-summary" class="applicants-summary"></p>
                             </div>
-                            <button type="button" id="btn-reopen-vacancy" class="applicant-action-btn outline" hidden>Reabrir vaga</button>
+                            <div class="applicants-toolbar-actions">
+                                <button type="button" id="btn-conclude-vacancy" class="applicant-action-btn primary" hidden>Concluir vaga</button>
+                                <button type="button" id="btn-reopen-vacancy" class="applicant-action-btn outline" hidden>Reabrir vaga</button>
+                            </div>
                         </div>
                         <div id="applicants-loader" class="applicants-loader" hidden>Carregando candidatos...</div>
                         <p id="applicants-empty" class="applicants-empty" hidden>Nenhum funcionário se candidatou a esta vaga.</p>
@@ -221,6 +224,69 @@
             </table>
         </section>
     </main>
+
+    <div id="applicant-reject-modal" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true">
+        <section class="vacancy-form-section modal-content" role="document">
+            <div class="modal-header">
+                <h2>Desconsiderar candidatura</h2>
+                <button id="close-reject-modal" class="modal-close" aria-label="Fechar">×</button>
+            </div>
+            <p id="reject-modal-text"></p>
+            <div class="modal-actions-inline">
+                <button type="button" id="reject-modal-cancel" class="applicant-action-btn outline">Cancelar</button>
+                <button type="button" id="reject-modal-confirm" class="applicant-action-btn danger">Desconsiderar</button>
+            </div>
+        </section>
+    </div>
+
+    <div id="applicant-accept-modal" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true">
+        <section class="vacancy-form-section modal-content" role="document">
+            <div class="modal-header">
+                <h2>Aceitar funcionário</h2>
+                <button id="close-accept-modal" class="modal-close" aria-label="Fechar">×</button>
+            </div>
+            <p id="accept-modal-text"></p>
+            <p class="modal-hint">A vaga permanecerá aberta. Conclua manualmente após confirmar a movimentação/setor do funcionário.</p>
+            <div class="modal-actions-inline">
+                <button type="button" id="accept-modal-cancel" class="applicant-action-btn outline">Cancelar</button>
+                <button type="button" id="accept-modal-confirm" class="applicant-action-btn primary">Confirmar aceite</button>
+            </div>
+        </section>
+    </div>
+
+    <div id="vacancy-conclude-modal" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true">
+        <section class="vacancy-form-section modal-content" role="document">
+            <div class="modal-header">
+                <h2>Concluir vaga</h2>
+                <button id="close-conclude-modal" class="modal-close" aria-label="Fechar">×</button>
+            </div>
+            <p id="conclude-modal-text"></p>
+            <label class="applicant-switch">
+                <input type="checkbox" id="conclude-update-employee">
+                Atualizar cargo e departamento do funcionário automaticamente
+            </label>
+            <p class="modal-hint">A vaga será marcada como concluída. Se você optar por atualizar o funcionário, o histórico de mobilidade será registrado.</p>
+            <div class="modal-actions-inline">
+                <button type="button" id="conclude-modal-cancel" class="applicant-action-btn outline">Cancelar</button>
+                <button type="button" id="conclude-modal-confirm" class="applicant-action-btn primary">Confirmar conclusão</button>
+            </div>
+        </section>
+    </div>
+
+    <div id="vacancy-reopen-modal" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true">
+        <section class="vacancy-form-section modal-content" role="document">
+            <div class="modal-header">
+                <h2>Reabrir vaga</h2>
+                <button id="close-reopen-modal" class="modal-close" aria-label="Fechar">×</button>
+            </div>
+            <p id="reopen-modal-text">Deseja reabrir esta vaga e desvincular o funcionário selecionado?</p>
+            <p class="modal-hint">A vaga ficará aberta novamente e você poderá selecionar outro candidato.</p>
+            <div class="modal-actions-inline">
+                <button type="button" id="reopen-modal-cancel" class="applicant-action-btn outline">Cancelar</button>
+                <button type="button" id="reopen-modal-confirm" class="applicant-action-btn primary">Reabrir vaga</button>
+            </div>
+        </section>
+    </div>
 
     <script type="module" src="../assets/scripts/header.js"></script>
     <script type="module" src="../assets/scripts/vacancy.js"></script>

@@ -252,6 +252,7 @@ const elements = {
   skillsCatalog: document.getElementById('skills-catalog-options'),
   areasInteresseInput: document.getElementById('input-areas-interesse'),
   pretensaoInput: document.getElementById('input-pretensao'),
+  mobilityHistory: document.getElementById('employee-mobility-history'),
   telefoneInput: document.getElementById('input-telefone'),
   cidadeInput: document.getElementById('input-cidade'),
   ufInput: document.getElementById('input-uf'),
@@ -591,6 +592,29 @@ function formatDateTime(value) {
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit'
+  });
+}
+
+function renderMobilityHistory(history = []) {
+  if (!elements.mobilityHistory) return;
+  elements.mobilityHistory.innerHTML = '';
+  const list = Array.isArray(history) ? history : [];
+  if (!list.length) {
+    elements.mobilityHistory.textContent = 'Nenhum registro de mobilidade.';
+    return;
+  }
+  list.forEach((item) => {
+    const div = document.createElement('div');
+    div.className = 'mobility-history-item';
+    const departamento = state.options?.departamentos?.find((d) => Number(d.id_departamento) === Number(item.departamento_id))?.nome || item.departamento_id || 'Departamento';
+    const cargo = state.options?.cargos?.find((c) => Number(c.id_cargo) === Number(item.cargo_id))?.nome || item.cargo_id || 'Cargo';
+    const data = item.data_inicio ? new Date(item.data_inicio) : null;
+    const dataLabel = data && !Number.isNaN(data.getTime()) ? data.toLocaleDateString('pt-BR') : '';
+    div.innerHTML = `
+      <strong>${cargo} · ${departamento}</strong>
+      <span class="mobility-history-date">${dataLabel} ${item.origem ? `· ${item.origem}` : ''}</span>
+    `;
+    elements.mobilityHistory.appendChild(div);
   });
 }
 
@@ -1152,6 +1176,7 @@ function openModal(isEdit = false, funcionario = null) {
     elements.ufInput.value = uf || '';
     elements.paisInput.value = pais || '';
     elements.observacoesInput.value = observacoes || '';
+    renderMobilityHistory(funcionario.historico_mobilidade);
 
     const existingUserId = user_id || funcionario?.usuario?.id_usuario || null;
     if (existingUserId) {
@@ -1173,6 +1198,7 @@ function openModal(isEdit = false, funcionario = null) {
     elements.formDeptSelect.value = '';
     renderCargoOptions(elements.formCargoSelect);
     resetUserLinkState();
+    renderMobilityHistory([]);
   }
 
   toggleMobilidadeFieldLock(Boolean(isEdit));

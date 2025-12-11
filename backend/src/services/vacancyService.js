@@ -290,5 +290,55 @@ module.exports = {
       await registro.reload({ transaction, attributes: BASE_ATTRIBUTES, include: INCLUDE_RELATIONS });
       return toPlain(registro);
     });
+  },
+
+  async conclude(id, { atualizarFuncionario } = {}) {
+    return db.transaction(async (transaction) => {
+      const vaga = await Vaga.findByPk(id, { transaction, include: INCLUDE_RELATIONS });
+      if (!vaga) {
+        const err = new Error('Vaga não encontrada.');
+        err.status = 404;
+        throw err;
+      }
+
+      await vaga.update({ situacao: false }, { transaction });
+
+      if (atualizarFuncionario && vaga.funcionario_selecionado_id) {
+        const funcionario = await Funcionarios.findByPk(vaga.funcionario_selecionado_id, { transaction });
+        if (funcionario) {
+          const departamento = await getDepartamentoAtivo(vaga.departamento_id, transaction);
+          const setor = await getSetorAtivo(vaga.setor_id, departamento.id_departamento, transaction);
+
+          const historico = Array.isArray(funcionario.historico_mobilidade) ? [...funcionario.historico_mobilidade] : [];
+          if (!historico.length) {
+            historico.push({
+              departamento_id: funcionario.departamento_id,
+              cargo_id: funcionario.cargo_id,
+              data_inicio: funcionario.data_admissao,
+              origem: 'admissao'
+            });
+          }
+          historico.push({
+            departamento_id: departamento.id_departamento,
+            cargo_id: setor.id_cargo,
+            data_inicio: new Date().toISOString(),
+            origem: 'conclusao_vaga',
+            vaga_id: vaga.id_vaga
+          });
+
+          await funcionario.update(
+            {
+              departamento_id: departamento.id_departamento,
+              cargo_id: setor.id_cargo,
+              historico_mobilidade: historico
+            },
+            { transaction }
+          );
+        }
+      }
+
+      await vaga.reload({ transaction, attributes: BASE_ATTRIBUTES, include: INCLUDE_RELATIONS });
+      return toPlain(vaga);
+    });
   }
 };

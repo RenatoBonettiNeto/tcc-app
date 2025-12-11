@@ -1,4 +1,5 @@
 ﻿import { apiFetch } from './api/apiFetch.js';
+import { API_BASE_URL } from './api/apiConfig.js';
 import { mensagem, handleAuthError } from './padrao.js';
 
 const PERMISSION_MESSAGE = 'Você não tem permissão para acessar este módulo.';
@@ -624,6 +625,19 @@ function normalizeSkillList(skills) {
 
 function mapDocumentResponse(doc) {
   if (!doc || typeof doc !== 'object') return null;
+  const downloadPath = doc.downloadPath || doc.download_path || '';
+  const viewPath = doc.viewPath || doc.view_path || '';
+  const inlineParamFromPath = viewPath ? '' : '?inline=1';
+  const downloadUrl =
+    doc.downloadUrl ||
+    doc.download_url ||
+    (downloadPath ? `${API_BASE_URL}${downloadPath}` : '');
+  const inlineParam = downloadUrl && downloadUrl.includes('?') ? '&inline=1' : inlineParamFromPath;
+  const viewUrl =
+    doc.viewUrl ||
+    doc.view_url ||
+    (viewPath ? `${API_BASE_URL}${viewPath}` : '') ||
+    (downloadUrl ? `${downloadUrl}${inlineParam}` : '');
   return {
     id: doc.id,
     nome_original: doc.nome_original,
@@ -636,7 +650,8 @@ function mapDocumentResponse(doc) {
     status: doc.status || 'enviado',
     observacaoRecrutador: doc.observacaoRecrutador || null,
     avaliadoEm: doc.avaliadoEm || null,
-    downloadUrl: doc.downloadUrl || '',
+    downloadUrl,
+    viewUrl,
     criadoEm: doc.criadoEm,
     vinculos: Array.isArray(doc.vinculos) ? doc.vinculos : []
   };
@@ -654,6 +669,15 @@ const debouncedLoadEmployees = debounce(() => {
   state.filters.page = 1;
   loadEmployees();
 });
+
+async function openDocumentInNewTab(doc) {
+  const targetUrl = doc?.viewUrl || doc?.downloadUrl;
+  if (!targetUrl) return;
+  const win = window.open(targetUrl, '_blank', 'noopener');
+  if (!win) {
+    window.open(targetUrl, '_self');
+  }
+}
 
 function buildQueryParams() {
   const params = new URLSearchParams();
@@ -1972,11 +1996,7 @@ function createDocumentCard(doc) {
   viewBtn.className = 'btn-outline btn-small';
   viewBtn.type = 'button';
   viewBtn.textContent = 'Ver';
-  viewBtn.addEventListener('click', () => {
-    if (doc.downloadUrl) {
-      window.open(doc.downloadUrl, '_blank', 'noopener');
-    }
-  });
+  viewBtn.addEventListener('click', () => openDocumentInNewTab(doc));
   actions.appendChild(viewBtn);
 
   const downloadBtn = document.createElement('button');

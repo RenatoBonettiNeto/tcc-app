@@ -1,4 +1,5 @@
 ﻿const fs = require('fs/promises');
+const path = require('path');
 const fileService = require('../services/fileService');
 const {
   MAX_FILES_PER_USER,
@@ -159,7 +160,14 @@ module.exports = {
       const id = Number(req.params.id);
       const item = await fileService.getByIdOwned(id, userId);
       if (!item) return res.status(404).json({ error: 'Arquivo nao encontrado.' });
-      return res.download(item.caminho, item.nome_original);
+      const inline = String(req.query?.inline || '').toLowerCase() === '1' || String(req.query?.inline || '').toLowerCase() === 'true';
+      const resolvedPath = path.resolve(item.caminho);
+      if (inline) {
+        res.setHeader('Content-Type', item.mime_type || 'application/octet-stream');
+        res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(item.nome_original)}"`);
+        return res.sendFile(resolvedPath);
+      }
+      return res.download(resolvedPath, item.nome_original);
     } catch (err) {
       console.error('Erro download:', err);
       res.status(500).json({ error: 'Falha ao baixar arquivo.' });

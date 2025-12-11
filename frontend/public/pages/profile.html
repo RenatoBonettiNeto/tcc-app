@@ -323,6 +323,36 @@
     </div>
   </div>
 
+  <div id="rename-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="rename-modal-title" hidden>
+    <div class="modal-backdrop"></div>
+    <div class="modal-content">
+      <h3 id="rename-modal-title">Renomear arquivo</h3>
+      <form id="rename-form" novalidate>
+        <div class="field-group">
+          <label for="rename-input">Novo nome</label>
+          <input type="text" id="rename-input" name="novoNome" maxlength="255" required>
+          <p class="field-hint" id="rename-hint"></p>
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="rename-cancel" class="btn-outline">Cancelar</button>
+          <button type="submit" id="rename-submit" class="btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="delete-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title" hidden>
+    <div class="modal-backdrop"></div>
+    <div class="modal-content">
+      <h3 id="delete-modal-title">Confirmar exclusão</h3>
+      <p id="delete-modal-message" class="modal-subtitle"></p>
+      <div class="modal-actions">
+        <button type="button" id="delete-modal-cancel" class="btn-outline">Cancelar</button>
+        <button type="button" id="delete-modal-confirm" class="btn-danger">Excluir</button>
+      </div>
+    </div>
+  </div>
+
   <script type="module" src="../assets/scripts/header.js"></script>
   <script type="module" src="../assets/scripts/profile.js"></script>
 </body>

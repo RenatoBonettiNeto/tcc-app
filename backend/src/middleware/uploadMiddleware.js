@@ -9,7 +9,10 @@ const {
   formatFileName
 } = require('../constants/documents');
 
-const baseDir = process.env.UPLOADS_DIR || path.resolve(__dirname, '../../../uploads');
+// Usa diretório configurável e, por padrão, grava dentro de backend/uploads (evita tentar criar em /app)
+const baseDir = process.env.UPLOADS_DIR
+  ? path.resolve(process.env.UPLOADS_DIR)
+  : path.resolve(__dirname, '../../uploads');
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {

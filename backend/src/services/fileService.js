@@ -287,7 +287,7 @@ module.exports = {
     await db.transaction(async (transaction) => {
       await Arquivos.update(
         { is_principal: false, atualizadoEm: new Date() },
-        { where: { id_usuario: userId, tipo: arquivo.tipo }, transaction }
+        { where: { id_usuario: userId }, transaction }
       );
 
       await Arquivos.update(
@@ -295,12 +295,13 @@ module.exports = {
         { where: { id_arquivo }, transaction }
       );
 
-      if (arquivo.tipo === 'curriculo') {
-        await Usuarios.update(
-          { curriculo_principal_id: id_arquivo, atualizadoEm: new Date() },
-          { where: { id_usuario: userId }, transaction }
-        );
-      }
+      await Usuarios.update(
+        {
+          curriculo_principal_id: arquivo.tipo === 'curriculo' ? id_arquivo : null,
+          atualizadoEm: new Date()
+        },
+        { where: { id_usuario: userId }, transaction }
+      );
     });
 
     return this.getByIdOwned(id_arquivo, userId);

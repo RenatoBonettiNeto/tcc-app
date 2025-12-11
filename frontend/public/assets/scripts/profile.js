@@ -238,6 +238,31 @@ const skillCatalogElements = {
   suggestions: document.getElementById('document-skill-suggestions')
 };
 
+const deleteModalState = {
+  doc: null
+};
+
+const deleteModalElements = {
+  modal: document.getElementById('delete-modal'),
+  message: document.getElementById('delete-modal-message'),
+  cancel: document.getElementById('delete-modal-cancel'),
+  confirm: document.getElementById('delete-modal-confirm')
+};
+
+const renameModalState = {
+  doc: null,
+  ext: ''
+};
+
+const renameModalElements = {
+  modal: document.getElementById('rename-modal'),
+  form: document.getElementById('rename-form'),
+  input: document.getElementById('rename-input'),
+  hint: document.getElementById('rename-hint'),
+  cancel: document.getElementById('rename-cancel'),
+  submit: document.getElementById('rename-submit')
+};
+
 const skillCatalogState = {
   items: [],
   map: new Map(),
@@ -510,6 +535,7 @@ function mapDocumentoApi(doc) {
     is_principal: Boolean(doc.is_principal),
     criadoEm: doc.criadoEm,
     downloadUrl: doc.downloadUrl || doc.download_url || '',
+    viewUrl: doc.viewUrl || doc.view_url || ((doc.downloadUrl || doc.download_url) ? `${doc.downloadUrl || doc.download_url}?inline=1` : ''),
     vinculos: Array.isArray(doc.vinculos) ? doc.vinculos : []
   };
 }
@@ -912,6 +938,47 @@ function initFuncionarioModal() {
       closeModal();
     }
   });
+
+  if (renameModalElements.form && renameModalElements.input && renameModalElements.cancel && renameModalElements.submit) {
+    renameModalElements.form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const raw = renameModalElements.input.value || '';
+      const trimmed = raw.trim();
+      if (!trimmed) {
+        mensagem('alerta', 'Informe um nome válido.');
+        return;
+      }
+      if (trimmed.length > 255) {
+        mensagem('alerta', 'Nome muito longo. Limite de 255 caracteres.');
+        return;
+      }
+      const finalName = renameModalState.ext && !trimmed.toLowerCase().endsWith(renameModalState.ext.toLowerCase())
+        ? `${trimmed}${renameModalState.ext}`
+        : trimmed;
+
+      renameModalElements.submit.disabled = true;
+      renameModalElements.submit.textContent = 'Salvando...';
+      const ok = await submitRename(finalName, renameModalState.doc);
+      renameModalElements.submit.disabled = false;
+      renameModalElements.submit.textContent = 'Salvar';
+      if (ok) {
+        closeRenameModal();
+      }
+    });
+
+    renameModalElements.cancel.addEventListener('click', () => closeRenameModal());
+
+    const renameBackdrop = renameModalElements.modal.querySelector('.modal-backdrop');
+    if (renameBackdrop) {
+      renameBackdrop.addEventListener('click', closeRenameModal);
+    }
+
+    renameModalElements.modal.addEventListener('click', (event) => {
+      if (event.target === renameModalElements.modal) {
+        closeRenameModal();
+      }
+    });
+  }
 
   updateDetailsButtonState();
 }
@@ -1508,7 +1575,9 @@ function renderDocumentList() {
     viewBtn.textContent = 'Ver';
     viewBtn.setAttribute('aria-label', `Visualizar ${doc.nome_original}`);
     viewBtn.addEventListener('click', () => {
-      window.open(doc.downloadUrl, '_blank', 'noopener');
+      const targetUrl = doc.viewUrl || doc.downloadUrl;
+      if (!targetUrl) return;
+      window.open(targetUrl, '_blank', 'noopener');
     });
     actionList.appendChild(viewBtn);
 
@@ -1546,7 +1615,7 @@ function renderDocumentList() {
     renameBtn.type = 'button';
     renameBtn.textContent = 'Renomear';
     renameBtn.setAttribute('aria-label', `Renomear ${doc.nome_original}`);
-    renameBtn.addEventListener('click', () => handleRename(doc));
+    renameBtn.addEventListener('click', () => openRenameModal(doc));
     actionList.appendChild(renameBtn);
 
     if (PRINCIPAL_ALLOWED_TYPES.has(doc.tipo) && !doc.is_principal) {
@@ -1613,38 +1682,65 @@ async function carregarUsuario() {
   }
 }
 
-async function handleRename(doc) {
-  const current = doc.nome_original || '';
-  const dotIndex = current.lastIndexOf('.');
-  const base = dotIndex > 0 ? current.substring(0, dotIndex) : current;
-  const ext = dotIndex > 0 ? current.substring(dotIndex) : '';
-  const novoNomeBase = window.prompt('Informe o novo nome do arquivo', base);
-  if (novoNomeBase === null) return;
-  const trimmed = novoNomeBase.trim();
-  if (!trimmed) {
-    mensagem('alerta', 'Informe um nome valido.');
-    return;
-  }
-  const finalName = trimmed.toLowerCase().endsWith(ext.toLowerCase()) ? trimmed : `${trimmed}${ext}`;
-
+async function submitRename(finalName, doc) {
   try {
     const resp = await apiFetch(`/arquivos/${doc.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ nome: finalName })
     });
-    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
+    if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return false;
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
       mensagem('erro', data?.error || 'Falha ao renomear.');
-      return;
+      return false;
     }
     mensagem('sucesso', 'Arquivo renomeado.');
     await carregarDocumentos();
+    return true;
   } catch (err) {
     console.error('Erro ao renomear:', err);
     mensagem('erro', 'Falha ao renomear arquivo.');
+    return false;
   }
+}
+
+function closeRenameModal() {
+  if (renameModalElements.modal) {
+    renameModalElements.modal.setAttribute('hidden', '');
+  }
+  renameModalState.doc = null;
+  renameModalState.ext = '';
+  if (renameModalElements.form) {
+    renameModalElements.form.reset();
+  }
+}
+
+function openRenameModal(doc) {
+  if (!renameModalElements.modal || !renameModalElements.form || !renameModalElements.input) {
+    // fallback
+    mensagem('alerta', 'Não foi possível abrir o modal de renomear.');
+    return;
+  }
+
+  const current = doc.nome_original || '';
+  const dotIndex = current.lastIndexOf('.');
+  const base = dotIndex > 0 ? current.substring(0, dotIndex) : current;
+  const ext = dotIndex > 0 ? current.substring(dotIndex) : '';
+
+  renameModalState.doc = doc;
+  renameModalState.ext = ext;
+
+  if (renameModalElements.input) {
+    renameModalElements.input.value = base;
+    renameModalElements.input.focus();
+    renameModalElements.input.select();
+  }
+  if (renameModalElements.hint) {
+    renameModalElements.hint.textContent = ext ? `A extensão será mantida: ${ext}` : 'Sem extensão definida.';
+  }
+
+  renameModalElements.modal.removeAttribute('hidden');
 }
 
 async function handleSetPrincipal(doc) {
@@ -1664,14 +1760,7 @@ async function handleSetPrincipal(doc) {
   }
 }
 
-async function handleDelete(doc) {
-  if (Array.isArray(doc.vinculos) && doc.vinculos.length) {
-    const mensagemVinculo = buildVinculosAlertMessage(doc.vinculos);
-    mensagem('alerta', mensagemVinculo);
-    return;
-  }
-  const confirmar = window.confirm(`Excluir o arquivo "${doc.nome_original}"? Esta acao nao pode ser desfeita.`);
-  if (!confirmar) return;
+async function performDelete(doc) {
   try {
     const resp = await apiFetch(`/arquivos/${doc.id}`, { method: 'DELETE' });
     if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
@@ -1693,10 +1782,68 @@ async function handleDelete(doc) {
   }
 }
 
+function openDeleteModal(doc) {
+  if (!deleteModalElements.modal || !deleteModalElements.message || !deleteModalElements.cancel || !deleteModalElements.confirm) {
+    const confirmar = window.confirm(`Excluir o arquivo "${doc.nome_original}"? Esta acao nao pode ser desfeita.`);
+    if (confirmar) {
+      performDelete(doc);
+    }
+    return;
+  }
+
+  deleteModalState.doc = doc;
+  deleteModalElements.message.textContent = `Excluir o arquivo "${doc.nome_original}"? Esta acao nao pode ser desfeita.`;
+  deleteModalElements.modal.removeAttribute('hidden');
+
+  const handleEscape = (event) => {
+    if (event.key === 'Escape') {
+      closeDeleteModal();
+    }
+  };
+
+  deleteModalElements.modal.dataset.escapeHandler = true;
+  document.addEventListener('keydown', handleEscape, { once: true });
+
+  const backdrop = deleteModalElements.modal.querySelector('.modal-backdrop');
+  if (backdrop) {
+    backdrop.addEventListener('click', closeDeleteModal, { once: true });
+  }
+
+  deleteModalElements.cancel.onclick = closeDeleteModal;
+  deleteModalElements.confirm.onclick = async () => {
+    if (deleteModalElements.confirm.disabled) return;
+    deleteModalElements.confirm.disabled = true;
+    deleteModalElements.confirm.textContent = 'Excluindo...';
+    await performDelete(deleteModalState.doc);
+    deleteModalElements.confirm.disabled = false;
+    deleteModalElements.confirm.textContent = 'Excluir';
+    closeDeleteModal();
+  };
+
+  deleteModalElements.confirm.focus();
+}
+
+function closeDeleteModal() {
+  if (deleteModalElements.modal) {
+    deleteModalElements.modal.setAttribute('hidden', '');
+  }
+  deleteModalState.doc = null;
+}
+
+function handleDelete(doc) {
+  if (Array.isArray(doc.vinculos) && doc.vinculos.length) {
+    const mensagemVinculo = buildVinculosAlertMessage(doc.vinculos);
+    mensagem('alerta', mensagemVinculo);
+    return;
+  }
+  openDeleteModal(doc);
+}
+
 async function uploadArquivo(file, tipo, metadata = {}) {
   const formData = new FormData();
-  formData.append('arquivo', file);
   formData.append('tipo', tipo);
+  // Envia o tipo antes do arquivo para o Multer já receber o campo ao criar a pasta/validar extensão
+  formData.append('arquivo', file);
   formData.append('descricao', metadata?.descricao || '');
   formData.append('skills', JSON.stringify(Array.isArray(metadata?.skills) ? metadata.skills : []));
   const resp = await apiFetch('/arquivos/upload', {

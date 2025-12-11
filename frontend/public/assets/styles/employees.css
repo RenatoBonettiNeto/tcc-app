@@ -1064,3 +1064,51 @@ tbody tr:hover {
 .documents-card__skills-editor[open] summary {
   margin-bottom: 12px;
 }
+
+.pending-row {
+  background: #fff7ed;
+}
+
+.pending-row:hover {
+  background: #fff1e5;
+}
+
+.pending-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(234, 88, 12, 0.12);
+  color: #c2410c;
+  border: 1px solid rgba(234, 88, 12, 0.35);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.pending-indicator:hover {
+  background: rgba(234, 88, 12, 0.18);
+}
+
+.pending-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(234, 88, 12, 0.12);
+  color: #9a3412;
+  font-weight: 600;
+}
+
+.alert-modal {
+  max-width: 520px;
+}
+
+.alert-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 0 4px;
+}

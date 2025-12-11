@@ -4,6 +4,7 @@ const {
   Departamentos,
   Cargos,
   Usuarios,
+  Arquivos,
   db
 } = require('../config/database');
 const { sanitizeCPF, isValidCPF, isValidEmail, sanitizeSkillsCollection } = require('../utils/validators');
@@ -382,14 +383,66 @@ async function listarFuncionarios({
     order: [['created_at', 'DESC']],
     include: [
       { model: Departamentos, as: 'departamento', attributes: ['id_departamento', 'nome'] },
-      { model: Cargos, as: 'cargo', attributes: ['id_cargo', 'nome'] }
+      { model: Cargos, as: 'cargo', attributes: ['id_cargo', 'nome'] },
+      { model: Usuarios, as: 'usuario', attributes: ['id_usuario', 'nome', 'email'] }
     ]
   });
 
   const count = await Funcionarios.count({ where });
 
+  const plainRows = rows.map((row) => row.get({ plain: true }));
+  const userIds = plainRows.map((row) => row.user_id).filter(Boolean);
+
+  const docsByUser = new Map();
+  if (userIds.length) {
+    const documentos = await Arquivos.findAll({
+      where: { id_usuario: { [Op.in]: userIds } },
+      attributes: ['id_usuario', 'status', 'skills'],
+      raw: true
+    });
+    documentos.forEach((doc) => {
+      const key = Number(doc.id_usuario);
+      if (!docsByUser.has(key)) {
+        docsByUser.set(key, { pendingDocs: false, pendingSkills: false });
+      }
+      const entry = docsByUser.get(key);
+      if (doc.status !== 'aprovado') {
+        entry.pendingDocs = true;
+      }
+      if (Array.isArray(doc.skills)) {
+        const hasPendingSkill = doc.skills.some((skill) => (skill?.status || 'pendente') === 'pendente');
+        if (hasPendingSkill) {
+          entry.pendingSkills = true;
+        }
+      }
+    });
+  }
+
+  const data = plainRows.map((row) => {
+    const pendencias = [];
+    const docInfo = row.user_id ? docsByUser.get(Number(row.user_id)) : null;
+    const pendingDocs = Boolean(docInfo?.pendingDocs);
+    const pendingSkills = Boolean(docInfo?.pendingSkills);
+    const missingUser = !row.user_id;
+
+    if (missingUser) pendencias.push('Funcionário sem usuário vinculado.');
+    if (pendingDocs) pendencias.push('Há documentos pendentes de aprovação.');
+    if (pendingSkills) pendencias.push('Há skills de documentos pendentes de aprovação.');
+
+    return {
+      ...row,
+      pendencias: {
+        hasPendencias: missingUser || pendingDocs || pendingSkills,
+        missingUser,
+        pendingDocs,
+        pendingSkills,
+        mensagens: pendencias
+      }
+    };
+  });
+
   return {
-    data: rows,
+    data,
     meta: {
       total: count,
       page: Math.floor(offset / limit) + 1,

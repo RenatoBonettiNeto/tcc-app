@@ -4,3 +4,4 @@ localhost.session.sql
 ideias/
 tests/
 jest.config.js
+uploads/

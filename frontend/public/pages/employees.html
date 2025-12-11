@@ -65,6 +65,7 @@
               <th>E-mail corporativo</th>
               <th>Departamento</th>
               <th>Cargo</th>
+              <th>Pendências</th>
               <th>Status</th>
               <th>Ações</th>
             </tr>
@@ -380,6 +381,17 @@
         <button type="button" id="employee-status-modal-cancel" class="btn-outline">Cancelar</button>
         <button type="button" id="employee-status-modal-confirm" class="btn-primary">Confirmar</button>
       </footer>
+    </div>
+  </div>
+
+  <div id="employee-alert-modal" class="modal" hidden>
+    <div class="modal-backdrop"></div>
+    <div class="modal-content alert-modal">
+      <header class="modal-header">
+        <h2 id="employee-alert-title">Pendências do funcionário</h2>
+        <button type="button" id="employee-alert-close" aria-label="Fechar pendências">&times;</button>
+      </header>
+      <div id="employee-alert-body" class="alert-modal-body"></div>
     </div>
   </div>
 

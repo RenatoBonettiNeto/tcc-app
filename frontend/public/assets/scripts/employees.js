@@ -181,6 +181,7 @@ const state = {
     per_page: 10,
     total_pages: 1
   },
+  list: [],
   options: {
     departamentos: [],
     cargos: []
@@ -301,7 +302,11 @@ const elements = {
   reviewDescription: document.getElementById('document-review-description'),
   reviewObservation: document.getElementById('document-review-observation'),
   reviewSubmit: document.getElementById('document-review-submit'),
-  reviewError: document.getElementById('document-review-error')
+  reviewError: document.getElementById('document-review-error'),
+  alertModal: document.getElementById('employee-alert-modal'),
+  alertTitle: document.getElementById('employee-alert-title'),
+  alertBody: document.getElementById('employee-alert-body'),
+  alertClose: document.getElementById('employee-alert-close')
 };
 
 const detailState = {
@@ -337,6 +342,46 @@ const employeeStatusModalState = {
   targetStatus: null,
   employeeName: ''
 };
+
+const alertState = {
+  current: null
+};
+
+function findEmployeeById(id) {
+  return state.list.find((item) => Number(item.id_funcionario) === Number(id));
+}
+
+function closeAlertModal() {
+  if (elements.alertModal) {
+    elements.alertModal.setAttribute('hidden', '');
+  }
+  alertState.current = null;
+}
+
+function openAlertModalFor(funcionario) {
+  if (!funcionario || !funcionario.pendencias?.hasPendencias) {
+    mensagem('alerta', 'Nenhuma pendência para este funcionário.');
+    return;
+  }
+  alertState.current = funcionario;
+  if (elements.alertTitle) {
+    elements.alertTitle.textContent = `Pendências de ${funcionario.nome_completo || funcionario.matricula || 'Funcionário'}`;
+  }
+  if (elements.alertBody) {
+    elements.alertBody.innerHTML = '';
+    const lista = document.createElement('ul');
+    lista.style.paddingLeft = '20px';
+    lista.style.margin = '0';
+    const mensagens = Array.isArray(funcionario.pendencias.mensagens) ? funcionario.pendencias.mensagens : [];
+    mensagens.forEach((msg) => {
+      const li = document.createElement('li');
+      li.textContent = msg;
+      lista.appendChild(li);
+    });
+    elements.alertBody.appendChild(lista);
+  }
+  elements.alertModal?.removeAttribute('hidden');
+}
 
 const skillCatalogElements = {
   datalist: elements.skillsCatalog,
@@ -972,6 +1017,7 @@ async function loadEmployees() {
 
 function renderEmployees(funcionarios) {
   elements.tableBody.innerHTML = '';
+  state.list = funcionarios;
   if (!funcionarios.length) {
     elements.emptyState.hidden = false;
     return;
@@ -980,16 +1026,26 @@ function renderEmployees(funcionarios) {
 
   funcionarios.forEach((funcionario) => {
     const tr = document.createElement('tr');
+    const pendencias = funcionario.pendencias || {};
+    const hasPendencias = Boolean(pendencias.hasPendencias);
+    if (hasPendencias) {
+      tr.classList.add('pending-row');
+    }
     const isInactive = funcionario.status === 'Desativado';
     const toggleLabel = isInactive ? 'Ativar' : 'Inativar';
     const toggleClass = isInactive ? 'btn-primary' : 'btn-danger';
     const targetStatus = isInactive ? 'Ativo' : 'Desativado';
+    const pendenciasContent = hasPendencias
+      ? `<div class="pending-chip">Pendências</div>
+         <button type="button" class="pending-indicator" data-action="pendencias" data-id="${funcionario.id_funcionario}" aria-label="Ver pendências">!</button>`
+      : '—';
     tr.innerHTML = `
       <td>${funcionario.matricula || '—'}</td>
       <td>${funcionario.nome_completo}</td>
       <td>${funcionario.email_corporativo}</td>
       <td>${funcionario.departamento?.nome || '—'}</td>
       <td>${funcionario.cargo?.nome || '—'}</td>
+      <td>${pendenciasContent}</td>
       <td><span class="status-chip" data-status="${funcionario.status}">${funcionario.status}</span></td>
       <td>
         <div class="actions">
@@ -2380,6 +2436,13 @@ function handleTableAction(event) {
     });
     return;
   }
+  if (action === 'pendencias') {
+    const funcionario = findEmployeeById(id);
+    if (funcionario) {
+      openAlertModalFor(funcionario);
+    }
+    return;
+  }
   if (action === 'toggle-status') {
     const targetStatus = button.dataset.targetStatus;
     if (!targetStatus) return;
@@ -2566,6 +2629,21 @@ function setupEvents() {
   if (elements.reviewObservation) {
     elements.reviewObservation.addEventListener('input', () => {
       elements.reviewError?.setAttribute('hidden', '');
+    });
+  }
+
+  if (elements.alertClose) {
+    elements.alertClose.addEventListener('click', closeAlertModal);
+  }
+  if (elements.alertModal) {
+    const alertBackdrop = elements.alertModal.querySelector('.modal-backdrop');
+    if (alertBackdrop) {
+      alertBackdrop.addEventListener('click', closeAlertModal);
+    }
+    elements.alertModal.addEventListener('click', (event) => {
+      if (event.target === elements.alertModal) {
+        closeAlertModal();
+      }
     });
   }
 

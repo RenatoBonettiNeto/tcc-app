@@ -870,8 +870,22 @@ body::after {
   gap: 12px;
 }
 
+.job-modal-eyebrow {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--job-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.job-modal-title {
+  margin: 4px 0 0;
+}
+
 #application-detail-close,
-#job-detail-close {
+#job-detail-close,
+#quit-modal-close {
   border: none;
   background: rgba(148, 163, 184, 0.18);
   width: 36px;
@@ -887,9 +901,36 @@ body::after {
 #application-detail-close:hover,
 #application-detail-close:focus-visible,
 #job-detail-close:hover,
-#job-detail-close:focus-visible {
+#job-detail-close:focus-visible,
+#quit-modal-close:hover,
+#quit-modal-close:focus-visible {
   background: rgba(37, 99, 235, 0.2);
   color: var(--job-primary);
+  outline: none;
+}
+
+.job-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.btn-secondary {
+  border: 1px solid var(--job-border);
+  background: transparent;
+  color: var(--job-text);
+  border-radius: 999px;
+  padding: 10px 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.btn-secondary:hover,
+.btn-secondary:focus-visible {
+  background: rgba(15, 23, 42, 0.05);
+  border-color: var(--job-border-strong);
   outline: none;
 }
 

@@ -126,6 +126,26 @@
     </div>
   </div>
 
+  <div id="quit-confirm-modal" class="job-modal" role="dialog" aria-modal="true" hidden>
+    <div class="job-modal-backdrop"></div>
+    <div class="job-modal-content">
+      <header class="job-modal-header">
+        <div>
+          <p class="job-modal-eyebrow">Confirmar desistência</p>
+          <h3 class="job-modal-title">Desistir desta candidatura?</h3>
+        </div>
+        <button type="button" id="quit-modal-close" aria-label="Fechar confirmação">&times;</button>
+      </header>
+      <div class="job-modal-body">
+        <p id="quit-modal-text">Deseja realmente desistir desta candidatura? Esta ação não poderá ser desfeita.</p>
+      </div>
+      <div class="job-modal-actions">
+        <button type="button" class="btn-secondary" id="quit-modal-cancel">Cancelar</button>
+        <button type="button" class="btn-primary" id="quit-modal-confirm">Confirmar desistência</button>
+      </div>
+    </div>
+  </div>
+
   <script type="module" src="../assets/scripts/header.js"></script>
   <script type="module" src="../assets/scripts/job-detail.js"></script>
 </body>

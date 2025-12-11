@@ -34,6 +34,11 @@ const applyFeedbackElement = document.getElementById('apply-feedback');
 const jobFilterCargo = document.getElementById('job-filter-cargo');
 const jobFilterInterest = document.getElementById('job-filter-interest');
 const jobFilterInterestWrapper = document.getElementById('job-filter-interest-wrapper');
+const quitModal = document.getElementById('quit-confirm-modal');
+const quitModalText = document.getElementById('quit-modal-text');
+const quitModalCancel = document.getElementById('quit-modal-cancel');
+const quitModalConfirm = document.getElementById('quit-modal-confirm');
+const quitModalClose = document.getElementById('quit-modal-close');
 
 const jobFilters = {
   cargoKey: '',
@@ -43,6 +48,7 @@ const jobFilters = {
 let usuarioInteresseSet = new Set();
 let ultimaNotificacaoCliqueDuplo = 0;
 const AVISO_CLIQUE_DUPLO_INTERVALO = 6000;
+let candidaturaParaDesistir = null;
 
 if (applyJobIdElement) {
   applyJobIdElement.hidden = true;
@@ -115,9 +121,9 @@ function getVagaCargoLabel(vaga) {
 
 function isVagaNosInteresses(vaga) {
   if (!usuarioInteresseSet.size) return false;
-  const cargoId = getVagaCargoId(vaga);
-  if (cargoId === null) return false;
-  return usuarioInteresseSet.has(cargoId);
+  const departamentoId = getVagaDepartamentoId(vaga);
+  if (departamentoId === null) return false;
+  return usuarioInteresseSet.has(departamentoId);
 }
 
 function renderCargoFilterOptions() {
@@ -356,6 +362,25 @@ function openJobDetailModal() {
 function closeJobDetailModal() {
   if (!jobDetailModal) return;
   jobDetailModal.setAttribute('hidden', '');
+}
+
+function openQuitModal(candidaturaId) {
+  if (!quitModal) {
+    desistirCandidatura(candidaturaId);
+    return;
+  }
+  candidaturaParaDesistir = candidaturaId;
+  if (quitModalText) {
+    quitModalText.textContent = 'Deseja realmente desistir desta candidatura? Esta ação não poderá ser desfeita.';
+  }
+  quitModal.removeAttribute('hidden');
+}
+
+function closeQuitModal() {
+  if (!quitModal) return;
+  candidaturaParaDesistir = null;
+  quitModal.setAttribute('hidden', '');
+  if (quitModalConfirm) quitModalConfirm.disabled = false;
 }
 
 function getVagaId() {
@@ -1055,8 +1080,9 @@ async function mostrarDetalhesCandidatura(vagaId) {
 }
 
 async function desistirCandidatura(candidaturaId) {
-  if (!confirm('Deseja realmente desistir desta candidatura?')) return;
+  if (!candidaturaId) return;
   try {
+    if (quitModalConfirm) quitModalConfirm.disabled = true;
     const resp = await apiFetch(`/candidaturas/${candidaturaId}`, { method: 'DELETE' });
     if (await handleAuthError(resp, { fallbackMessage: PERMISSION_MESSAGE })) return;
     if (resp.status !== 204) {
@@ -1065,6 +1091,7 @@ async function desistirCandidatura(candidaturaId) {
       return;
     }
     mensagem('sucesso', 'Candidatura cancelada.');
+    closeQuitModal();
     await carregarMinhasCandidaturas();
     const currentVagaId = vagaAtual?.id_vaga;
     const nextId = await loadJobList(currentVagaId);
@@ -1078,6 +1105,8 @@ async function desistirCandidatura(candidaturaId) {
   } catch (error) {
     console.error('Erro ao cancelar candidatura:', error);
     mensagem('erro', 'Erro ao cancelar candidatura.');
+  } finally {
+    if (quitModalConfirm) quitModalConfirm.disabled = false;
   }
 }
 
@@ -1168,7 +1197,7 @@ if (applicationsList) {
     if (quitButton) {
       const candidaturaId = quitButton.dataset.candidaturaId;
       if (!candidaturaId) return;
-      desistirCandidatura(candidaturaId);
+      openQuitModal(candidaturaId);
       return;
     }
     const item = event.target.closest('.applications-item');
@@ -1178,6 +1207,30 @@ if (applicationsList) {
     mostrarDetalhesCandidatura(id);
   });
 }
+
+if (quitModalConfirm) {
+  quitModalConfirm.addEventListener('click', async () => {
+    if (!candidaturaParaDesistir) return;
+    await desistirCandidatura(candidaturaParaDesistir);
+  });
+}
+
+if (quitModalCancel) quitModalCancel.addEventListener('click', closeQuitModal);
+if (quitModalClose) quitModalClose.addEventListener('click', closeQuitModal);
+
+if (quitModal) {
+  quitModal.addEventListener('click', (event) => {
+    if (event.target.classList.contains('job-modal-backdrop')) {
+      closeQuitModal();
+    }
+  });
+}
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && quitModal && !quitModal.hasAttribute('hidden')) {
+    closeQuitModal();
+  }
+});
 
 function setApplyFormEnabled(enabled) {
   const form = document.getElementById('apply-form');

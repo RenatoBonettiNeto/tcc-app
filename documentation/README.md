@@ -1,21 +1,20 @@
-# Documentação do Projeto
+# Documentação do projeto
 
-Este repositório contém um back-end em Node.js/Express com Sequelize e um front-end estático (HTML/CSS/JS). A comunicação é feita via API REST sob o prefixo `/api`.
+Guias técnicos do tcc-app. Para a visão geral, as funcionalidades e o passo a passo de instalação, consulte o [README principal](../README.md).
 
-## Como executar com Docker Compose
+## Visão geral
 
-1. Configure as variáveis de ambiente necessárias (banco, etc.)
-2. Rode: `docker-compose up --build`
+A aplicação tem três partes, que sobem juntas pelo Docker Compose:
 
-O back-end sobe em `http://localhost:8000` (API em `http://localhost:8000/api`). O front-end em `http://localhost:3000` (conforme o compose atual).
+| Serviço | Porta | Descrição |
+| --- | --- | --- |
+| `frontend` | 3000 | Páginas HTML, CSS e JavaScript servidas por Express |
+| `backend` | 8000 | API REST em Node.js e Express, com o prefixo `/api` |
+| `db` | 5432 | PostgreSQL 15, com os dados guardados no volume `pgdata` |
 
-## Estrutura
-
-- `backend/`: API Node.js/Express.
-- `frontend/public/`: páginas e assets estáticos.
-- `documentation/`: guias e documentação por área.
+O front-end chama a API com `fetch`, enviando o cookie de sessão em todas as requisições. A API valida o token, aplica as regras de negócio e grava os dados no PostgreSQL pelo Sequelize.
 
 ## Guias
 
-- Back-end: `documentation/backend.md`
-- Front-end: `documentation/frontend.md`
+- [Back-end e API](backend.md): organização do código, autenticação, rotas e envio de arquivos.
+- [Front-end](frontend.md): páginas, scripts e configuração do endereço da API.

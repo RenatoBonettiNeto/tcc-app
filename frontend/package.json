@@ -1,7 +1,7 @@
 {
   "name": "tcc",
   "version": "1.0.0",
-  "description": "Desenvolvimento do TCC.",
+  "description": "Front-end da aplicação de gestão de pessoas e recrutamento interno desenvolvida no TCC.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -10,14 +10,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/RenatoBonettiNeto/TCC.git"
+    "url": "git+https://github.com/RenatoBonettiNeto/tcc-app.git"
   },
   "author": "Renato Bonetti Neto",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/RenatoBonettiNeto/TCC/issues"
+    "url": "https://github.com/RenatoBonettiNeto/tcc-app/issues"
   },
-  "homepage": "https://github.com/RenatoBonettiNeto/TCC#readme",
+  "homepage": "https://github.com/RenatoBonettiNeto/tcc-app#readme",
   "dependencies": {
     "express": "^5.1.0"
   },

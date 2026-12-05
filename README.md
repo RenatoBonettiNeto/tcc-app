@@ -136,6 +136,7 @@ npm start
 | `DB_HOST` | `db` no Docker, `localhost` sem Docker | Endereço do banco |
 | `DB_PORT` | `5432` | Porta do banco |
 | `JWT_SECRET` | uma frase longa e aleatória | Assinatura dos tokens de sessão |
+| `CORS_ORIGINS` | `http://localhost:3000` | Opcional. Endereços do front-end aceitos pela API, separados por vírgula |
 
 Os valores do arquivo de exemplo servem apenas para desenvolvimento local.
 

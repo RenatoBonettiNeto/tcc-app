@@ -58,4 +58,4 @@ O upload usa Multer e aceita somente os tipos de documento configurados em `src/
 
 ## CORS
 
-A API aceita requisições do front-end em `http://localhost:3000`, com cookies (`credentials: true`).
+Por padrão, a API aceita requisições do front-end em `http://localhost:3000`, com cookies (`credentials: true`). Para liberar outros endereços, informe-os na variável `CORS_ORIGINS`, separados por vírgula.
